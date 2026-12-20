@@ -126,7 +126,7 @@ const authoredTreePlacements = [
   [30, -31, 1.02, 3.12], [20, -32, 0.92, 2.96], [10, -31, 1.06, 3.20],
   [-31, 22, 0.92, -1.62], [-32, 12, 1.04, -1.46], [-31, 2, 0.88, -1.70]
 ];
-function addAuthoredTree(source, x, z, scale, rotation) {
+function addAuthoredTree(source, x, z, scale, rotation, variationIndex = 0) {
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.0), treeShadowMaterial.clone());
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.set(x, 0.012, z);
@@ -144,14 +144,35 @@ function addAuthoredTree(source, x, z, scale, rotation) {
     if (child.material) {
       child.material = child.material.clone();
       child.material.roughness = 0.94;
+      const materialName = (child.material.name || '').toLowerCase();
+      if (materialName.includes('deep green')) child.material.color.set(0x5b8938);
+      else if (materialName.includes('sun green')) child.material.color.set(0xb7d76a);
+      else if (materialName.includes('soft green')) child.material.color.set(0x8fbc53);
+      else if (materialName.includes('bark')) child.material.color.set(0x704126);
+      if (materialName.includes('green')) {
+        child.material.color.offsetHSL((variationIndex % 5 - 2) * 0.006, 0.015, (variationIndex % 3 - 1) * 0.012);
+      }
     }
   });
   sceneryLayer.add(tree);
 }
 function buildStageThreeRing(source) {
-  authoredTreePlacements.forEach(([x, z, scale, rotation]) => addAuthoredTree(source, x, z, scale, rotation));
+  authoredTreePlacements.forEach(([x, z, scale, rotation], index) => addAuthoredTree(source, x, z, scale, rotation, index));
 }
-treeLoader.load('./assets/hero-tree-sculpt-v22.glb', (gltf) => buildStageThreeRing(gltf.scene), undefined, (error) => console.error('Hero tree failed to load', error));
+const stageTreeSources = [];
+const stageTreePaths = [22, 23, 24, 25, 26].map((version) => `./assets/hero-tree-sculpt-v${version}.glb`);
+let stageTreeLoadCount = 0;
+function maybeBuildStageThreeRing() {
+  if (stageTreeLoadCount !== stageTreePaths.length) return;
+  authoredTreePlacements.forEach(([x, z, scale, rotation], index) => {
+    addAuthoredTree(stageTreeSources[index % stageTreeSources.length], x, z, scale, rotation, index);
+  });
+}
+stageTreePaths.forEach((path, index) => treeLoader.load(path, (gltf) => {
+  stageTreeSources[index] = gltf.scene;
+  stageTreeLoadCount += 1;
+  maybeBuildStageThreeRing();
+}, undefined, (error) => console.error(`Hero tree variant ${index} failed to load`, error)));
 
 // A dark plinth extends below both the playable grid and its three-cell perimeter.
 const plinth = new THREE.Mesh(
