@@ -247,12 +247,12 @@ function maybeBuildStageThreeRing() {
       groveIndex += 1;
     });
   });
-  const bandValues = Array.from({ length: 17 }, (_, index) => -42 + index * 5.25);
+  const bandValues = Array.from({ length: 21 }, (_, index) => -42 + index * 4.2);
   const addBand = (side, fixed, values, bandIndex) => {
     values.forEach((value, index) => {
       const lowerLeftReserved = (side === 'left' && value < 0) || (side === 'bottom' && value < 0);
       if (lowerLeftReserved) return;
-      const scale = 0.58 + ((bandIndex * 3 + index) % 5) * 0.095;
+      const scale = 0.82 + ((bandIndex * 3 + index) % 5) * 0.12;
       const sourceIndex = (bandIndex * 11 + index) % stageTreeSources.length;
       let x = value;
       let z = fixed;
@@ -270,10 +270,10 @@ function maybeBuildStageThreeRing() {
   let understoryIndex = groveIndex;
   const addUnderstoryBand = (side, fixed, values, bandIndex) => {
     values.forEach((value, index) => {
-      if (index % 2 !== 0) return;
+      if (index % 3 === 1) return;
       const lowerLeftReserved = (side === 'left' && value < 0) || (side === 'bottom' && value < 0);
       if (lowerLeftReserved) return;
-      const scale = 0.62 + ((bandIndex + index) % 4) * 0.10;
+      const scale = 0.74 + ((bandIndex + index) % 4) * 0.11;
       const sourceIndex = (bandIndex * 5 + index) % stageTreeSources.length;
       let x = value;
       let z = fixed;
