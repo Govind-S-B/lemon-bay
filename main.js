@@ -119,6 +119,29 @@ const treeShadowMaterial = new THREE.MeshBasicMaterial({
   opacity: 0.78,
   depthWrite: false
 });
+function buildGrassTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 160;
+  canvas.height = 160;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#7fa955';
+  context.fillRect(0, 0, 160, 160);
+  for (let y = 0; y < 160; y += 8) {
+    for (let x = 0; x < 160; x += 8) {
+      const seed = (x * 17 + y * 31) % 23;
+      const value = 118 + seed;
+      context.fillStyle = `rgba(${value - 18}, ${value + 12}, ${value - 48}, ${0.08 + (seed % 4) * 0.015})`;
+      context.fillRect(x, y, 8, 8);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(10, 10);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+const outerGroundTexture = buildGrassTexture();
 const authoredTreePlacements = [
   [-30, 31, 1.08, -0.12], [-20, 32, 0.94, 0.18], [-10, 31, 1.02, -0.08],
   [0, 32, 0.90, 0.22], [10, 31, 1.10, -0.16], [20, 32, 0.96, 0.12], [30, 31, 1.05, -0.20],
@@ -187,6 +210,26 @@ function maybeBuildStageThreeRing() {
       groveIndex += 1;
     });
   });
+  const bandValues = Array.from({ length: 17 }, (_, index) => -42 + index * 5.25);
+  const addBand = (side, fixed, values, bandIndex) => {
+    values.forEach((value, index) => {
+      const lowerLeftReserved = (side === 'left' && value < 0) || (side === 'bottom' && value < 0);
+      if (lowerLeftReserved) return;
+      const scale = 0.58 + ((bandIndex * 3 + index) % 5) * 0.095;
+      const sourceIndex = (bandIndex * 11 + index) % stageTreeSources.length;
+      let x = value;
+      let z = fixed;
+      let rotation = 0;
+      if (side === 'right') { x = fixed; z = value; rotation = Math.PI / 2; }
+      if (side === 'left') { x = fixed; z = value; rotation = -Math.PI / 2; }
+      if (side === 'bottom') { x = value; z = fixed; rotation = Math.PI; }
+      addAuthoredTree(stageTreeSources[sourceIndex], x, z, scale, rotation + ((index % 3) - 1) * 0.12, groveIndex++);
+    });
+  };
+  [30, 36, 42].forEach((z, index) => addBand('top', z, bandValues, index));
+  [30, 36, 42].forEach((x, index) => addBand('right', x, bandValues, index + 3));
+  [30, 36, 42].forEach((x, index) => addBand('left', -x, bandValues, index + 6));
+  [30, 36, 42].forEach((z, index) => addBand('bottom', -z, bandValues, index + 9));
 }
 stageTreePaths.forEach((path, index) => treeLoader.load(path, (gltf) => {
   stageTreeSources[index] = gltf.scene;
@@ -205,7 +248,7 @@ world.add(plinth);
 
 const outerSurface = new THREE.Mesh(
   new THREE.PlaneGeometry(OUTER_SIZE, OUTER_SIZE),
-  new THREE.MeshBasicMaterial({ color: 0xf0f2e8, side: THREE.DoubleSide })
+  new THREE.MeshStandardMaterial({ color: 0x82a957, map: outerGroundTexture, roughness: 1, metalness: 0, side: THREE.DoubleSide })
 );
 outerSurface.rotation.x = -Math.PI / 2;
 outerSurface.position.y = -0.06;
