@@ -167,6 +167,26 @@ function maybeBuildStageThreeRing() {
   authoredTreePlacements.forEach(([x, z, scale, rotation], index) => {
     addAuthoredTree(stageTreeSources[index % stageTreeSources.length], x, z, scale, rotation, index);
   });
+  const grovePattern = [
+    [0, 0, 0.92, 0.10], [-2.2, 1.35, 0.72, -0.22], [2.0, 1.10, 0.78, 0.28],
+    [-1.55, -1.55, 0.66, 0.44], [1.65, -1.45, 0.70, -0.36], [0.15, 2.25, 0.58, 0.18]
+  ];
+  const groveAnchors = [[-28, 30], [28, 30], [31, -27], [-31, 25]];
+  let groveIndex = authoredTreePlacements.length;
+  groveAnchors.forEach(([anchorX, anchorZ], anchorIndex) => {
+    grovePattern.forEach(([offsetX, offsetZ, scale, rotation], patternIndex) => {
+      const sourceIndex = (groveIndex + patternIndex + anchorIndex * 2) % stageTreeSources.length;
+      addAuthoredTree(
+        stageTreeSources[sourceIndex],
+        anchorX + offsetX,
+        anchorZ + offsetZ,
+        scale,
+        rotation + anchorIndex * 0.42,
+        groveIndex
+      );
+      groveIndex += 1;
+    });
+  });
 }
 stageTreePaths.forEach((path, index) => treeLoader.load(path, (gltf) => {
   stageTreeSources[index] = gltf.scene;
