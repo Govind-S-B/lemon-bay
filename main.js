@@ -149,7 +149,13 @@ const authoredTreePlacements = [
   [30, -31, 1.02, 3.12], [20, -32, 0.92, 2.96], [10, -31, 1.06, 3.20],
   [-31, 22, 0.92, -1.62], [-32, 12, 1.04, -1.46], [-31, 2, 0.88, -1.70]
 ];
+function isBeachCorridor(x, z) {
+  const screenHorizontal = (x - z) * Math.SQRT1_2;
+  const screenDepth = -(x + z) * Math.SQRT1_2;
+  return screenHorizontal < -4 && screenDepth < -4;
+}
 function addAuthoredTree(source, x, z, scale, rotation, variationIndex = 0) {
+  if (isBeachCorridor(x, z)) return;
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.0), treeShadowMaterial.clone());
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.set(x, 0.012, z);
@@ -180,6 +186,7 @@ function addAuthoredTree(source, x, z, scale, rotation, variationIndex = 0) {
   sceneryLayer.add(tree);
 }
 function addUnderstoryTree(source, x, z, scale, rotation, variationIndex = 0) {
+  if (isBeachCorridor(x, z)) return;
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6), treeShadowMaterial.clone());
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.set(x, 0.01, z);
