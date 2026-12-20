@@ -1,0 +1,23 @@
+:root {
+  color-scheme: dark;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body {
+  background: #112017;
+}
+.app-shell, .viewport, #scene-root, #scene-root canvas {
+  width: 100%;
+  height: 100%;
+}
+.viewport { position: absolute; inset: 0; }
+#scene-root canvas { display: block; }
+.toolbelt { position:absolute; left:50%; bottom:22px; display:flex; gap:6px; padding:6px; border:1px solid rgba(45,64,42,.28); border-radius:14px; background:rgba(246,248,237,.86); box-shadow:0 10px 30px rgba(27,42,25,.18); transform:translateX(-50%); backdrop-filter:blur(12px); }
+.tool { width:38px; height:38px; border:0; border-radius:10px; color:#31462f; background:transparent; font:700 21px/1 ui-sans-serif,system-ui,sans-serif; cursor:pointer; }
+.tool:hover { background:rgba(72,112,59,.12); }
+.tool.active { color:#f4f8ea; background:#527b45; box-shadow:inset 0 1px rgba(255,255,255,.24); }
+@media (max-width:520px) { .toolbelt { bottom:14px; } .tool { width:35px; height:35px; } }
+
+.zoom-level { min-width: 76px; padding: 0 8px; color: #31462f; font: 700 11px/38px ui-sans-serif, system-ui, sans-serif; white-space: nowrap; }

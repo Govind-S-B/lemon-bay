@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#112018" />
+    <title>Clash Grid · Layer 01</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="viewport" aria-label="Three.js 44 by 44 grid">
+        <div id="scene-root"></div>
+        <nav class="toolbelt" aria-label="Scene controls">
+          <button id="pan-tool" class="tool active" type="button" aria-label="Pan tool" title="Pan tool">✋</button>
+          <button id="zoom-out" class="tool" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+          <button id="zoom-in" class="tool" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+          <span id="zoom-level" class="zoom-level" aria-live="polite">Zoom 17.0u</span>
+        </nav>
+      </section>
+    </main>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+        }
+      }
+    </script>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
