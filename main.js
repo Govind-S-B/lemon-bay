@@ -179,6 +179,43 @@ function addAuthoredTree(source, x, z, scale, rotation, variationIndex = 0) {
   });
   sceneryLayer.add(tree);
 }
+function addUnderstoryTree(source, x, z, scale, rotation, variationIndex = 0) {
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6), treeShadowMaterial.clone());
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(x, 0.01, z);
+  shadow.scale.set(scale * 1.25, scale, 1);
+  shadow.renderOrder = -1;
+  sceneryLayer.add(shadow);
+  const bush = source.clone(true);
+  bush.position.set(x, -0.86 * scale, z);
+  bush.scale.set(scale * 1.12, scale * 0.58, scale * 1.05);
+  bush.rotation.y = rotation;
+  bush.traverse((child) => {
+    if (!child.isMesh) return;
+    const materialName = (child.material?.name || '').toLowerCase();
+    if (materialName.includes('bark') || materialName.includes('trunk') || materialName.includes('branch') || materialName.includes('twig')) {
+      child.visible = false;
+      return;
+    }
+    child.castShadow = true;
+    child.receiveShadow = true;
+    if (child.material) {
+      child.material = child.material.clone();
+      child.material.roughness = 0.98;
+      if (child.material.color) child.material.color.offsetHSL((variationIndex % 4 - 1.5) * 0.006, 0.012, -0.02);
+    }
+  });
+  sceneryLayer.add(bush);
+}
+function addSoftGroveShade(x, z, width, depth, opacity = 0.22) {
+  const shade = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), treeShadowMaterial.clone());
+  shade.rotation.x = -Math.PI / 2;
+  shade.position.set(x, 0.006, z);
+  shade.scale.set(width, depth, 1);
+  shade.material.opacity = opacity;
+  shade.renderOrder = -2;
+  sceneryLayer.add(shade);
+}
 function buildStageThreeRing(source) {
   authoredTreePlacements.forEach(([x, z, scale, rotation], index) => addAuthoredTree(source, x, z, scale, rotation, index));
 }
@@ -230,6 +267,28 @@ function maybeBuildStageThreeRing() {
   [30, 36, 42].forEach((x, index) => addBand('right', x, bandValues, index + 3));
   [30, 36, 42].forEach((x, index) => addBand('left', -x, bandValues, index + 6));
   [30, 36, 42].forEach((z, index) => addBand('bottom', -z, bandValues, index + 9));
+  let understoryIndex = groveIndex;
+  const addUnderstoryBand = (side, fixed, values, bandIndex) => {
+    values.forEach((value, index) => {
+      if (index % 2 !== 0) return;
+      const lowerLeftReserved = (side === 'left' && value < 0) || (side === 'bottom' && value < 0);
+      if (lowerLeftReserved) return;
+      const scale = 0.62 + ((bandIndex + index) % 4) * 0.10;
+      const sourceIndex = (bandIndex * 5 + index) % stageTreeSources.length;
+      let x = value;
+      let z = fixed;
+      let rotation = 0;
+      if (side === 'right') { x = fixed; z = value; rotation = Math.PI / 2; }
+      if (side === 'left') { x = fixed; z = value; rotation = -Math.PI / 2; }
+      if (side === 'bottom') { x = value; z = fixed; rotation = Math.PI; }
+      addUnderstoryTree(stageTreeSources[sourceIndex], x + ((index % 3) - 1) * 0.55, z + ((index % 2) ? 0.35 : -0.35), scale, rotation, understoryIndex++);
+    });
+  };
+  [30, 36, 42].forEach((z, index) => addUnderstoryBand('top', z + 2.2, bandValues, index));
+  [30, 36, 42].forEach((x, index) => addUnderstoryBand('right', x + 2.2, bandValues, index + 3));
+  [30, 36, 42].forEach((x, index) => addUnderstoryBand('left', -x - 2.2, bandValues, index + 6));
+  [30, 36, 42].forEach((z, index) => addUnderstoryBand('bottom', -z - 2.2, bandValues, index + 9));
+  [[-34, 34, 8, 3], [5, 40, 10, 3], [35, 30, 3, 9], [35, -3, 3, 10], [31, -35, 10, 3], [-35, 20, 3, 8]].forEach(([x, z, width, depth]) => addSoftGroveShade(x, z, width, depth));
 }
 stageTreePaths.forEach((path, index) => treeLoader.load(path, (gltf) => {
   stageTreeSources[index] = gltf.scene;
