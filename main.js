@@ -21,13 +21,14 @@ const zoomLevel = document.querySelector('#zoom-level');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x122117);
 // Fog will be added once scenery surrounds the board.
-scene.fog = null;
+scene.fog = new THREE.FogExp2(0x6f9654, 0.0022);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(root.clientWidth, root.clientHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.NoToneMapping;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 root.appendChild(renderer.domElement);
@@ -214,7 +215,7 @@ function addUnderstoryTree(source, x, z, scale, rotation, variationIndex = 0) {
   });
   sceneryLayer.add(bush);
 }
-function addSoftGroveShade(x, z, width, depth, opacity = 0.22) {
+function addSoftGroveShade(x, z, width, depth, opacity = 0.28) {
   const shade = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), treeShadowMaterial.clone());
   shade.rotation.x = -Math.PI / 2;
   shade.position.set(x, 0.006, z);
@@ -297,7 +298,7 @@ function maybeBuildStageThreeRing() {
   [30, 36, 42].forEach((x, index) => addUnderstoryBand('right', x + 2.2, bandValues, index + 3));
   [30, 36, 42].forEach((x, index) => addUnderstoryBand('left', -x - 2.2, bandValues, index + 6));
   [30, 36, 42].forEach((z, index) => addUnderstoryBand('bottom', -z - 2.2, bandValues, index + 9));
-  [[-34, 34, 8, 3], [5, 40, 10, 3], [35, 30, 3, 9], [35, -3, 3, 10], [31, -35, 10, 3], [-35, 20, 3, 8]].forEach(([x, z, width, depth]) => addSoftGroveShade(x, z, width, depth));
+  [[-34, 34, 8, 3], [-18, 40, 7, 3], [5, 40, 10, 3], [25, 40, 8, 3], [35, 30, 3, 9], [35, -3, 3, 10], [31, -35, 10, 3], [14, -40, 8, 3], [-35, 20, 3, 8], [-40, 5, 3, 8]].forEach(([x, z, width, depth]) => addSoftGroveShade(x, z, width, depth));
 }
 stageTreePaths.forEach((path, index) => treeLoader.load(path, (gltf) => {
   stageTreeSources[index] = gltf.scene;
