@@ -1,5 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
 const GRID_SIZE = 44;
 const CELL_SIZE = 1;
@@ -73,10 +74,10 @@ const sun = new THREE.DirectionalLight(0xfff4d4, 4.3);
 sun.position.set(-28, 52, 20);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -32;
-sun.shadow.camera.right = 32;
-sun.shadow.camera.top = 32;
-sun.shadow.camera.bottom = -32;
+sun.shadow.camera.left = -72;
+sun.shadow.camera.right = 72;
+sun.shadow.camera.top = 72;
+sun.shadow.camera.bottom = -72;
 sun.shadow.camera.near = 1;
 sun.shadow.camera.far = 140;
 scene.add(sun);
@@ -88,6 +89,40 @@ scene.add(rim);
 const world = new THREE.Group();
 world.name = '44x44-world-grid';
 scene.add(world);
+
+const sceneryLayer = new THREE.Group();
+sceneryLayer.name = 'scenery-layer';
+world.add(sceneryLayer);
+
+// Stage 3 uses a small, authored ring to lock tree scale and composition before density.
+const treeLoader = new GLTFLoader();
+const authoredTreePlacements = [
+  [-30, 31, 1.08, -0.12], [-20, 32, 0.94, 0.18], [-10, 31, 1.02, -0.08],
+  [0, 32, 0.90, 0.22], [10, 31, 1.10, -0.16], [20, 32, 0.96, 0.12], [30, 31, 1.05, -0.20],
+  [31, 22, 0.90, 1.48], [32, 12, 1.08, 1.66], [31, 2, 0.94, 1.52], [32, -8, 1.06, 1.72], [31, -18, 0.88, 1.58],
+  [30, -31, 1.02, 3.12], [20, -32, 0.92, 2.96], [10, -31, 1.06, 3.20],
+  [-31, 22, 0.92, -1.62], [-32, 12, 1.04, -1.46], [-31, 2, 0.88, -1.70]
+];
+function addAuthoredTree(source, x, z, scale, rotation) {
+  const tree = source.clone(true);
+  tree.position.set(x, 0, z);
+  tree.scale.setScalar(scale);
+  tree.rotation.y = rotation;
+  tree.traverse((child) => {
+    if (!child.isMesh) return;
+    child.castShadow = true;
+    child.receiveShadow = true;
+    if (child.material) {
+      child.material = child.material.clone();
+      child.material.roughness = 0.94;
+    }
+  });
+  sceneryLayer.add(tree);
+}
+function buildStageThreeRing(source) {
+  authoredTreePlacements.forEach(([x, z, scale, rotation]) => addAuthoredTree(source, x, z, scale, rotation));
+}
+treeLoader.load('./assets/hero-tree-sculpt-v22.glb', (gltf) => buildStageThreeRing(gltf.scene), undefined, (error) => console.error('Hero tree failed to load', error));
 
 // A dark plinth extends below both the playable grid and its three-cell perimeter.
 const plinth = new THREE.Mesh(
