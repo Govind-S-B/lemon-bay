@@ -96,6 +96,29 @@ world.add(sceneryLayer);
 
 // Stage 3 uses a small, authored ring to lock tree scale and composition before density.
 const treeLoader = new GLTFLoader();
+function buildRadialShadowTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 96;
+  canvas.height = 96;
+  const context = canvas.getContext('2d');
+  const gradient = context.createRadialGradient(48, 48, 4, 48, 48, 46);
+  gradient.addColorStop(0, 'rgba(22, 48, 22, 0.62)');
+  gradient.addColorStop(0.45, 'rgba(22, 48, 22, 0.33)');
+  gradient.addColorStop(1, 'rgba(22, 48, 22, 0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 96, 96);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+const treeShadowTexture = buildRadialShadowTexture();
+const treeShadowMaterial = new THREE.MeshBasicMaterial({
+  map: treeShadowTexture,
+  color: 0x2c4a22,
+  transparent: true,
+  opacity: 0.78,
+  depthWrite: false
+});
 const authoredTreePlacements = [
   [-30, 31, 1.08, -0.12], [-20, 32, 0.94, 0.18], [-10, 31, 1.02, -0.08],
   [0, 32, 0.90, 0.22], [10, 31, 1.10, -0.16], [20, 32, 0.96, 0.12], [30, 31, 1.05, -0.20],
@@ -104,6 +127,12 @@ const authoredTreePlacements = [
   [-31, 22, 0.92, -1.62], [-32, 12, 1.04, -1.46], [-31, 2, 0.88, -1.70]
 ];
 function addAuthoredTree(source, x, z, scale, rotation) {
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.0), treeShadowMaterial.clone());
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(x, 0.012, z);
+  shadow.scale.set(scale, scale, 1);
+  shadow.renderOrder = -1;
+  sceneryLayer.add(shadow);
   const tree = source.clone(true);
   tree.position.set(x, 0, z);
   tree.scale.setScalar(scale);
