@@ -254,13 +254,15 @@ function maybeBuildStageThreeRing() {
       if (lowerLeftReserved) return;
       const scale = 1.28 + ((bandIndex * 3 + index) % 5) * 0.11;
       const sourceIndex = (bandIndex * 11 + index) % stageTreeSources.length;
-      let x = value;
-      let z = fixed;
+      const longitudinalJitter = (((bandIndex * 17 + index * 13) % 9) - 4) * 0.22;
+      const lateralJitter = ((index % 3) - 1) * 0.28;
+      let x = value + longitudinalJitter;
+      let z = fixed + lateralJitter;
       let rotation = 0;
-      if (side === 'right') { x = fixed; z = value; rotation = Math.PI / 2; }
-      if (side === 'left') { x = fixed; z = value; rotation = -Math.PI / 2; }
-      if (side === 'bottom') { x = value; z = fixed; rotation = Math.PI; }
-      addAuthoredTree(stageTreeSources[sourceIndex], x, z, scale, rotation + ((index % 3) - 1) * 0.12, groveIndex++);
+      if (side === 'right') { x = fixed + lateralJitter; z = value + longitudinalJitter; rotation = Math.PI / 2; }
+      if (side === 'left') { x = fixed + lateralJitter; z = value + longitudinalJitter; rotation = -Math.PI / 2; }
+      if (side === 'bottom') { x = value + longitudinalJitter; z = fixed - lateralJitter; rotation = Math.PI; }
+      addAuthoredTree(stageTreeSources[sourceIndex], x, z, scale, rotation + ((index % 3) - 1) * 0.16, groveIndex++);
     });
   };
   [30, 36, 42].forEach((z, index) => addBand('top', z, bandValues, index));
