@@ -1,0 +1,606 @@
+import * as T from 'three';
+import { TAU, Shape, Scatter, tint, rgb, blend, random, rad, cylinder, vec } from './core.js';
+import { tuft } from './plants.js';
+
+// Intersect a set of hand-positioned cutting planes. Each surviving patch is
+// one authored face with a consistent normal, even across its fan triangles.
+function carve(seed, block = false, small = false) {
+  const r = random(seed),
+    s = new Shape(),
+    planes = [];
+  function plane(x, y, z, d, tone = 1) {
+    const n = vec(x, y, z);
+    planes.push({ d: d / n.length(), n: n.normalize(), tone });
+  }
+  const leanX = r(-0.15, 0.15),
+    leanZ = r(-0.14, 0.14);
+  const slope = block ? 0.043 : small ? 0.225 : r(0.21, 0.38);
+  plane(leanX * 0.56, 1, leanZ * 0.66, 1, 1.045);
+  plane(0, -1, 0, 0.28, 0.74);
+  for (const [x, z] of [
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [0, -1],
+  ]) {
+    const lean = x * leanX + z * leanZ,
+      tilt = slope + lean + r(-0.06, 0.055);
+    const w = r(0.9, 1.035);
+    // Main battered side, lower foot, second shallow plane and lit arris.
+    plane(x, tilt, z, w, r(0.945, 1.02));
+    plane(x, -0.53, z, w + 0.02, 0.85);
+    const lip = block ? r(0.035, 0.12) : r(0.086, 0.228);
+    plane(x, tilt + lip * 2.85, z, w + lip * 1.99, r(0.988, 1.042));
+    plane(x, tilt + 0.97, z, w + 0.97 - lip - 0.071, 1.03);
+    if (!small) plane(x * 0.96 + z * 0.18, tilt - 0.038, z * 0.96 - x * 0.18, w + 0.029, r(0.91, 1.036));
+    // Unequal clipped corners and slanting chips break up the square footprint.
+    const u = x + z,
+      v = z - x;
+    const c = block ? r(1.36, 1.71) : r(1.28, 1.77);
+    const t = tilt + leanX * z - leanZ * x + slope + r(-0.17, 0.16);
+    plane(u, t, v, c, r(0.91, 1.06));
+    plane(u, t + 0.81, v, c + r(0.42, 0.83), r(0.95, 1.07));
+    if (!small) plane(u + 0.23 * v, t + 0.6, v - 0.23 * u, c + r(0.435, 0.78), r(0.9, 1.065));
+  }
+  const rotation = r(0, TAU),
+    cr = Math.cos(rotation),
+    sr = Math.sin(rotation);
+  const shift = r(-0.17, 0.17);
+  const seam = small || r() < 0.39 ? 2 : 0;
+  for (const face of planes) {
+    const { tone } = face;
+    const points = facet(face, planes);
+    if (points.length < 3) continue;
+    // A shallow bevel along each seam picks up a narrow painted highlight.
+    const center = points.reduce((v, p) => v.add(p), vec(0, 0, 0)).divideScalar(points.length);
+    const start = s.p.length / 3;
+    for (const p of points) {
+      const reach = p.distanceTo(center);
+      const q = p.clone().lerp(center, Math.min(0.34, 0.035 / Math.max(0.04, reach)));
+      for (const [pt, edge] of [
+        [p, 1.025],
+        [q, 1],
+      ]) {
+        const value = tone * (0.78 + 0.22 * pt.y) * edge;
+        s.point(
+          pt.x,
+          pt.y,
+          pt.z,
+          [value, value, value],
+          pt.x * cr + pt.z * sr + shift + seam,
+          pt.z * cr - pt.x * sr,
+        );
+      }
+    }
+    for (let i = 0; i < points.length; i++) {
+      const k = start + 2 * i,
+        j = start + 2 * ((i + 1) % points.length);
+      s.quad(k, j, j + 1, k + 1);
+      if (i > 0 && i < points.length - 1) s.tri(start + 1, k + 1, j + 1);
+    }
+  }
+  const g = s.geometry();
+  const nn = g.attributes.normal,
+    p = g.attributes.position;
+  // A touch of roundness on the lower faces keeps the cut planes readable.
+  for (let i = 0; i < p.count; i++) {
+    const mass = vec(p.getX(i), p.getY(i) - 0.37, p.getZ(i)).normalize();
+    const n = vec()
+      .fromBufferAttribute(nn, i)
+      .lerp(mass, block ? 0.088 : 0.171)
+      .normalize();
+    nn.setXYZ(i, n.x, n.y, n.z);
+  }
+  return { geometry: g, planes, rounded: weathered(planes, block ? 0.092 : 0.117, rotation, shift + seam) };
+}
+
+function facet(face, planes) {
+  const { n, d } = face;
+  const a = vec(0, Math.abs(n.y) < 0.9 ? 1 : 0, Math.abs(n.y) < 0.9 ? 0 : 1)
+    .cross(n)
+    .normalize();
+  const b = n.clone().cross(a);
+  let points = [
+    [1, 1],
+    [-1, 1],
+    [-1, -1],
+    [1, -1],
+  ].map(([u, v]) =>
+    n
+      .clone()
+      .multiplyScalar(d)
+      .addScaledVector(a, 3 * u)
+      .addScaledVector(b, 3 * v),
+  );
+  for (const other of planes) {
+    if (face === other) continue;
+    const trimmed = [];
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i],
+        q = points[(i + 1) % points.length];
+      const dp = p.dot(other.n) - other.d,
+        dq = q.dot(other.n) - other.d;
+      if (dp <= 0) trimmed.push(p);
+      if (dp <= 0 !== dq <= 0) trimmed.push(p.clone().lerp(q, dp / (dp - dq)));
+    }
+    points = trimmed;
+    if (!points.length) break;
+  }
+  return points;
+}
+
+// Round the edges of a convex cut without smoothing away any of the broad
+// facets. Inset the intersecting planes and sweep a radius around each edge.
+// Shared corner rings close the gaps where three or more cuts meet.
+function weathered(planes, radius, bearing, shift) {
+  const hull = planes.map(({ n, d, tone }) => ({ n, d: d - radius, tone }));
+  const s = new Shape(),
+    normals = [];
+  const corners = new Map(),
+    edges = new Map();
+  const vertex = (corner, n, tone, bevel) => {
+    const p = corner.p.clone().addScaledVector(n, radius);
+    const fade = (0.855 + 0.151 * p.y) * tone;
+    const k = s.point(
+      p.x,
+      p.y,
+      p.z,
+      [fade, fade, fade],
+      p.x * Math.cos(bearing) + p.z * Math.sin(bearing) + shift,
+      p.z * Math.cos(bearing) - p.x * Math.sin(bearing),
+    );
+    const normal = n
+      .clone()
+      .lerp(vec(p.x, p.y - 0.36, p.z).normalize(), 0.116)
+      .normalize();
+    normals.push(normal.x, normal.y, normal.z);
+    if (bevel) corner.arc.push({ n, k, tone });
+    return k;
+  };
+  for (const face of hull) {
+    const polygon = facet(face, hull);
+    if (polygon.length < 3) continue;
+    const cornersOnFace = polygon.map((p) => {
+      const key = p
+        .toArray()
+        .map((v) => Math.round(v * 1e6))
+        .join('/');
+      if (!corners.has(key)) corners.set(key, { p, id: corners.size, arc: [] });
+      return corners.get(key);
+    });
+    const idx = cornersOnFace.map((c) => vertex(c, face.n, face.tone, true));
+    for (let i = 0; i < idx.length; i++) {
+      if (i > 0 && i < idx.length - 1) s.tri(idx[0], idx[i], idx[i + 1]);
+      const a = cornersOnFace[i],
+        b = cornersOnFace[(i + 1) % idx.length];
+      if (a === b) continue;
+      const key = a.id < b.id ? a.id + ':' + b.id : b.id + ':' + a.id;
+      if (!edges.has(key)) {
+        edges.set(key, face);
+        continue;
+      }
+      const other = edges.get(key);
+      let left, right;
+      for (let j = 0; j <= 4; j++) {
+        const t = j / 4,
+          n = face.n.clone().lerp(other.n, t).normalize();
+        const c = (face.tone * (1 - t) + other.tone * t) * (1 + 0.024 * Math.sin(Math.PI * t));
+        const inside = j !== 0 && j !== 4;
+        const nextLeft = vertex(a, n, c, inside),
+          nextRight = vertex(b, n, c, inside);
+        if (j) s.quad(left, right, nextRight, nextLeft);
+        left = nextLeft;
+        right = nextRight;
+      }
+    }
+  }
+  for (const corner of corners.values()) {
+    const { arc } = corner;
+    if (arc.length < 3) continue;
+    const axis = arc.reduce((v, row) => v.add(row.n), vec(0, 0, 0)).normalize();
+    const u = vec(0, Math.abs(axis.y) > 0.9 ? 0 : 1, Math.abs(axis.y) > 0.9 ? 1 : 0)
+      .cross(axis)
+      .normalize();
+    const v = axis.clone().cross(u);
+    const angle = (n) => Math.atan2(n.dot(v), n.dot(u));
+    arc.sort((a, b) => angle(a.n) - angle(b.n));
+    const k = vertex(corner, axis, arc.reduce((sum, a) => sum + a.tone, 0) / arc.length, false);
+    for (let i = 0; i < arc.length; i++) s.tri(k, arc[i].k, arc[(i + 1) % arc.length].k);
+  }
+  const g = s.geometry();
+  g.attributes.normal.array.set(normals);
+  return g;
+}
+
+const veins = `
+float cut(vec2 p,vec2 a,vec2 b,float w){
+  vec2 ab=b-a;
+  float t=clamp(dot(p-a,ab)/dot(ab,ab),0.,1.);
+  float d=length(p-a-ab*t);
+  return 1.-smoothstep(.002,w*(1.-.48*t)+.003,d);
+}
+float fracture(vec2 p){
+  float a=cut(p,vec2(-.58,.44),vec2(-.26,.19),.019);
+  a=max(a,cut(p,vec2(-.26,.19),vec2(-.23,.053),.017));
+  a=max(a,cut(p,vec2(-.23,.053),vec2(.04,-.04),.016));
+  a=max(a,cut(p,vec2(.04,-.04),vec2(.12,-.23),.013));
+  a=max(a,cut(p,vec2(.12,-.23),vec2(.273,-.251),.01));
+  a=max(a,cut(p,vec2(-.23,.053),vec2(-.303,-.114),.014));
+  return max(a,cut(p,vec2(-.303,-.114),vec2(-.495,-.15),.009));
+}
+`;
+const stone =
+  veins +
+  `void main(){
+  vec3 n=normalize(N);
+  vec2 p=P.xz+vec2(.32,-.66)*P.y;
+  vec4 f=noise4(p*.092),g=noise4(p*.017);
+  float mottled=.038*f.g+.055*f.b+.061*g.b+.064*g.a;
+  float chip=smoothstep(.14,.18,g.g+.16*f.b)-.19;
+  vec3 color=C*(1.+mottled+chip*.056);
+  if(n.y>.53) {
+    vec2 u=U+vec2(f.b,g.g)*.095;
+    float intensity=smoothstep(.53,.875,n.y)*(1.-smoothstep(.008,.071,fwidth(U.x)));
+    color*=1.+intensity*(fracture(u+.014)*.121-fracture(u)*.205);
+  }
+  float top=smoothstep(.37,.96,n.y);
+  float warm=smoothstep(-.81,.66,dot(n,vec3(.92,0.,-.67)));
+  vec3 light=mix(vec3(.77,.801,.921),vec3(1.096,1.01,.945),warm);
+  light=mix(light,vec3(1.149,1.103,1.074),top);
+  vec3 lit=shade(color,n,.25);
+  color=mix(lit,color*light,.61);
+  if(P.z>24.7)color*=mix(.72,1.,smoothstep(-.18,.12,P.y));
+  gl_FragColor=vec4(color,1.);
+}`;
+
+// Cliff faces pick up a warm key, a cool reflected sky and a trace of green
+// from the ledges. Only the bevels get the broad satin highlight.
+// A short strip records the channel the stone borders. At any point along
+// the river it gives the center, half-width and elevation, so reflected
+// light stays on the wet edge as the channel is moved or rescaled.
+function waterline(river) {
+  const count = 640,
+    data = new Uint8Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    const v = -24 + ((i + 0.5) * 27) / count;
+    const y = (river.level(v) * 255) / 24;
+    data[i * 4] = Math.round(((river.center(v) + 2) * 255) / 8);
+    data[i * 4 + 1] = Math.round((river.width(v) * 255) / 6);
+    data[i * 4 + 2] = Math.floor(y);
+    data[i * 4 + 3] = Math.round((y - Math.floor(y)) * 255);
+  }
+  const profile = new T.DataTexture(data, count, 1);
+  profile.magFilter = profile.minFilter = T.LinearFilter;
+  profile.needsUpdate = true;
+  const origin = new T.Vector2(...river.world(0, 0));
+  return {
+    profile: { value: profile },
+    mouth: { value: origin },
+    transverse: { value: new T.Vector2(...river.world(1, 0)).sub(origin) },
+  };
+}
+
+const cliff =
+  veins +
+  `
+uniform sampler2D profile;
+uniform vec2 mouth, transverse;
+varying vec4 strata;
+void main(){
+  vec3 n=normalize(N);
+  vec3 key=normalize(vec3(sun.x+.34,1.,sun.y));
+  vec3 eye=vec3(.468,.75,.468);
+  vec2 p=P.xz+vec2(.39,-.72)*P.y;
+  vec4 f=noise4(.087*p),g=noise4(.018*p);
+  float weather=.127*g.b+.056*f.b+.058*g.a;
+  float flake=smoothstep(.123,.162,g.g+.22*f.b)-.292;
+  float facets=.041*f.g+weather+.059*flake;
+  float split=fracture(U+vec2(f.b,g.g)*.074);
+  float glint=fracture(U+vec2(f.b,g.g)*.074+.017);
+  float vein=smoothstep(.3,.89,n.y)*(1.-smoothstep(.004,.061,fwidth(U.x)));
+  vec3 stone=C*(1.+facets+vein*(.117*glint-.218*split));
+  // Thin hairline splits, in local stone coordinates. Keep a chipped
+  // light-facing edge next to each recess, like the beach boulders.
+  vec2 side=strata.xy+vec2(g.g,f.b)*.05;
+  side.x*=strata.z>.5?-1.:1.;
+  side+=vec2((fract(strata.z*16.1)-.5)*1.38,(fract(strata.z*33.)-.5)*.73);
+  side=mat2(.889,.458,-.458,.889)*side;
+  float splitSide=fracture(side);
+  float ridge=fracture(side+vec2(.019,-.008));
+  float large=smoothstep(.411,.826,strata.w);
+  float joint=large*(1.-smoothstep(.36,.73,abs(n.y)))*smoothstep(.33,.543,strata.z);
+  stone*=1.+joint*(.142*ridge-.219*splitSide);
+  float day=sunlight(n),occlusion=shelter();
+  float keyLight=smoothstep(-.52,.945,dot(n,key));
+  float sky=smoothstep(-.84,.845,n.y);
+  float facing=smoothstep(-.67,.89,dot(n,vec3(.87,.14,-.59)));
+  vec3 fill=mix(vec3(.621,.655,.77),vec3(.812,.776,.777),facing);
+  fill+=vec3(.111,.124,.119)*sky;
+  vec3 direct=vec3(.41,.394,.346)*keyLight*(.295+.705*day)*exposure;
+  float highlight=pow(max(0.,dot(n,normalize(key+eye))),12.);
+  vec3 rgb=stone*(fill+direct)*(1.-.34*occlusion);
+  rgb+=vec3(.088,.079,.063)*highlight*(.31+.69*day);
+  rgb+=vec3(.02,.042,.06)*(1.-smoothstep(-.94,-.1,n.y));
+  // Water on the base leaves a soft dark tide mark. Light scattered
+  // back up by the water gently tints the shaded side of the granite.
+  vec2 p2=P.xz-mouth;
+  float u=dot(transverse,p2);
+  float v=dot(vec2(-transverse.y,transverse.x),p2);
+  vec4 info=texture2D(profile,vec2((v+24.)/27.,.5));
+  float across=u-(info.r*8.-2.);
+  float edge=abs(across)-info.g*6.;
+  float distance=P.y-24.*(info.b+info.a/255.);
+  float bank=(1.-smoothstep(.04,1.53,edge))*(1.-smoothstep(2.21,3.1,v));
+  float wet=(1.-smoothstep(-.046,.173,distance+f.g*.067+g.g*.072))*bank;
+  float inward=smoothstep(-.85,.97,-sign(across)*dot(transverse,n.xz));
+  float pool=1.-smoothstep(.035,1.43,abs(distance));
+  float light=bank*(.15+.85*inward)*(.42+.58*pool);
+  rgb*=mix(vec3(1.),vec3(.726,.825,.909),wet);
+  rgb+=light*vec3(.021,.071,.106);
+  gl_FragColor=vec4(rgb,.461);
+
+}`;
+
+export function masonry(group, pal, river) {
+  const assets = Array.from({ length: 14 }, (_, i) => carve(1781 + i * 3157, i >= 10));
+  const chips = Array.from({ length: 10 }, (_, i) => carve(1781 + i * 3157, false, true));
+  const stones = new Scatter(group, pal.paint(stone), 'Stone • split granite');
+  const rock = pal.paint(
+    cliff,
+    waterline(river),
+    `
+    #ifdef USE_INSTANCING
+      vec3 shift=P-instanceMatrix[3].xyz;
+      strata=vec4(dot(shift.xz,transverse),shift.y-.631*length(instanceMatrix[1].xyz),
+         fract(dot(instanceMatrix[3].xz,vec2(.731,1.013))),length(instanceMatrix[0].xyz));
+    #endif
+  `,
+  );
+  rock.vertexShader = 'varying vec4 strata; uniform vec2 transverse;\n' + rock.vertexShader;
+  const outcrops = new Scatter(group, rock, 'Cascade • weathered granite');
+  function put(r, x, y, z, rx, h, rz, a, c, block = false, rounded = false) {
+    const shapes = rx < 0.45 && !block ? chips : assets;
+    const chunk = Math.floor(x / 21) + ',' + Math.floor(z / 21);
+    const shape = shapes[Math.floor(block ? r(10, 14) : r(0, 10))];
+    const batch = rounded ? outcrops : stones;
+    batch.put(rounded ? shape.rounded : shape.geometry, x, y, z, rx, h, rz, a, c, chunk);
+    if (!rounded) return;
+    // Exit of an orthogonal ray through the original cutting planes.
+    // Grass grows at the vertical exit, vines follow the downhill face.
+    const cs = Math.cos(a),
+      sn = Math.sin(a);
+    const localX = (dx, dz) => (cs * dx - sn * dz) / rx,
+      localZ = (dx, dz) => (sn * dx + cs * dz) / rz;
+    function exit(u, w, v, du, dw, dv) {
+      let top = Infinity,
+        bottom = -Infinity;
+      for (const { n, d } of shape.planes) {
+        const distance = d - n.x * u - n.y * w - n.z * v;
+        const slope = n.x * du + n.y * dw + n.z * dv;
+        if (slope > 0) top = Math.min(top, distance / slope);
+        else if (slope < 0) bottom = Math.max(bottom, distance / slope);
+        else if (distance < 0) return null;
+        if (bottom > top) return null;
+      }
+      return top;
+    }
+    const [us, vs] = river.local(x, z);
+    const [tx, tz] = river.world(us, vs + 1);
+    const acrossX = localX(tz - z, x - tx),
+      acrossZ = localZ(tz - z, x - tx);
+    const downX = localX(tx - x, tz - z),
+      downZ = localZ(tx - x, tz - z);
+    return {
+      top(px, pz) {
+        const q = exit(localX(px - x, pz - z), 0, localZ(px - x, pz - z), 0, 1, 0);
+        return q === null ? null : y + h * q;
+      },
+      front(u, py) {
+        const q = exit((u - us) * acrossX, (py - y) / h, (u - us) * acrossZ, downX, 0, downZ);
+        return q === null ? null : vs + q;
+      },
+    };
+  }
+  return {
+    put,
+    finish() {
+      stones.build();
+      outcrops.build();
+    },
+  };
+}
+
+// Landmark groups in shoreline coordinates. Each tuple is alongshore position,
+// distance from the grass, two radii, rise, and bearing.
+const landmarks = [
+  [-39, 1.9, 1.55, 1.27, 2.2, 25],
+  [-36.5, 2.53, 1.12, 0.88, 1.21, -40],
+  [-33.74, 3.14, 1.3, 1.1, 1.6, 20],
+  [-31.56, 2.59, 1.09, 1, 1.52, -20],
+  [-30.86, 4.69, 0.89, 0.65, 0.78, 40],
+  [-28.35, 2.49, 1.1, 0.91, 1.4, 0],
+  [-23.64, 3.78, 1.55, 1.23, 2.09, 13],
+  [-22, 2.57, 0.86, 0.75, 1.16, 45],
+  [-21, 3.88, 1.21, 1.11, 1.65, 27],
+  [-20.21, 2.82, 0.92, 0.72, 1.17, -42],
+  [-17.65, 4.28, 0.66, 0.63, 0.78, 26],
+  [-16.82, 2.05, 1.16, 1.04, 1.47, -17],
+  [-15.93, 3.13, 0.66, 0.62, 0.72, -40],
+  [-8.96, 3.66, 1.52, 1.26, 1.84, 19],
+  [-7.59, 2.58, 0.72, 0.74, 0.85, 40],
+  [-7.18, 3.62, 0.65, 0.8, 0.89, -45],
+  [-4.72, 3.51, 0.74, 0.61, 0.71, 16],
+  [-3.59, 2.21, 1.03, 0.82, 1.23, -3],
+  [-2.04, 2.97, 0.75, 0.66, 0.79, 40],
+  [2.79, 2.55, 1.2, 1.12, 1.46, 10],
+  [4.71, 1.75, 0.69, 0.73, 1.03, 23],
+  [5.19, 2.92, 1.05, 0.96, 1.48, -35],
+  [7.03, 3.04, 0.84, 0.74, 0.84, 13],
+  [10.83, 3.15, 1.1, 0.92, 1.51, -10],
+  [12.06, 3.86, 0.84, 0.78, 1.11, 39],
+  [16.01, 3.07, 1.07, 0.91, 1.32, 30],
+  [17.49, 2.71, 0.74, 0.63, 0.82, 22],
+  [18.58, 0.99, 0.8, 0.81, 1.12, 15],
+  [21.63, 3.24, 1.24, 1.06, 1.38, -17],
+  [22.37, 1.95, 0.88, 0.96, 1.21, 33],
+  [25.24, 3.13, 1.45, 1.1, 1.52, 40],
+  [27.37, 2.52, 1.06, 1.03, 1.46, -42],
+  [28.93, 1.05, 1.67, 1.24, 2.23, 5],
+  [29.91, 3.72, 0.99, 0.88, 1.12, 17],
+  [32.51, 1.62, 1.37, 1.12, 1.68, 32],
+  [33.65, 3.54, 1.52, 1.14, 1.85, 43],
+  [36.08, 1.71, 1.74, 1.26, 2.36, 5],
+];
+
+export function beach(group, pal, land, stone, o) {
+  const r = random(o.seed),
+    sedges = new Map();
+  const groups = [...landmarks];
+  for (let x = -84; x < 84; x += r(1, 3.2)) {
+    if (x < -41 || x > 38) groups.push([x, r(1, 3), r(0.6, 1.5), r(0.52, 1.24), r(0.66, 2), r(0, 180)]);
+  }
+  const grass = random(3141);
+  const granite = () => blend(rgb(0x766f79), rgb(0xb7a7a2), r());
+  for (const [x, d, rx, rz, height, a] of groups) {
+    const bin = Math.floor(x / 9);
+    if (!sedges.has(bin)) sedges.set(bin, new Shape());
+    const s = sedges.get(bin);
+    const z = 25 + d * o.width;
+    const y = land.ground(x, z) - 0.08;
+    stone.put(
+      r,
+      x,
+      y,
+      z,
+      rx * o.rockSize,
+      height * o.rockSize,
+      rz * o.rockSize,
+      rad(a + o.rotation),
+      granite(),
+    );
+    for (let i = 0; i < 32; i++) {
+      const t = grass(0, TAU),
+        k = grass(0.87, 1.24) * o.rockSize;
+      const px = x + Math.cos(t) * rx * k,
+        pz = z + Math.sin(t) * rz * k;
+      if (pz > 27.1 || pz < 24.91) continue;
+      tuft(
+        s,
+        grass,
+        px,
+        land.ground(px, pz) - 0.032,
+        pz,
+        grass(0.104, 0.26),
+        tint(rgb(0x709627), grass(0.75, 1.26)),
+      );
+    }
+    for (let i = 0; i < 15; i++) {
+      const t = r(0, TAU),
+        k = r(0.85, 1.5) * o.rockSize;
+      const px = x + Math.cos(t) * rx * k,
+        pz = z + Math.sin(t) * rz * k;
+      if (pz < 25.01) continue;
+      const w = r(0.035, 0.34) ** 1.14;
+      const bottom = land.ground(px, pz);
+      stone.put(r, px, bottom - 0.034, pz, w, w * r(0.54, 1.54), w * r(0.53, 1.3), r(0, TAU), granite());
+      if (pz < 27.54) {
+        // Seat the sedge in the gap just uphill, clear of the pebble.
+        const bank = pz - w * 1.08 - 0.044;
+        tuft(s, r, px, land.ground(px, bank) - 0.023, bank, r(0.12, 0.3), rgb(0x97b332));
+      }
+    }
+  }
+  for (let i = 0; i < 165; i++) {
+    const x = r(-42, 36),
+      z = 25 + r(0.13, 4.27) * o.width,
+      w = 0.053 + 0.51 * r() ** 3;
+    stone.put(
+      r,
+      x,
+      land.ground(x, z) - 0.04,
+      z,
+      w,
+      w * r(0.72, 1.53),
+      w * r(0.54, 1.22),
+      r(0, TAU),
+      granite(),
+    );
+  }
+  for (const s of sedges.values()) s.add(group, pal.plants, 'Dune sedges');
+}
+
+export function trail(group, pal, land, stone, o) {
+  const r = random(o.seed),
+    s = new Shape(),
+    herbs = new Shape();
+  const bark = rgb(0x865333);
+  let prev;
+  for (let i = 0; i < 29; i++) {
+    const x = -25.46 - i * 1.32,
+      z = land.trailZ(x) - 0.84 * o.width,
+      y = land.ground(x, z);
+    const p = vec(x, y, z);
+    if (!i) stone.put(r, x, y, z, 0.51, 0.92, 0.49, 0.05, rgb(0xa59992), true);
+    else
+      cylinder(s, p.clone().add(vec(0, -0.13, 0)), p.clone().add(vec(0.042, 0.77, 0.02)), 0.11, 0.09, bark);
+    if (prev)
+      for (const dy of [0.22, 0.56]) {
+        cylinder(
+          s,
+          p.clone().add(vec(0, dy, 0.05)),
+          prev.clone().add(vec(0, dy, 0.05)),
+          0.073,
+          0.066,
+          tint(bark, 0.83),
+          6,
+        );
+      }
+    prev = p;
+  }
+  for (let i = 0; i < 37; i++) {
+    const x = -27 - i * 1.03;
+    const z = land.trailZ(x);
+    for (const side of [-1, 1]) {
+      const pz = z + side * r(1.47, 2.1) * o.width;
+      const top = land.ground(x, pz);
+      if (i < 3) continue;
+      const height = (0.55 + land.ramp(x) * 0.47) * r(0.7, 1.24);
+      stone.put(
+        r,
+        x,
+        top - height * 0.66,
+        pz,
+        r(0.68, 1.18),
+        height,
+        r(0.54, 0.91),
+        r(-0.3, 0.3),
+        rgb(0x786568),
+        true,
+      );
+      tuft(herbs, r, x, top + 0.27 * height, pz, r(0.17, 0.43), rgb(0x9ba827));
+    }
+    if (i > 2 && r() > 0.2) {
+      const pz = z + r(-0.19, 0.19);
+      stone.put(
+        r,
+        x,
+        land.ground(x, pz) - 0.21,
+        pz,
+        r(0.35, 0.53),
+        0.29,
+        r(0.44, 0.8) * o.width,
+        r(-0.26, 0.26),
+        rgb(0xc39863),
+        true,
+      );
+    }
+    for (let j = 0; j < 13; j++) {
+      const pz = z + r(-1.25, 1.25) * o.width,
+        px = x + r(-0.65, 0.65),
+        w = r(0.033, 0.148);
+      stone.put(r, px, land.ground(px, pz) - 0.012, pz, w, w * 0.6, w * 0.72, r(0, TAU), rgb(0xc59e6c));
+    }
+  }
+  herbs.add(group, pal.plants, 'Hill trail • ferns');
+  s.add(group, pal.solid, 'Hill trail • split-rail fence');
+}

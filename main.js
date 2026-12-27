@@ -1,15 +1,13 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+import * as THREE from 'three';
+import { sceneRenderer } from './scenery/render.js';
+import { buildScenery } from './scenery/index.js';
 
 const GRID_SIZE = 44;
 const CELL_SIZE = 1;
 const WORLD_SIZE = GRID_SIZE * CELL_SIZE;
-const PERIMETER_WIDTH = 3 * CELL_SIZE;
-const TOTAL_SIZE = WORLD_SIZE + (PERIMETER_WIDTH * 2);
-const OUTER_SIZE = 120 * CELL_SIZE;
-const OUTER_RADIUS = (OUTER_SIZE * Math.SQRT2) / 2;
+const OUTER_SIZE = 160 * CELL_SIZE;
+
 const HALF_WORLD = WORLD_SIZE / 2;
-const MAX_GAMEPLAY_FRAME = 60 * CELL_SIZE;
 
 const root = document.querySelector('#scene-root');
 const panTool = document.querySelector('#pan-tool');
@@ -19,189 +17,60 @@ const zoomLevel = document.querySelector('#zoom-level');
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x122117);
-// Fog will be added once scenery surrounds the board.
-scene.fog = null;
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  alpha: false,
+  powerPreference: 'high-performance',
+});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(root.clientWidth, root.clientHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
 root.appendChild(renderer.domElement);
 
-const pitch = THREE.MathUtils.degToRad(35.26);
+const pitch = THREE.MathUtils.degToRad(48.6);
 const yaw = THREE.MathUtils.degToRad(45);
-const cameraDistance = 100;
-let orthoSize = 17;
-const camera = new THREE.OrthographicCamera(-32, 32, 24, -24, 0.1, 220);
+const cameraDistance = 130;
+let orthoSize = 31.35;
+const camera = new THREE.OrthographicCamera(-32, 32, 24, -24, 0.1, 260);
 const horizontalDistance = cameraDistance * Math.cos(pitch);
 camera.position.set(
   horizontalDistance * Math.cos(yaw),
   cameraDistance * Math.sin(pitch),
-  horizontalDistance * Math.sin(yaw)
+  horizontalDistance * Math.sin(yaw),
 );
 
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.075;
-// Panning is handled below with ground-plane picking so the locked camera
-// angle and the outer-plane clamp stay deterministic.
-controls.enablePan = false;
-controls.screenSpacePanning = false;
-controls.enableRotate = false;
-controls.enableZoom = false;
-controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
-controls.target.set(0, 0, 0);
-controls.update();
-controls.saveState();
-controls.enabled = false;
-const cameraTargetOffset = camera.position.clone().sub(controls.target);
+const target = new THREE.Vector3();
+const cameraTargetOffset = camera.position.clone().sub(target);
 
 function syncCameraToTarget() {
-  camera.position.copy(controls.target).add(cameraTargetOffset);
-  camera.lookAt(controls.target);
+  camera.position.copy(target).add(cameraTargetOffset);
+  camera.lookAt(target);
   camera.updateMatrixWorld();
 }
 syncCameraToTarget();
 
-const hemi = new THREE.HemisphereLight(0xc8e6c1, 0x1b2c20, 3.1);
-scene.add(hemi);
-
-const sun = new THREE.DirectionalLight(0xfff4d4, 4.3);
-sun.position.set(-28, 52, 20);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -32;
-sun.shadow.camera.right = 32;
-sun.shadow.camera.top = 32;
-sun.shadow.camera.bottom = -32;
-sun.shadow.camera.near = 1;
-sun.shadow.camera.far = 140;
-scene.add(sun);
-
-const rim = new THREE.DirectionalLight(0x8fc9ff, 0.7);
-rim.position.set(34, 18, -40);
-scene.add(rim);
-
+const scenery = buildScenery(scene, renderer);
 const world = new THREE.Group();
 world.name = '44x44-world-grid';
 scene.add(world);
 
-// A dark plinth extends below both the playable grid and its three-cell perimeter.
-const plinth = new THREE.Mesh(
-  new THREE.BoxGeometry(OUTER_SIZE + 2.2, 0.7, OUTER_SIZE + 2.2),
-  new THREE.MeshStandardMaterial({ color: 0x203b24, roughness: 1, metalness: 0 })
-);
-plinth.position.y = -0.42;
-plinth.receiveShadow = true;
-world.add(plinth);
-
-const outerSurface = new THREE.Mesh(
-  new THREE.PlaneGeometry(OUTER_SIZE, OUTER_SIZE),
-  new THREE.MeshBasicMaterial({ color: 0xf0f2e8, side: THREE.DoubleSide })
-);
-outerSurface.rotation.x = -Math.PI / 2;
-outerSurface.position.y = -0.06;
-outerSurface.name = '120x120-outer-plane';
-world.add(outerSurface);
-
-const tileGeometry = new THREE.BoxGeometry(0.965, 0.08, 0.965);
-const tileMaterial = new THREE.MeshBasicMaterial({
-  color: 0x8dbc59,
-  transparent: true,
-  opacity: 0.92,
-  vertexColors: false
-});
-const tiles = new THREE.InstancedMesh(tileGeometry, tileMaterial, GRID_SIZE * GRID_SIZE);
-tiles.name = '44x44-instanced-cells';
-tiles.receiveShadow = true;
-const tileMatrix = new THREE.Matrix4();
-const tileColor = new THREE.Color();
-let instanceIndex = 0;
-for (let row = 0; row < GRID_SIZE; row += 1) {
-  for (let col = 0; col < GRID_SIZE; col += 1) {
-    const x = col - HALF_WORLD + 0.5;
-    const z = row - HALF_WORLD + 0.5;
-    tileMatrix.makeTranslation(x, 0, z);
-    tiles.setMatrixAt(instanceIndex, tileMatrix);
-    const shade = ((row + col) % 2 === 0) ? 0x98c866 : 0x88b958;
-    tileColor.setHex(shade);
-    tiles.setColorAt(instanceIndex, tileColor);
-    instanceIndex += 1;
-  }
-}
-tiles.instanceMatrix.needsUpdate = true;
-tiles.instanceColor.needsUpdate = true;
-tiles.computeBoundingSphere();
-world.add(tiles);
-
-// The 50 × 50 ground plane leaves a three-cell darker green zone around the 44 × 44 grid.
-const perimeterSurface = new THREE.Mesh(
-  new THREE.PlaneGeometry(TOTAL_SIZE, TOTAL_SIZE),
-  new THREE.MeshBasicMaterial({ color: 0x4f7d3d, side: THREE.DoubleSide })
-);
-perimeterSurface.rotation.x = -Math.PI / 2;
-perimeterSurface.position.y = -0.05;
-perimeterSurface.name = '50x50-perimeter-surface';
-world.add(perimeterSurface);
-
-const boardSurface = new THREE.Mesh(
-  new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE),
-  new THREE.MeshBasicMaterial({ color: 0x6f9e4a, side: THREE.DoubleSide })
-);
-boardSurface.rotation.x = -Math.PI / 2;
-boardSurface.position.y = -0.04;
-boardSurface.name = '44x44-board-surface';
-world.add(boardSurface);
-
-// 45 lines in both directions produce exactly 44 by 44 cells.
-const grid = new THREE.GridHelper(WORLD_SIZE, GRID_SIZE, 0xbedc85, 0x3e6338);
-grid.name = '44x44-grid-lines';
-grid.position.y = 0.065;
-grid.material.transparent = true;
-grid.material.opacity = 0.58;
-world.add(grid);
-
-// A soft outer frame keeps the board edge visible when the camera is zoomed out.
-const border = new THREE.LineSegments(
-  new THREE.EdgesGeometry(new THREE.BoxGeometry(WORLD_SIZE + 0.12, 0.12, WORLD_SIZE + 0.12)),
-  new THREE.LineBasicMaterial({ color: 0xc9e58b, transparent: true, opacity: 0.72 })
-);
-border.position.y = 0.105;
-world.add(border);
-
-const perimeterBorder = new THREE.LineSegments(
-  new THREE.EdgesGeometry(new THREE.BoxGeometry(TOTAL_SIZE + 0.12, 0.12, TOTAL_SIZE + 0.12)),
-  new THREE.LineBasicMaterial({ color: 0x799f54, transparent: true, opacity: 0.72 })
-);
-perimeterBorder.position.y = 0.095;
-perimeterBorder.name = '50x50-perimeter-border';
-world.add(perimeterBorder);
-
-const outerBorder = new THREE.LineSegments(
-  new THREE.EdgesGeometry(new THREE.BoxGeometry(OUTER_SIZE + 0.12, 0.12, OUTER_SIZE + 0.12)),
-  new THREE.LineBasicMaterial({ color: 0xc4ccb9, transparent: true, opacity: 0.8 })
-);
-outerBorder.position.y = 0.085;
-outerBorder.name = '120x120-outer-border';
-world.add(outerBorder);
-
 // Invisible interaction plane, aligned to the grid.
 const interactionPlane = new THREE.Mesh(
   new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE),
-  new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+  new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
 );
 interactionPlane.rotation.x = -Math.PI / 2;
-interactionPlane.position.y = 0.11;
+interactionPlane.position.y = 0;
 world.add(interactionPlane);
 
 const hoverMaterial = new THREE.MeshBasicMaterial({
   color: 0xe8fa98,
   transparent: true,
   opacity: 0.48,
-  depthWrite: false
+  depthWrite: false,
 });
 const hoverCell = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.94), hoverMaterial);
 hoverCell.rotation.x = -Math.PI / 2;
@@ -213,7 +82,7 @@ const selectedMaterial = new THREE.MeshBasicMaterial({
   color: 0x9ff16b,
   transparent: true,
   opacity: 0.32,
-  depthWrite: false
+  depthWrite: false,
 });
 const selectedCell = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.94), selectedMaterial);
 selectedCell.rotation.x = -Math.PI / 2;
@@ -226,6 +95,8 @@ const pointer = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const groundHit = new THREE.Vector3();
 let lastCell = null;
+let startX = 0,
+  startY = 0;
 let lastPanClientX = 0;
 let lastPanClientY = 0;
 const panWorldPerPixelX = new THREE.Vector3();
@@ -282,7 +153,7 @@ function pickCell(event) {
     row,
     x: col - HALF_WORLD + 0.5,
     z: row - HALF_WORLD + 0.5,
-    index: row * GRID_SIZE + col
+    index: row * GRID_SIZE + col,
   };
 }
 
@@ -290,7 +161,10 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   if (!panEnabled || event.button !== 0) return;
   const panPoint = pickPanPoint(event);
   if (!panPoint) return;
+  currentView = null;
   isPanning = true;
+  startX = event.clientX;
+  startY = event.clientY;
   didPan = false;
   panVelocity.set(0, 0, 0);
   lastPanClientX = event.clientX;
@@ -309,7 +183,8 @@ function endPan(event) {
   isPanning = false;
   // Keep the release glide short enough for precise building placement.
   panVelocity.multiplyScalar(PAN_RELEASE_SCALE);
-  renderer.domElement.releasePointerCapture?.(event.pointerId);
+  if (renderer.domElement.hasPointerCapture(event.pointerId))
+    renderer.domElement.releasePointerCapture(event.pointerId);
   renderer.domElement.style.cursor = panEnabled ? 'grab' : 'default';
 }
 
@@ -321,21 +196,21 @@ renderer.domElement.addEventListener('pointermove', (event) => {
   const deltaPixelsX = event.clientX - lastPanClientX;
   const deltaPixelsY = event.clientY - lastPanClientY;
   if (Math.abs(deltaPixelsX) + Math.abs(deltaPixelsY) < 0.01) return;
-  if (Math.abs(deltaPixelsX) + Math.abs(deltaPixelsY) > 2) didPan = true;
+  if (Math.hypot(event.clientX - startX, event.clientY - startY) > 3) didPan = true;
 
   const now = performance.now();
   const deltaSeconds = Math.max((now - lastPanTime) / 1000, 0.008);
-  const previousTargetX = controls.target.x;
-  const previousTargetZ = controls.target.z;
+  const previousTargetX = target.x;
+  const previousTargetZ = target.z;
 
   // Dragging moves the world with the pointer, so the camera target travels
   // by the opposite screen-to-ground delta.
-  controls.target.x -= (panWorldPerPixelX.x * deltaPixelsX) + (panWorldPerPixelY.x * deltaPixelsY);
-  controls.target.z -= (panWorldPerPixelX.z * deltaPixelsX) + (panWorldPerPixelY.z * deltaPixelsY);
-  containViewportInsideOuterPlane();
+  target.x -= panWorldPerPixelX.x * deltaPixelsX + panWorldPerPixelY.x * deltaPixelsY;
+  target.z -= panWorldPerPixelX.z * deltaPixelsX + panWorldPerPixelY.z * deltaPixelsY;
   syncCameraToTarget();
-  const actualShiftX = controls.target.x - previousTargetX;
-  const actualShiftZ = controls.target.z - previousTargetZ;
+  containViewportInsideOuterPlane();
+  const actualShiftX = target.x - previousTargetX;
+  const actualShiftZ = target.z - previousTargetZ;
   const measuredVelocityX = actualShiftX / deltaSeconds;
   const measuredVelocityZ = actualShiftZ / deltaSeconds;
   const measuredSpeed = Math.hypot(measuredVelocityX, measuredVelocityZ);
@@ -347,7 +222,7 @@ renderer.domElement.addEventListener('pointermove', (event) => {
 });
 
 renderer.domElement.addEventListener('pointermove', (event) => {
-  const cell = pickCell(event);
+  const cell = isPanning ? null : pickCell(event);
   if (!cell) {
     hoverCell.visible = false;
     lastCell = null;
@@ -364,11 +239,12 @@ renderer.domElement.addEventListener('pointerleave', () => {
   lastCell = null;
 });
 
-renderer.domElement.addEventListener('click', () => {
+renderer.domElement.addEventListener('click', (event) => {
   if (didPan) {
     didPan = false;
     return;
   }
+  lastCell = pickCell(event);
   if (!lastCell) return;
   selectedCell.visible = true;
   selectedCell.position.x = lastCell.x;
@@ -387,39 +263,22 @@ function viewportGroundBounds() {
     minX: Math.min(...corners.map((point) => point.x)),
     maxX: Math.max(...corners.map((point) => point.x)),
     minZ: Math.min(...corners.map((point) => point.z)),
-    maxZ: Math.max(...corners.map((point) => point.z))
+    maxZ: Math.max(...corners.map((point) => point.z)),
   };
 }
 
 function maxOrthoSizeForAspect() {
   const bounds = viewportGroundBounds();
-  const halfWidthPerUnit = ((bounds.maxX - bounds.minX) / 2) / orthoSize;
-  const halfDepthPerUnit = ((bounds.maxZ - bounds.minZ) / 2) / orthoSize;
-  const safeHalfPlane = (OUTER_SIZE / 2) - 0.25;
-  const outerContainmentCap = Math.min(
-    safeHalfPlane / halfWidthPerUnit,
-    safeHalfPlane / halfDepthPerUnit
-  );
+  const halfWidthPerUnit = (bounds.maxX - bounds.minX) / 2 / orthoSize;
+  const halfDepthPerUnit = (bounds.maxZ - bounds.minZ) / 2 / orthoSize;
+  const safeHalfPlane = OUTER_SIZE / 2 - 0.25;
+  const outerContainmentCap = Math.min(safeHalfPlane / halfWidthPerUnit, safeHalfPlane / halfDepthPerUnit);
 
-  // At maximum zoom-out, frame a 60x60 gameplay area. The projection is
-  // fixed at a 45-degree yaw, so the square's horizontal and vertical screen
-  // half-extents can be calculated directly from the current aspect ratio.
-  const aspect = root.clientWidth / Math.max(root.clientHeight, 1);
-  const gameplayHalf = MAX_GAMEPLAY_FRAME / 2;
-  const projectedHorizontalHalf = gameplayHalf * Math.SQRT2;
-  const projectedVerticalHalf = projectedHorizontalHalf * Math.sin(pitch);
-  const gameplayFrameCap = Math.max(
-    projectedHorizontalHalf / aspect,
-    projectedVerticalHalf
-  );
-
-  // The 120x120 plane remains the absolute safety boundary, and 32u remains
-  // the global camera ceiling for very tall screens.
-  return Math.min(32, gameplayFrameCap, outerContainmentCap);
+  return Math.min(48, outerContainmentCap);
 }
 
 function containViewportInsideOuterPlane() {
-  const safeHalfPlane = (OUTER_SIZE / 2) - 0.25;
+  const safeHalfPlane = OUTER_SIZE / 2 - 0.25;
   for (let iteration = 0; iteration < 3; iteration += 1) {
     const bounds = viewportGroundBounds();
     let shiftX = 0;
@@ -430,8 +289,8 @@ function containViewportInsideOuterPlane() {
     if (bounds.maxZ > safeHalfPlane) shiftZ -= bounds.maxZ - safeHalfPlane;
     if (shiftX === 0 && shiftZ === 0) break;
     // Move only the target, then derive the camera from the fixed angle offset.
-    controls.target.x += shiftX;
-    controls.target.z += shiftZ;
+    target.x += shiftX;
+    target.z += shiftZ;
     syncCameraToTarget();
   }
 }
@@ -440,12 +299,19 @@ function updateZoomIndicator() {
   zoomLevel.textContent = `Zoom ${orthoSize.toFixed(1)}u`;
 }
 
-function changeZoom(multiplier) {
+function changeZoom(multiplier, event) {
+  const anchor = event && pickPanPoint(event);
+  currentView = null;
+  hoverCell.visible = false;
   // A direct zoom command takes ownership from any release glide.
   panVelocity.set(0, 0, 0);
   const maxOrthoSize = maxOrthoSizeForAspect();
-  orthoSize = THREE.MathUtils.clamp(orthoSize * multiplier, 7, maxOrthoSize);
+  orthoSize = THREE.MathUtils.clamp(orthoSize * multiplier, 3.5, maxOrthoSize);
   updateProjection();
+  if (anchor) {
+    target.add(anchor.sub(pickPanPoint(event)));
+    syncCameraToTarget();
+  }
   containViewportInsideOuterPlane();
   updateZoomIndicator();
 }
@@ -459,15 +325,20 @@ function updateProjection() {
   camera.updateProjectionMatrix();
 }
 
-renderer.domElement.addEventListener('wheel', (event) => {
-  event.preventDefault();
-  changeZoom(Math.exp(event.deltaY * 0.001));
-}, { passive: false });
+renderer.domElement.addEventListener(
+  'wheel',
+  (event) => {
+    event.preventDefault();
+    changeZoom(Math.exp(event.deltaY * 0.001), event);
+  },
+  { passive: false },
+);
 
 let panEnabled = true;
 panTool.addEventListener('click', () => {
   panEnabled = !panEnabled;
   if (!panEnabled) panVelocity.set(0, 0, 0);
+  panTool.setAttribute('aria-pressed', String(panEnabled));
   panTool.classList.toggle('active', panEnabled);
   renderer.domElement.style.cursor = panEnabled ? 'grab' : 'default';
 });
@@ -475,16 +346,61 @@ zoomOut.addEventListener('click', () => changeZoom(1.16));
 zoomIn.addEventListener('click', () => changeZoom(1 / 1.16));
 renderer.domElement.style.cursor = 'grab';
 
+const views = {
+  map: [1.44, 2.84, 31.35],
+  falls: [4.64, -48.77, 15.65],
+  trail: [-31.5, -2, 7.5],
+  beach: [-9.2, 27.9, 6.8],
+  forest: [29, 5, 5.75],
+  spring: [-8.42, -59.1, 3.5],
+  verge: [-23.7, 6.3, 3.5],
+  curtain: [7.36, -48.3, 3.5],
+  plunge: [13.4, -37.5, 3.5],
+  leaves: [29, 5, 3.5],
+  cove: [-9.2, 27.9, 3.5],
+  path: [-27.55, -1.5, 3.5],
+  bank: [3.9, -49.6, 3.5],
+  upper: [-2.07, -52.66, 3.5],
+  bend: [10.37, -43.76, 3.5],
+  coast: [-4.15, 29.16, 3.5],
+  trailhead: [-32.33, -2.75, 3.5],
+  treeline: [26.63, 4.75, 3.5],
+};
+let currentView = views[location.hash.slice(1)] ? location.hash.slice(1) : 'map';
+function focusView(name) {
+  currentView = name;
+  panVelocity.set(0, 0, 0);
+  const [x, z, size] = views[name];
+  target.set(x, 0, z);
+  syncCameraToTarget();
+  orthoSize = Math.min(
+    maxOrthoSizeForAspect(),
+    size === 3.5 ? size : size * Math.max(1, (name === 'map' ? 1.456 : 1) / camera.aspect),
+  );
+  updateProjection();
+  containViewportInsideOuterPlane();
+  updateZoomIndicator();
+  hoverCell.visible = false;
+}
+window.addEventListener('keydown', (e) => {
+  const name = ['map', 'falls', 'trail', 'beach', 'forest'][Number(e.key) - 1];
+  if (name && !e.metaKey && !e.ctrlKey && !e.altKey) focusView(name);
+});
+window.addEventListener('hashchange', () =>
+  focusView(views[location.hash.slice(1)] ? location.hash.slice(1) : 'map'),
+);
 function resize() {
   panVelocity.set(0, 0, 0);
   const width = root.clientWidth;
   const height = root.clientHeight;
   renderer.setSize(width, height);
+  camera.aspect = width / height;
 
-  // Update the projection first so the 120x120 containment test uses the
+  // Update the projection first so the 160x160 containment test uses the
   // current viewport aspect ratio. This matters when switching to a wide
   // desktop layout, where the horizontal footprint changes immediately.
   updateProjection();
+  if (currentView) return focusView(currentView);
   const maxOrthoSize = maxOrthoSizeForAspect();
   if (orthoSize > maxOrthoSize) {
     orthoSize = maxOrthoSize;
@@ -496,21 +412,23 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+const draw = sceneRenderer(renderer, scene, camera, scenery, world);
 const clock = new THREE.Clock();
 let lastFrameTime = performance.now();
 function applyPanMomentum(deltaSeconds) {
   if (isPanning || panVelocity.lengthSq() < 0.0001) return;
 
-  const previousTargetX = controls.target.x;
-  const previousTargetZ = controls.target.z;
+  const previousTargetX = target.x;
+  const previousTargetZ = target.z;
   const desiredShiftX = panVelocity.x * deltaSeconds;
   const desiredShiftZ = panVelocity.z * deltaSeconds;
-  controls.target.x += desiredShiftX;
-  controls.target.z += desiredShiftZ;
+  target.x += desiredShiftX;
+  target.z += desiredShiftZ;
+  syncCameraToTarget();
   containViewportInsideOuterPlane();
 
-  const actualShiftX = controls.target.x - previousTargetX;
-  const actualShiftZ = controls.target.z - previousTargetZ;
+  const actualShiftX = target.x - previousTargetX;
+  const actualShiftZ = target.z - previousTargetZ;
   // A smaller-than-requested movement means that axis reached the boundary.
   if (Math.abs(actualShiftX - desiredShiftX) > 0.01) panVelocity.x = 0;
   if (Math.abs(actualShiftZ - desiredShiftZ) > 0.01) panVelocity.z = 0;
@@ -526,12 +444,8 @@ function animate() {
   const deltaSeconds = Math.min((now - lastFrameTime) / 1000, 0.05);
   lastFrameTime = now;
   const t = clock.getElapsedTime();
-  // A tiny breathing shift gives the board a living, game-world feel without adding assets.
-  const pulse = 1 + Math.sin(t * 0.7) * 0.002;
-  world.scale.set(pulse, 1, pulse);
+  scenery.update(t, orthoSize);
   applyPanMomentum(deltaSeconds);
-  syncCameraToTarget();
-  containViewportInsideOuterPlane();
-  renderer.render(scene, camera);
+  draw();
 }
 animate();
