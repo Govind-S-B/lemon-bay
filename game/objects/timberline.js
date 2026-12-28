@@ -21,25 +21,8 @@ export const WOODGRAIN = 25,
   FOLDED = 26,
   LIT = 27,
   WHITEWASH = 28,
-  FLUME = 29;
-
-// Fold an edge back towards the roof normal, as light does on a
-// burnished seam. Keep the exposed ends and soffit crisp. At village
-// scale this prevents narrow vertical faces flashing as the camera pans.
-export function roofSeam(part, raised = true) {
-  const { shape } = part.userData;
-  const { normal } = shape.attributes;
-  const tint = normal.clone();
-  for (let i = 0; i < normal.count; i++) {
-    const z = normal.getZ(i);
-    const edge = Math.abs(z) > 0.62 && normal.getY(i) >= 0 && normal.getX(i) === 0;
-    // Occlusion belongs inside the fold. Keep its outer edge in the light.
-    const stain = raised ? (edge ? 0.783 : 0.909) : edge ? 0.802 : 1;
-    tint.setXYZ(i, stain, stain, stain);
-    if (edge) normal.setXYZ(i, 0, 1, z * 0.68);
-  }
-  shape.setAttribute('color', tint);
-}
+  FLUME = 29,
+  ROOF = 30;
 
 export const finishes = `
   // Follow the millrace round its wooden elbow, over the lip, then
@@ -68,7 +51,13 @@ export const finishes = `
   vec3 timberline(vec3 paint, vec3 n, float type, float cover, float shade){
     vec2 uv=vec2(F.x,F.y+.849*F.z);
     vec3 p=mould.w>.5?mould.xyz*6.574+vec3(0.,1.464,0.):P;
-    if(type>28.5)return millrace(paint,p,cover,shade);
+    // Broad convex roofs are already in direct light. Feather the faint
+    // wedges cast by the 16 skylight samples around a small chimney.
+    if(type>29.5){
+      float crown=smoothstep(.03,.57,n.y);
+      cover*=1.-.78*crown*(1.-smoothstep(.18,.42,cover));
+      type=26.;
+    }else if(type>28.5)return millrace(paint,p,cover,shade);
     vec2 plane=p.xz+vec2(.41,.67)*p.y;
     float day=1.-smoothstep(.10,.83,shade);
     float up=smoothstep(-.64,1.,n.y);

@@ -2,22 +2,10 @@ import { liftBasket } from './carry.js';
 import { TAU, random, smooth, vec } from '../../scenery/core.js';
 import { group, joint, box, beam, rod, band, ball, LEAF } from './kit.js';
 import { surface, sweep, rings } from './sculpt.js';
-import { boardWidth, staves, foldedRoof, flagstone } from './cladding.js';
-import {
-  roofColors,
-  ash,
-  iron,
-  spruce,
-  bark,
-  dusk,
-  sun,
-  WOODGRAIN,
-  FOLDED,
-  WHITEWASH,
-  LIT,
-} from './timberline.js';
+import { boardWidth, workshop, flagstone, slot, panel } from './cladding.js';
+import { slab, ware } from './courtyard.js';
+import { roofColors, ash, iron, spruce, bark, dusk, WOODGRAIN, FOLDED, WHITEWASH, LIT } from './timberline.js';
 
-const larch = [0xd39e67, 0xd8a46f, 0xc99360, 0xd8a671, 0xd89e66, 0xd19b65];
 function timber(parent, color, x, y, z, w, h, d, edge = 0.009) {
   return box(parent, color, x, y, z, w, h, d, edge, WOODGRAIN);
 }
@@ -35,10 +23,28 @@ function fruitHouse(root) {
   const crest = 2.614,
     eave = 1.825,
     lintel = 1.548;
-  const top = (x) => crest - Math.abs(x) * ((crest - eave) / half) - 0.054;
   const length = front - back,
     at = (front + back) / 2;
-  box(p, 0xa99478, 0, 0.034, at, 1.783, 0.124, length + 0.014, 0.012, WHITEWASH);
+  const end = length / 2 - 0.047,
+    halfLight = end / 2,
+    sill = 0.991,
+    head = 1.387;
+  slab(p, 0xa99478, 0, -0.028, at, 1.742, 0.152, length - 0.034, 0.22, WHITEWASH);
+  workshop(p, {
+    left: -half,
+    right: half,
+    back,
+    front,
+    floor,
+    radius: 0.223,
+    wood: 0xd49e66,
+    roof: roofColors.oxide,
+    ridge: [0, crest],
+    eaves: [eave, eave],
+    bays: 4,
+    entry: [[-opening, opening, floor, lintel]],
+    east: [[at - halfLight, at + halfLight, sill, head]],
+  });
   flagstone(p, 0xbab09d, floor, [
     [-0.882, 0.385],
     [0.093, 0.392],
@@ -62,15 +68,9 @@ function fruitHouse(root) {
     [-0.813, 1.638],
   ]);
   // Leave the space between the door and the loading track open.
-  timber(p, 0x6f4632, -half + 0.047, 0.912, at, 0.084, 1.724, length - 0.063);
   timber(p, 0x77513a, 0, 0.893, -0.408, 1.239, 1.603, 0.091);
   timber(p, 0x824f31, 0, 0.107, -0.014, 1.342, 0.029, 0.732);
   for (const s of [-1, 1]) {
-    const a = s < 0 ? -half : 0,
-      b = s < 0 ? 0 : half;
-    staves(p, larch, a, b, back + 0.026, floor, top, 5);
-    staves(p, larch, s < 0 ? -opening : 0, s < 0 ? 0 : opening, front - 0.023, lintel, top, 3);
-    staves(p, larch, s < 0 ? a : opening, s < 0 ? -opening : b, front - 0.023, floor, top, 2);
     timber(p, dusk, s * (opening + 0.036), 0.81, 0.016, 0.095, 1.45, 0.69);
     timber(p, 0x57332b, s * (opening + 0.011), 0.817, front - 0.038, 0.044, 1.456, 0.111);
     timber(p, 0xb5663b, s * 0.448, 0.81, -0.053, 0.115, 1.417, 0.082);
@@ -85,47 +85,16 @@ function fruitHouse(root) {
     timber(p, spruce, 0, 0.137, 0.198 + 0.111 * s, 0.932, 0.028, 0.189);
   }
   const doors = [-1, 1].map((s) => {
-    const door = joint(p, 0, 0, front + 0.058);
+    const door = joint(p, 0, 0, front + 0.068);
     door.name = s < 0 ? 'Left barn door' : 'Right barn door';
-    for (let j = -1; j <= 1; j++)
-      timber(door, j === 0 ? 0x995535 : 0xa05d38, 0.175 * j, 0.836, 0, 0.174, 1.422, 0.053, 0.006);
-    for (const y of [0.191, 1.487]) timber(door, 0x78402a, 0, y, 0.042, 0.528, 0.079, 0.037);
-    box(door, iron, -s * 0.186, 0.828, 0.043, 0.035, 0.237, 0.044, 0.006, FOLDED);
-    for (const x of [-0.171, 0.171]) box(door, ash, x, 1.559, 0.037, 0.053, 0.125, 0.027, 0.006, FOLDED);
+    panel(door, 0xa85d37, 0, 0.836, 0, 0.538, 1.432, 0.085, 0.092);
+    for (const y of [0.202, 1.464]) panel(door, 0x7a412b, 0, y, 0.04, 0.491, 0.082, 0.043, 0.04);
+    panel(door, iron, -s * 0.171, 0.828, 0.059, 0.064, 0.273, 0.061, 0.031, FOLDED);
+    for (const x of [-0.151, 0.151]) panel(door, ash, x, 1.549, 0.043, 0.072, 0.141, 0.035, 0.03, FOLDED);
     return door;
   });
-  box(p, ash, 0, 1.621, front + 0.058, 1.954, 0.043, 0.081, 0.007, FOLDED);
-
-  const side = group(p, half - 0.025, 0, at, Math.PI / 2);
-  const end = length / 2 - 0.047,
-    halfLight = end / 2;
-  for (const [l, r] of [
-    [-end, -halfLight],
-    [halfLight, end],
-  ]) {
-    staves(side, larch, l, r, 0, floor, eave - 0.037, 3);
-  }
-  const sill = 0.991,
-    head = 1.387;
-  staves(side, larch, -halfLight, halfLight, 0, floor, sill, 6);
-  staves(side, larch, -halfLight, halfLight, 0, head, eave - 0.037, 6);
-  timber(side, bark, 0, 0.931, -0.205, 2 * end, 1.68, 0.073);
-  timber(side, dusk, 0, 1.187, -0.14, halfLight * 2 + 0.044, 0.477, 0.07);
-  box(side, sun, 0, 1.195, -0.076, halfLight * 2 - 0.052, 0.297, 0.042, 0.005, LIT);
-  for (const y of [sill + 0.017, head - 0.017])
-    box(side, ash, 0, y, -0.023, 2 * halfLight, 0.042, 0.183, 0.006, FOLDED);
-  for (const x of [-halfLight + 0.019, 0.193, halfLight - 0.019])
-    timber(side, dusk, x, 1.189, -0.03, 0.034, 0.367, 0.134);
-  foldedRoof(
-    p,
-    roofColors.oxide,
-    [-half - 0.027, eave - 0.023],
-    [0, crest],
-    [half + 0.027, eave - 0.023],
-    back - 0.031,
-    front + 0.041,
-    6,
-  );
+  panel(p, ash, 0, 1.621, front + 0.073, 1.958, 0.076, 0.096, 0.037, FOLDED);
+  slot(p, half, (sill + head) / 2, at, halfLight * 2, head - sill, Math.PI / 2);
   return (arrival = 0) => {
     const travel = 0.343 + 0.449 * arrival;
     doors[0].position.x = -travel;
@@ -406,14 +375,24 @@ function barrow(p) {
   rod(cart, ash, [-0.524, 0.271, -0.045], [0.524, 0.271, -0.045], 0.033, FOLDED, 0.033, 8);
   timber(cart, bark, 0, 0.025, 0.305, 0.531, 0.05, 0.074);
   const crate = group(cart, 0, 0.331, 0);
-  const paint = 0x457971;
-  for (let j = -2; j <= 2; j++)
-    timber(crate, j % 2 ? 0xb1784a : 0xc28b52, 0, 0.018, j * 0.154, 0.782, 0.036, 0.151, 0.005);
-  for (const s of [-1, 1]) {
-    timber(crate, paint, s * 0.381, 0.076, 0, 0.041, 0.124, 0.748);
-    timber(crate, paint, 0, 0.076, s * 0.397, 0.805, 0.124, 0.046);
-    for (const t of [-1, 1]) box(crate, ash, s * 0.363, 0.079, t * 0.421, 0.047, 0.128, 0.018, 0.003, FOLDED);
-  }
+  // A single strip of bent green ash around the cart's wooden floor.
+  slab(crate, 0xbb8049, 0, -0.006, 0, 0.774, 0.054, 0.798, 0.116, WOODGRAIN);
+  ware(
+    crate,
+    0x457971,
+    0,
+    0,
+    0,
+    [
+      [0.005, 0.767, 0.788, 0.11, 0, 0, 0.73],
+      [0.023, 0.802, 0.844, 0.124],
+      [0.136, 0.832, 0.864, 0.133],
+      [0.155, 0.815, 0.845, 0.125, 0, 0, 1.05],
+      [0.155, 0.748, 0.784, 0.101],
+      [0.039, 0.728, 0.746, 0.09, 0, 0, 0.76],
+    ],
+    WOODGRAIN,
+  );
 
   // One shallow willow punnet per uncollected batch. They load from
   // the axle towards the handles so an empty cart still reads clearly.

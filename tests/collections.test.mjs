@@ -17,6 +17,7 @@ const { collections, letters, selected, trades, checkpoint, buildingsFor, galler
 );
 const { village, workshopState } = await import('../game/town.js');
 const { batch, piece, CANVAS } = await import('../game/objects/kit.js');
+const { ROOF } = await import('../game/objects/timberline.js');
 const { linen } = await import('../game/objects/fresco.js');
 const { skylight } = await import('../game/skylight.js');
 const { roofHeight } = await import('../game/sight.js');
@@ -36,6 +37,49 @@ test('only the courtyard stand has dappled fabric under its tree', () => {
   assert.ok(open.has(CANVAS));
   assert.ok(!open.has(linen));
   assert.ok(finishes(buildingsFor(checkpoint).press).has(linen));
+});
+
+test('each workshop has one closed roof with continuous seams and outward normals', () => {
+  for (const [id, build] of Object.entries(village)) {
+    const root = new T.Group();
+    build(root);
+    const roofs = [];
+    root.traverse(({ userData }) => {
+      if (userData.finish === ROOF) roofs.push(userData.shape);
+    });
+    if (id === 'press') {
+      assert.equal(roofs.length, 0, 'the open stand keeps its fabric canopy');
+      continue;
+    }
+    assert.equal(roofs.length, 1, id);
+    const {
+      index,
+      attributes: { position, normal },
+    } = roofs[0];
+    const triangle = new T.Triangle();
+    const face = new T.Vector3(),
+      n = new T.Vector3();
+    const edges = new Set();
+    for (let i = 0; i < index.count; i += 3) {
+      const [j, k, l] = index.array.subarray(i, i + 3);
+      triangle.setFromAttributeAndIndices(position, j, k, l).getNormal(face);
+      triangle.setFromAttributeAndIndices(normal, j, k, l).getMidpoint(n);
+      assert.ok(face.dot(n) > 0, id + ' inverted or degenerate face');
+      // Each edge must occur exactly twice, once in each direction.
+      for (const [u, v] of [
+        [j, k],
+        [k, l],
+        [l, j],
+      ])
+        edges.add(u * position.count + v);
+    }
+    assert.equal(edges.size, index.count, id + ' repeated edge');
+    for (const edge of edges) {
+      const u = Math.floor(edge / position.count),
+        v = edge % position.count;
+      assert.ok(edges.has(v * position.count + u), id + ' open seam');
+    }
+  }
 });
 
 test('mirrored walls still face outwards after batching with ordinary ones', () => {

@@ -1,5 +1,6 @@
 // A timber bakehouse with a firebrick oven built into its gable.
-import { boardWidth as board, staves, foldedRoof, flagstone } from './cladding.js';
+import { boardWidth as board, workshop, flagstone, reveal, panel } from './cladding.js';
+import { slab, ware } from './courtyard.js';
 import { group, joint, box, beam, rod, lathe, relief, LAMP } from './kit.js';
 import { sweep } from './sculpt.js';
 import {
@@ -38,92 +39,56 @@ function vault(u, r) {
   return [Math.cos(a) * (0.603 + r), spring + (0.416 + r) * Math.sin(a)];
 }
 
-const pineWash = [0xedcea4, 0xe9c89e, 0xf3d7b2, 0xe9c59a, 0xf0cea2, 0xeaccaa];
 const back = -1.185,
   front = 0.438;
 function walls(p) {
-  // The plaster follows the arch. Timber stops short of the hot firebrick.
-  const crown = (x) => ovenY + spring + 0.658 * Math.sqrt(1 - ((x - peak) / (5 * board)) ** 2);
-  const top = (x) => pitch(x) - 0.056;
-  const bore = Array.from({ length: 23 }, (_, k) => {
-    const [x, y] = vault(1 - k / 22, 0.048);
-    return [peak + x, ovenY + y];
+  const middle = (back + front) / 2;
+  // The masonry underneath the timber follows the oven's spring.
+  const circle = (x) => ovenY + spring + 0.496 * Math.sqrt(Math.max(0, 1 - ((x - peak) / 0.692) ** 2));
+  const height = workshop(p, {
+    left,
+    right,
+    back,
+    front,
+    floor: 0.12,
+    radius: 0.19,
+    wood: 0xeed0a9,
+    roof: roofColors.terracotta,
+    ridge: [peak, high],
+    eaves: [pitch(left), pitch(right)],
+    bays: 4,
+    entry: [
+      [peak - 0.692, peak + 0.692, 0.59, circle],
+      [jamb, post, 0.12, 1.607],
+    ],
   });
-  const lintel = [
-    [left + 0.038, 0.061],
-    [peak - 0.651, 0.061],
-    ...bore,
-    [peak + 0.651, 0.061],
-    [jamb - 0.022, 0.061],
-    [jamb - 0.022, top(jamb) - 0.018],
-    [peak, high - 0.076],
-    [left + 0.038, top(left)],
-  ];
-  relief(p, 0xd3b89c, 0, 0, -0.375, lintel, 1.555, 0.012, WHITEWASH);
-  box(p, 0xba9f84, peak, 0.354, -0.372, 1.558, 0.606, 1.567, 0.013, WHITEWASH);
-  // The lintel returns over a deep, pine-lined passage.
-  function infill(a, b, y, end) {
-    relief(
-      p,
-      bark,
-      0,
-      0,
-      (back + end) / 2,
-      [
-        [a, y],
-        [b, y],
-        [b, top(b) - 0.012],
-        [a, top(a) - 0.012],
-      ],
-      end - back - 0.064,
-      0.008,
-      WOODGRAIN,
-    );
-  }
-  infill(jamb - 0.026, post + 0.008, 0.064, -0.327);
-  infill(jamb - 0.007, post + 0.008, 1.594, front);
-  infill(post + 0.003, right - 0.037, 0.067, front);
-  for (const z of [front - 0.023, back + 0.023]) {
-    const face = z > 0;
-    staves(p, pineWash, left, peak, z, face ? crown : 0.12, top, 5);
-    staves(p, pineWash, peak, jamb, z, face ? crown : 0.12, top, 5);
-    staves(p, pineWash, jamb, post, z, face ? 1.638 : 0.12, top, 4);
-    staves(p, pineWash, post, right, z, 0.12, top, 2);
-  }
-  for (const x of [left + 0.024, right - 0.024]) {
-    const wall = group(p, x, 0, 0, Math.PI / 2);
-    staves(wall, pineWash, -front + 0.047, -back - 0.047, 0, 0.12, top(x), 9);
-  }
-  box(p, oak, (jamb + post) / 2, 1.603, front - 0.072, post - jamb, 0.078, 0.145, 0.009, WOODGRAIN);
-  box(p, shell, 0.039, 0.053, -0.382, 2.817, 0.151, 1.63, 0.016, WHITEWASH);
-}
-
-function roof(p) {
-  const a = left - 0.033,
-    b = right + 0.031;
-  foldedRoof(
+  slab(
     p,
-    roofColors.terracotta,
-    [a, pitch(a)],
-    [peak, high],
-    [b, pitch(b)],
-    back - 0.079,
-    front + 0.053,
-    5,
+    shell,
+    (left + right) / 2,
+    -0.024,
+    middle,
+    right - left - 0.052,
+    0.164,
+    front - back - 0.052,
+    0.179,
+    WHITEWASH,
   );
+  reveal(p, oak, (jamb + post) / 2, 0.864, front, post - jamb, 1.487, 0.161, 0.123);
+  return height;
 }
 
 function arch(kiln) {
   const colors = [0xca6646, 0xb94e37, 0xc35939, 0xb9583d, 0xd5744c];
-  const blocks = 11;
+  const blocks = 9;
   const outline = (a, b, r1, r2) => [vault(a, r1), vault(a, r2), vault(b, r2), vault(b, r1)];
   // Tapered voussoirs bear on the springers. The return is deep enough
   // to read the thickness of the fireclay at the mouth.
   for (let j = 0; j < blocks; j++) {
     const a = j / blocks,
       b = (j + 1) / blocks;
-    const stone = outline(a + 0.006, b - 0.006, 0.004, 0.149);
-    relief(kiln, colors[(j * 3 + 2) % 5], 0, 0, 0.41, stone, 0.188, 0.006, WHITEWASH);
+    const stone = outline(a + 0.011, b - 0.011, 0.006, 0.151);
+    relief(kiln, colors[(j * 3 + 2) % 5], 0, 0, 0.414, stone, 0.184, 0.017, WHITEWASH);
   }
   const lining = Array.from({ length: blocks + 1 }, (_, i) => vault(i / blocks, 0));
   for (let i = blocks; i >= 0; i--) lining.push(vault(i / blocks, 0.088));
@@ -204,20 +169,7 @@ function entry(p) {
     box(q, j % 2 ? spruce : pine, 0, 0.017, 0.414 - 0.121 * j, w, 0.038, 0.119, 0.005, WOODGRAIN);
   }
   const slider = group(q, 0.052, 0.039, 0.347);
-  for (let i = 0; i < 2; i++)
-    box(
-      slider,
-      i % 2 ? 0x995130 : 0xa7653f,
-      (i + 0.5) * board,
-      0.691,
-      0,
-      board - 0.005,
-      1.38,
-      0.073,
-      0.005,
-      WOODGRAIN,
-    );
-  box(slider, 0x53362a, 0, 0.69, 0, 0.032, 1.38, 0.079, 0.004, WOODGRAIN);
+  panel(slider, 0x9f5837, 0.179, 0.69, 0, 0.368, 1.395, 0.092, 0.076);
   box(slider, 0xc4894a, 0.072, 0.682, 0.083, 0.026, 0.313, 0.028, 0.004, FOLDED);
   for (const y of [0.538, 0.826]) box(slider, 0xc4894a, 0.072, y, 0.053, 0.026, 0.023, 0.067, 0.004, FOLDED);
 }
@@ -232,8 +184,8 @@ function furnace(p) {
   for (const s of [-1, 1]) {
     box(kiln, 0x582e21, s * 0.659, 0.177, -0.062, 0.115, 0.379, 0.818, 0.006, LIT);
   }
-  box(kiln, 0xb8977d, 0, 0.036, 0.562, 1.546, 0.083, 0.767, 0.011, WHITEWASH);
-  box(kiln, iron, 0, -0.002, 0.616, 1.531, 0.049, 0.632, 0.009, FOLDED);
+  slab(kiln, 0xbc9779, 0, -0.014, 0.562, 1.576, 0.096, 0.767, 0.139, WHITEWASH, 0.028);
+  slab(kiln, iron, 0, -0.053, 0.609, 1.512, 0.062, 0.632, 0.115, FOLDED, 0.019);
   // Two shallow iron brackets take the load off the sill. A shorter
   // pair of tongues slides along the guides to receive the bread peel.
   const carriage = joint(kiln);
@@ -313,49 +265,48 @@ function furnace(p) {
   };
 }
 
-function flue(p) {
+function flue(p, roof) {
   const x = -0.995,
     z = -0.734;
-  relief(
+  // Broad limewashed shoulders narrow into a short pottery flue.
+  ware(
     p,
-    0xfff0d8,
+    0xffefd5,
     x,
     0,
     z,
     [
-      [-0.154, 1.948],
-      [0.156, 1.948],
-      [0.113, 3.017],
-      [-0.118, 3.017],
+      [1.97, 0.401, 0.35, 0.1],
+      [2.55, 0.361, 0.319, 0.107],
+      [2.852, 0.296, 0.287, 0.104],
+      [3.048, 0.296, 0.287, 0.104],
     ],
-    0.223,
-    0.019,
     WHITEWASH,
   );
-  const flashing = group(p, x, pitch(x) + 0.026, z);
-  flashing.rotation.z = Math.atan(short);
-  box(flashing, 0x84929a, 0, 0, 0, 0.453, 0.043, 0.32, 0.008, FOLDED);
-  box(p, zinc, x, 3.041, z, 0.331, 0.047, 0.343, 0.008, FOLDED);
+  const flashing = group(p, x, roof(x, z) + 0.015, z);
+  flashing.rotation.z = Math.atan2(roof(x + 0.17, z) - roof(x - 0.17, z), 0.34);
+  slab(flashing, 0x7c8189, 0, -0.038, 0, 0.583, 0.067, 0.408, 0.126, FOLDED, 0.02);
+  slab(p, zinc, x, 3.007, z, 0.37, 0.074, 0.356, 0.116, FOLDED, 0.025);
   lathe(
     p,
     0xb65737,
     x,
-    3.057,
+    3.074,
     z,
     [
-      [0.123, 0],
-      [0.123, 0.032],
+      [0.134, 0],
+      [0.134, 0.032],
       [0.108, 0.077],
       [0.102, 0.204],
-      [0.111, 0.211],
-      [0.111, 0.243],
+      [0.119, 0.213],
+      [0.115, 0.243],
       [0.077, 0.243],
       [0.077, 0.008],
     ],
     WHITEWASH,
     14,
   );
-  return smoke(p, x, 3.292, z, 0.46);
+  return smoke(p, x, 3.313, z, 0.46);
 }
 
 export function bakery(root) {
@@ -363,12 +314,11 @@ export function bakery(root) {
   // breaks the sunlit slope and the peel comes out by the near corner.
   const house = group(root);
   house.scale.x = -1;
-  walls(house);
-  roof(house);
+  const roof = walls(house);
   landing(house);
   entry(house);
   const bake = furnace(house);
-  const haze = flue(house);
+  const haze = flue(house, roof);
   return (t, { phase }) => {
     bake(t, phase);
     haze(t);

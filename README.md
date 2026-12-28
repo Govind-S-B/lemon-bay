@@ -29,7 +29,7 @@ Progress saves locally in this browser at this address. Placed businesses keep p
 
 ## Compare building designs
 
-[Sketchbook](http://127.0.0.1:4175/atelier/#FFFFF) is the new default village. New villages and the gallery arrange the four trades in a diamond around Town Hall. Their walls follow the two diagonals of the field wherever you place them. Saved villages keep their existing plots. The four buildings share vertical timber boards, folded roofs and warm recessed openings. The bakery’s boards follow the curve of the firebrick oven. Watch the peel carry a loaf through the arch.
+[Sketchbook](http://127.0.0.1:4175/atelier/#FFFFF) is the new default village. New villages and the gallery arrange the four trades in a diamond around Town Hall. Their walls follow the two diagonals of the field wherever you place them. Saved villages keep their existing plots. The four buildings borrow the villagers’ broad planes and rounded corners. [Timber walls](game/objects/cladding.js) turn under at the base, with deep openings for the lit windows, bell and serving counter. The [roof](game/objects/roof.js) folds over the ridge in one piece. The bakery’s boards follow the curve of the firebrick oven. Watch the peel carry a loaf through the arch.
 
 At the farm, the field basket fills as berries ripen. Each uncollected batch adds a punnet to the cart, up to four. When Viola comes to collect, the shed doors slide open and she lifts her basket from the cart.
 
