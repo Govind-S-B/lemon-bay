@@ -3,7 +3,7 @@ import { TAU, random } from '../../scenery/core.js';
 import { group, joint, drum } from '../../game/objects/kit.js';
 import { lemon } from '../../game/objects/produce.js';
 import { rings, sweep, tone } from '../../game/objects/sculpt.js';
-import { clay, stain, frond } from '../../game/objects/fresco.js';
+import { clay, stain, frond, linen, lime } from '../../game/objects/fresco.js';
 import { spray, planter, leaf, cedar } from '../../game/objects/courtyard.js';
 
 // Fruit on the sunny side of a clipped kitchen tree. Most of the canopy
@@ -131,7 +131,16 @@ function citrus(p) {
 }
 
 export function press(root) {
-  const pour = stand(root);
+  // This version makes room on the right for the citrus tree.
+  const pour = stand(root, {
+    fabric: linen,
+    lime,
+    stain,
+    clay,
+    stall: [-0.328, 0, -0.063, 0.301],
+    table: [1.446, 0, 0.922, 0.116],
+    paving: [-0.037, -0.149],
+  });
   const wind = citrus(root);
   planter(root, -0.986, 0.006, 1.458, 0.892, 0xca5b38, 0xff6147);
   return (t, state) => {

@@ -29,9 +29,11 @@ Progress saves locally in this browser at this address. Placed businesses keep p
 
 ## Compare building designs
 
-[Sketchbook](http://127.0.0.1:4175/atelier/#FFFFF) is the new default village. Its buildings share flush roof edges, cut timber and warm recessed openings. Watch the millrace feed the wheel, the harvest fill the basket and the baker’s peel carry a loaf through the brick arch.
+[Sketchbook](http://127.0.0.1:4175/atelier/#FFFFF) is the new default village. New villages and the gallery arrange the four trades in a diamond around Town Hall. Their walls follow the two diagonals of the field wherever you place them. Saved villages keep their existing plots. The four buildings share vertical timber boards, folded roofs and warm recessed openings. The bakery’s boards follow the curve of the firebrick oven. Watch the peel carry a loaf through the arch.
 
-The [roof palette](game/objects/timberline.js) leaves green to the forest. Red clay on the bakery and oxide red on the farm stand out against the leaves. The blue-grey mill and hall roofs echo the shoreline rocks. Warm pine, pale boards and limewash tie the four buildings together. The stand keeps the only bright yellow canopy.
+At the farm, the field basket fills as berries ripen. Each uncollected batch adds a punnet to the cart, up to four. When Viola comes to collect, the shed doors slide open and she lifts her basket from the cart.
+
+The [roof palette](game/objects/timberline.js) leaves green to the forest. Terracotta red on the bakery and oxide red on the farm stand out against the leaves. The blue-grey mill and hall roofs echo the shoreline rocks. The stand keeps the only yellow canopy, with light following the folds of its canvas.
 
 Use **↔ AEBCC** to switch to [the original mix](http://127.0.0.1:4175/atelier/#AEBCC) at the same zoom and angle. Pause first to compare the same moment. AEBCC combines the Courtyard stand with its citrus tree, the Terraces mill, the Clay farm and the Harbor bakery and hall. The [six collections](http://127.0.0.1:4175/atelier/) show those five in green. The gallery places a separate village beside the forest with all four workers hired. It never reads or writes your save.
 

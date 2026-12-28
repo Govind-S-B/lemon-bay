@@ -65,8 +65,8 @@ export function slab(p, color, x, y, z, w, h, d, r = 0.14, finish = lime, edge =
   );
 }
 
-export function step(p, color, x, z, w, d, h = 0.105, angle = 0) {
-  slab(p, color, x, 0.003, z, w, h, d, 0.22, lime, 0.027).rotation.y = angle;
+export function step(p, color, x, z, w, d, h = 0.105, angle = 0, finish = lime) {
+  slab(p, color, x, 0.003, z, w, h, d, 0.22, finish, 0.027).rotation.y = angle;
 }
 
 // A portal springs from straight jambs; the shoulders ease into its crown.

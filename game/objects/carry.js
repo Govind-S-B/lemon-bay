@@ -49,6 +49,29 @@ export function grip({ arm, elbow, s, wrist: handJoint, hand }, x, y, z, amount,
   }
 }
 
+const handleHeight = 0.267;
+const hookRotation = new Quaternion(),
+  hook = vec(),
+  scale = vec();
+
+// After posing Viola, use her existing basket for the transfer. Transform
+// the cart grip into spine space so the handle stays put as she turns.
+export function liftBasket(load, gripPoint, rotation, arrival) {
+  const carry = load.visible ? load.scale.x : 0;
+  if (carry >= 1) return;
+  const waiting = 0.895 * smooth(0.025, 0.495, arrival);
+  if (waiting < 0.012 && !carry) return;
+  hook.copy(gripPoint);
+  hook.y -= handleHeight * waiting * load.parent.getWorldScale(scale).x;
+  load.parent.worldToLocal(hook);
+  load.parent.getWorldQuaternion(hookRotation).invert().multiply(rotation);
+  load.visible = true;
+  load.position.lerp(hook, 1 - carry);
+  load.position.y += 0.046 * Math.sin(Math.PI * carry);
+  load.quaternion.slerp(hookRotation, 1 - carry);
+  load.scale.setScalar(mix(waiting, 1, carry));
+}
+
 export function deliveryProp(body, id) {
   const load = joint(body);
   load.name = 'Delivery';
@@ -69,7 +92,7 @@ export function deliveryProp(body, id) {
       [
         [-0.124, 0.099, 0],
         [-0.111, 0.229, 0],
-        [0, 0.267, 0],
+        [0, handleHeight, 0],
         [0.109, 0.229, 0],
         [0.124, 0.101, 0],
       ],
@@ -141,7 +164,7 @@ export function deliveryProp(body, id) {
         const angle = -0.242 * reach - 0.058 * bow - lean;
         const y = 0.106 + 0.013 * sway - 0.038 * bow;
         load.rotation.set(angle, -0.246, 0.178 * sway - 0.073);
-        gripAt.set(0, 0.267 * carry, 0).applyQuaternion(load.quaternion);
+        gripAt.set(0, handleHeight * carry, 0).applyQuaternion(load.quaternion);
         load.position.set(0.274, y, 0.174).sub(gripAt);
         grip(arms[1], 0.274, y, 0.174, gripWeight);
         break;

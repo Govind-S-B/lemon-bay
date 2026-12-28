@@ -228,12 +228,12 @@ function workbench() {
     renderer.setSize(w, h, false);
     const [x, z] =
       slot === -1
-        ? [-13.53, -19.64]
+        ? demo.sites.vault.plot.map((v) => v - 1)
         : demo.sites[trades[slot]].plot.map((v) => v - [0.86, 1.03, 0.84, 1.043, 1.23][slot]);
     aim.set(x, 0, z);
     fit =
       slot < 0
-        ? Math.max(7.97, (7.11 * h) / w)
+        ? Math.max(9.42, (10.65 * h) / w)
         : (catalog[trades[slot]].size / 4) * Math.max(3.31, (3.22 * h) / w);
     project(fit);
     position();
@@ -250,8 +250,8 @@ function workbench() {
     last = now;
     world.update(t, camera.top);
     advance(demo, Math.round(t * 1000));
-    // Spend a little periodically so the workers can refill the treasury.
-    if (demo.sites.drill.till >= 3 * output('drill', 1)) demo.coins = Math.round(capacity(demo) * 0.27);
+    // Let the cart show all four punnets for a cycle before making room in the demo treasury.
+    if (demo.sites.drill.till > 4 * output('drill', 1)) demo.coins = Math.round(capacity(demo) * 0.27);
     crew.update(t, demo, plan);
     models.forEach(({ update }, k) => update(t, workshopState(demo, trades[k], crew.cast)));
     draw();

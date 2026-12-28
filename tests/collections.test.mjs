@@ -16,10 +16,107 @@ const { collections, letters, selected, trades, checkpoint, buildingsFor, galler
   '../atelier/sets.js'
 );
 const { village, workshopState } = await import('../game/town.js');
-const { batch } = await import('../game/objects/kit.js');
+const { batch, piece, CANVAS } = await import('../game/objects/kit.js');
+const { linen } = await import('../game/objects/fresco.js');
 const { skylight } = await import('../game/skylight.js');
 const { roofHeight } = await import('../game/sight.js');
 hooks.deregister();
+
+test('only the courtyard stand has dappled fabric under its tree', () => {
+  const finishes = (make) => {
+    const stand = new T.Group();
+    make(stand);
+    const result = new Set();
+    stand.traverse(({ userData }) => {
+      if (userData.shape) result.add(userData.finish);
+    });
+    return result;
+  };
+  const open = finishes(village.press);
+  assert.ok(open.has(CANVAS));
+  assert.ok(!open.has(linen));
+  assert.ok(finishes(buildingsFor(checkpoint).press).has(linen));
+});
+
+test('mirrored walls still face outwards after batching with ordinary ones', () => {
+  const wall = new T.PlaneGeometry();
+  for (const geometry of [wall, wall.toNonIndexed()]) {
+    const root = new T.Group();
+    for (const x of [-1, 1]) {
+      const part = piece(root, geometry, 0xffffff, x, 0, 0);
+      part.scale.x = x;
+    }
+    batch(root, material);
+    for (const x of [-1, 1]) {
+      const ray = new T.Raycaster(new T.Vector3(x, 0.15, 1), new T.Vector3(0, 0, -1));
+      assert.equal(ray.intersectObject(root).length, 1);
+    }
+  }
+});
+
+test('the bakery between the hall and mill delivers from the open side of the row', () => {
+  const demo = galleryCompany();
+  demo.sites.vault.plot = [0, 0];
+  demo.sites.works.plot = [4, 0];
+  demo.sites.mine.plot = [8, 0];
+  const { points, length } = streets(demo).routes.works;
+  assert.ok(points[0][0] > 4 && points[0][1] > 2);
+  assert.ok(points.at(-1)[1] > 2 && length < 3);
+});
+
+test('the lemonade and bread travel towards their crew along opposite grid diagonals', () => {
+  const demo = galleryCompany();
+  const { entrances } = streets(demo);
+  for (const [id, name, forward, across] of [
+    ['press', 'Counter drink', 'x', 'z'],
+    ['works', 'Bread peel', 'z', 'x'],
+  ]) {
+    const [x, z] = demo.sites[id].plot;
+    const root = new T.Group();
+    root.position.set(x, 0, z);
+    root.scale.setScalar(catalog[id].size / 4);
+    const update = village[id](root);
+    const item = root.getObjectByName(name);
+    const sample = (phase) => {
+      update(catalog[id].cycle * phase, { phase });
+      return item.getWorldPosition(new T.Vector3());
+    };
+    const inside = sample(0.5);
+    const outside = sample(0.88);
+    const [stopX, stopZ] = entrances[id];
+    const stop = { x: stopX, z: stopZ };
+    assert.ok(outside[forward] > inside[forward] + 0.15 && outside[forward] < stop[forward], name);
+    assert.ok(Math.abs(outside[across] - inside[across]) < 1e-6, name);
+    assert.ok(Math.abs(outside[across] - stop[across]) < 0.01, name);
+  }
+});
+
+test('the shed doors follow the visitor at the current plot, including after a move', () => {
+  const s = newCompany(0);
+  const root = new T.Group();
+  root.scale.setScalar(catalog.drill.size / 4);
+  const update = village.drill(root);
+  const visitor = new T.Group();
+  const right = root.getObjectByName('Right barn door');
+  const left = root.getObjectByName('Left barn door');
+  function opening() {
+    update(0, workshopState(s, 'drill', { drill: { root: visitor } }));
+    assert.equal(left.position.x, -right.position.x);
+    return right.position.x;
+  }
+  const [x, z] = s.sites.drill.plot;
+  root.position.set(x, 0, z);
+  visitor.position.set(x - 0.78, 0, z + 1.8);
+  const open = opening();
+  s.sites.drill.plot = [x + 8, z];
+  root.position.x += 8;
+  const closed = opening();
+  assert.ok(open > closed + 0.3);
+  visitor.position.x += 8;
+  assert.equal(opening(), open);
+  visitor.visible = false;
+  assert.equal(opening(), closed);
+});
 
 test('the five letters in the gallery reproduce the models installed in the game', () => {
   assert.deepEqual(trades, ids);

@@ -1,9 +1,7 @@
-// A limewashed kitchen wraps a brick oven. The short pitch carries the
-// flue, the longer one shelters a recessed timber entrance beside it.
-import { ExtrudeGeometry, Path, Shape as Profile } from 'three';
-import { group, joint, box, beam, rod, lathe, piece, relief, LAMP, STONE } from './kit.js';
-import { dressed } from './planes.js';
-import { surface, sweep, tone } from './sculpt.js';
+// A timber bakehouse with a firebrick oven built into its gable.
+import { boardWidth as board, staves, foldedRoof, flagstone } from './cladding.js';
+import { group, joint, box, beam, rod, lathe, relief, LAMP } from './kit.js';
+import { sweep } from './sculpt.js';
 import {
   roofColors,
   zinc,
@@ -19,14 +17,20 @@ import {
 } from './timberline.js';
 import { glow, smoke } from './effects.js';
 import { loaf } from './produce.js';
-import { Shape, mix, smooth, random } from '../../scenery/core.js';
+import { smooth } from '../../scenery/core.js';
 
 const peak = -0.483,
-  high = 2.309,
+  high = 2.58,
   iron = 0x606371,
   ash = 0x838994,
   oak = 0xad6943;
-const pitch = (x) => high - Math.abs(x - peak) * (x < peak ? 0.497 : 0.307);
+const left = peak - 5 * board,
+  jamb = peak + 5 * board;
+const post = jamb + 4 * board,
+  right = post + 2 * board;
+const short = 0.766,
+  long = 0.409;
+const pitch = (x) => high - Math.abs(x - peak) * (x < peak ? short : long);
 const ovenY = 0.63,
   spring = 0.362;
 function vault(u, r) {
@@ -34,155 +38,79 @@ function vault(u, r) {
   return [Math.cos(a) * (0.603 + r), spring + (0.416 + r) * Math.sin(a)];
 }
 
+const pineWash = [0xedcea4, 0xe9c89e, 0xf3d7b2, 0xe9c59a, 0xf0cea2, 0xeaccaa];
+const back = -1.185,
+  front = 0.438;
 function walls(p) {
-  const wall = new Profile();
-  wall.moveTo(-1.364, -0.008);
-  wall.lineTo(0.338, -0.008);
-  wall.lineTo(0.338, pitch(0.338) - 0.027);
-  wall.lineTo(peak, high - 0.026);
-  wall.lineTo(-1.364, pitch(-1.364) - 0.021);
-  wall.closePath();
-  const bore = new Path();
-  bore.moveTo(peak + 0.651, ovenY);
-  for (let i = 0; i <= 22; i++) {
-    const [x, y] = vault(i / 22, 0.048);
-    bore.lineTo(peak + x, ovenY + y);
-  }
-  bore.lineTo(peak - 0.651, ovenY);
-  bore.closePath();
-  wall.holes.push(bore);
-  const core = new ExtrudeGeometry(wall, {
-    depth: 1.592,
-    bevelEnabled: true,
-    bevelSize: 0.026,
-    bevelThickness: 0.026,
-    bevelSegments: 2,
+  // The plaster follows the arch. Timber stops short of the hot firebrick.
+  const crown = (x) => ovenY + spring + 0.658 * Math.sqrt(1 - ((x - peak) / (5 * board)) ** 2);
+  const top = (x) => pitch(x) - 0.056;
+  const bore = Array.from({ length: 23 }, (_, k) => {
+    const [x, y] = vault(1 - k / 22, 0.048);
+    return [peak + x, ovenY + y];
   });
-  piece(p, core, 0xfff1d9, 0, 0, -1.171, WHITEWASH);
-  box(p, shell, peak, 1.02, -1.13, 1.434, 1.213, 0.115, 0.029, WHITEWASH);
-
-  // Beyond the oven the casing steps back to form a sheltered doorway.
-  const wing = [
-    [0.346, -0.011],
-    [1.117, -0.011],
-    [1.117, pitch(1.117) - 0.023],
-    [0.346, pitch(0.346) - 0.023],
+  const lintel = [
+    [left + 0.038, 0.061],
+    [peak - 0.651, 0.061],
+    ...bore,
+    [peak + 0.651, 0.061],
+    [jamb - 0.022, 0.061],
+    [jamb - 0.022, top(jamb) - 0.018],
+    [peak, high - 0.076],
+    [left + 0.038, top(left)],
   ];
-  relief(p, shell, 0, 0, -0.783, wing, 0.773, 0.02, WHITEWASH);
-  relief(
-    p,
-    0xfdebd2,
-    0,
-    0,
-    -0.466,
-    [
-      [1.103, -0.012],
-      [1.344, -0.012],
-      [1.344, pitch(1.344) - 0.022],
-      [1.103, pitch(1.103) - 0.022],
-    ],
-    1.431,
-    0.026,
-    WHITEWASH,
-  );
-  relief(
-    p,
-    0xf7e4c9,
-    0,
-    0,
-    -0.033,
-    [
-      [0.358, 1.603],
-      [1.119, 1.603],
-      [1.119, pitch(1.119) - 0.028],
-      [0.358, pitch(0.358) - 0.028],
-    ],
-    0.594,
-    0.021,
-    WHITEWASH,
-  );
-  box(p, oak, 0.73, 1.595, 0.245, 0.872, 0.099, 0.171, 0.012, WOODGRAIN);
-  box(p, shell, 0.871, 0.043, 0.244, 0.975, 0.123, 0.419, 0.018, WHITEWASH);
-  // A slim timber return catches the bright edge of the opening.
-  for (let i = 0; i < 3; i++) {
-    const x = 1.127 + i * 0.093;
-    box(p, i === 1 ? 0xc98d58 : 0xce945f, x, 0.861, 0.319, 0.092, 1.735, 0.093, 0.007, WOODGRAIN);
+  relief(p, 0xd3b89c, 0, 0, -0.375, lintel, 1.555, 0.012, WHITEWASH);
+  box(p, 0xba9f84, peak, 0.354, -0.372, 1.558, 0.606, 1.567, 0.013, WHITEWASH);
+  // The lintel returns over a deep, pine-lined passage.
+  function infill(a, b, y, end) {
+    relief(
+      p,
+      bark,
+      0,
+      0,
+      (back + end) / 2,
+      [
+        [a, y],
+        [b, y],
+        [b, top(b) - 0.012],
+        [a, top(a) - 0.012],
+      ],
+      end - back - 0.064,
+      0.008,
+      WOODGRAIN,
+    );
   }
+  infill(jamb - 0.026, post + 0.008, 0.064, -0.327);
+  infill(jamb - 0.007, post + 0.008, 1.594, front);
+  infill(post + 0.003, right - 0.037, 0.067, front);
+  for (const z of [front - 0.023, back + 0.023]) {
+    const face = z > 0;
+    staves(p, pineWash, left, peak, z, face ? crown : 0.12, top, 5);
+    staves(p, pineWash, peak, jamb, z, face ? crown : 0.12, top, 5);
+    staves(p, pineWash, jamb, post, z, face ? 1.638 : 0.12, top, 4);
+    staves(p, pineWash, post, right, z, 0.12, top, 2);
+  }
+  for (const x of [left + 0.024, right - 0.024]) {
+    const wall = group(p, x, 0, 0, Math.PI / 2);
+    staves(wall, pineWash, -front + 0.047, -back - 0.047, 0, 0.12, top(x), 9);
+  }
+  box(p, oak, (jamb + post) / 2, 1.603, front - 0.072, post - jamb, 0.078, 0.145, 0.009, WOODGRAIN);
+  box(p, shell, 0.039, 0.053, -0.382, 2.817, 0.151, 1.63, 0.016, WHITEWASH);
 }
 
-function tiles(p) {
-  const left = -1.454,
-    right = 1.462,
-    front = 0.505,
-    back = -1.296;
-  const roof = [
-    [left, pitch(left)],
-    [peak, high],
-    [right, pitch(right)],
-  ];
-  relief(
+function roof(p) {
+  const a = left - 0.033,
+    b = right + 0.031;
+  foldedRoof(
     p,
-    0x9c482f,
-    0,
-    0,
-    (front + back) * 0.5,
-    [
-      ...roof,
-      ...roof
-        .slice()
-        .reverse()
-        .map(([x, y]) => [x, y - 0.066]),
-    ],
-    front - back,
-    0.008,
-    WHITEWASH,
+    roofColors.terracotta,
+    [a, pitch(a)],
+    [peak, high],
+    [b, pitch(b)],
+    back - 0.079,
+    front + 0.053,
+    5,
   );
-
-  const rand = random(929);
-  // The overlap is in the fall of the roof, with one half-round turned
-  // back over each joint. Rows end against the same continuous ridge.
-  for (const side of [-1, 1]) {
-    const end = side < 0 ? left : right;
-    const rows = side < 0 ? 3 : 5,
-      bands = 8,
-      samples = 8;
-    const profile = [
-      [0, 0.012, 1, 0.871],
-      [0.083, 0.014, 1, 1.004],
-      [0.48, 0.019, 1, 1.014],
-      [0.96, 0.027, 1, 1.051],
-      [1, 0.025, 0.97, 1.043],
-      [1, 0.003, 0.16, 0.889],
-      [0.98, -0.008, 0, 0.7],
-    ];
-    for (let j = 0; j < rows; j++) {
-      const tint = Array.from({ length: bands + 1 }, () => rand(0.935, 1.048));
-      surface(
-        p,
-        roofColors.terracotta,
-        samples * bands,
-        profile.length - 1,
-        (u, v) => {
-          const k = u * bands;
-          const rib = (0.5 - 0.5 * Math.cos(k * Math.PI * 2)) ** 2;
-          const [f, rise, radius, light] = profile[Math.round((profile.length - 1) * v)];
-          const x = mix(peak, end + side * 0.008, (j + f) / rows);
-          const y = pitch(x) + rise + radius * 0.037 * rib;
-          const b = mix(tint[Math.floor(k)], tint[Math.min(bands, Math.floor(k) + 1)], k % 1);
-          return [x, y, mix(back - 0.009, front + 0.013, u), tone(b * light)];
-        },
-        WHITEWASH,
-        false,
-        side < 0,
-      );
-    }
-  }
-  const cap = Array.from({ length: 11 }, (_, k) => [
-    0.078 * Math.cos((k * Math.PI) / 10),
-    0.059 * Math.sin((k * Math.PI) / 10),
-  ]);
-  cap.push([-0.078, -0.028], [0.078, -0.028]);
-  relief(p, 0xc1573f, peak, high + 0.028, (front + back) / 2, cap, front - back + 0.067, 0.006, WHITEWASH);
 }
 
 function arch(kiln) {
@@ -217,105 +145,81 @@ function arch(kiln) {
   }
 }
 
-// Rough-cut flags are bedded independently. A few subtle planes in the
-// edge catch the same light as the surrounding worn stones.
 function landing(p) {
-  function flag(points, c, h) {
-    const field = new Shape();
-    const n = points.length;
-    const centre = (axis) => points.reduce((a, b) => a + b[axis], 0) / n;
-    const cx = centre(0),
-      cz = centre(1);
-    for (const [j, [y, cut, value]] of [
-      [-0.022, 0.009, 0.72],
-      [h - 0.024, 0, 0.957],
-      [h, 0.022, 1],
-    ].entries()) {
-      for (const [k, [x, z]] of points.entries()) {
-        const dx = cx - x,
-          dz = cz - z,
-          r = cut / Math.hypot(dx, dz);
-        const m = field.point(x + r * dx, y, z + r * dz, tone(value));
-        const next = k === n - 1 ? m + 1 - n : m + 1;
-        if (j) field.quad(m - n, m, next, next - n);
-      }
-    }
-    const top = field.point(cx, h + 0.004, cz);
-    for (let k = 0; k < n; k++) field.tri(top, 2 * n + ((k + 1) % n), 2 * n + k);
-    dressed(p, c, field, 0.126, STONE);
-  }
-  flag(
-    [
-      [-1.313, 0.423],
-      [-0.536, 0.406],
-      [-0.502, 1.013],
-      [-0.587, 1.166],
-      [-1.26, 1.144],
-      [-1.344, 1.054],
-    ],
-    0xbcae9c,
-    0.083,
-  );
-  flag(
-    [
-      [-0.519, 0.418],
-      [0.312, 0.424],
-      [0.278, 1.284],
-      [0.163, 1.384],
-      [-0.493, 1.326],
-      [-0.555, 1.151],
-      [-0.475, 1.018],
-    ],
-    0xc9b9a3,
-    0.102,
-  );
-  flag(
-    [
-      [0.339, 0.417],
-      [1.309, 0.411],
-      [1.339, 1.121],
-      [1.196, 1.267],
-      [0.306, 1.275],
-    ],
-    0xbcb2a4,
-    0.116,
-  );
-  flag(
-    [
-      [0.374, 1.306],
-      [1.17, 1.295],
-      [1.233, 1.494],
-      [1.129, 1.625],
-      [0.411, 1.594],
-      [0.329, 1.547],
-    ],
-    0xb5a797,
-    0.067,
-  );
+  flagstone(p, 0xbcae9c, 0.083, [
+    [-1.313, 0.423],
+    [-0.536, 0.406],
+    [-0.502, 1.013],
+    [-0.587, 1.166],
+    [-1.26, 1.144],
+    [-1.344, 1.054],
+  ]);
+  flagstone(p, 0xc9b9a3, 0.102, [
+    [-0.519, 0.418],
+    [0.312, 0.424],
+    [0.278, 1.284],
+    [0.163, 1.384],
+    [-0.493, 1.326],
+    [-0.555, 1.151],
+    [-0.475, 1.018],
+  ]);
+  flagstone(p, 0xbcb2a4, 0.116, [
+    [0.339, 0.417],
+    [1.309, 0.411],
+    [1.339, 1.121],
+    [1.196, 1.267],
+    [0.306, 1.275],
+  ]);
+  flagstone(p, 0xb5a797, 0.067, [
+    [0.374, 1.306],
+    [1.17, 1.295],
+    [1.233, 1.494],
+    [1.129, 1.625],
+    [0.411, 1.594],
+    [0.329, 1.547],
+  ]);
 }
 
 function entry(p) {
-  const q = group(p, 0.73, 0.118, -0.156);
+  const q = group(p, (post + jamb) / 2, 0.118, -0.074);
   const w = 0.712,
     h = 1.469;
-  glow(q, 0.022, 0.377, 0.47, 1.26)(0.23);
-  // Look past the oak jamb, along the pine-lined passage and into
-  // the bakery. The low bench is set against a band of warm light.
+  glow(q, 0.042, 0.487, 0.704, 1.17)(0.198);
+  // A recessed sliding door leaves a narrow view into the warm room.
+  // The iron pull sits on the leading stile with its feet in the oak.
   box(q, dusk, 0, h / 2, -0.224, w + 0.134, h + 0.036, 0.072, 0.008, WOODGRAIN);
-  box(q, 0xed9849, 0, 0.573, -0.166, w, 0.819, 0.046, 0.004, LIT);
+  for (let j = 0; j < 8; j++) {
+    const color = [0x8b4628, 0xb7642f, 0xe08a40, 0xffb357, 0xffbc69, 0xffbf6a, 0xffb557, 0xf8a857][j];
+    box(q, color, 0, 0.116 + 0.177 * j, -0.157, w, 0.176, 0.048, 0.004, LIT);
+  }
   for (const side of [-1, 1]) {
     for (let i = 0; i < 5; i++) {
-      const color = i < 3 ? 0xffb463 : 0xb86839;
-      box(q, color, side * 0.335, h / 2, 0.316 - i * 0.105, 0.055, h, 0.104, 0.007, LIT);
+      const color = [0xffc067, 0xffb35f, 0xf8ab5c, 0xd18444, 0xac5423][i];
+      box(q, color, side * 0.335, h / 2, 0.316 - i * 0.105, 0.055, h, 0.104, 0.005, LIT);
     }
-    box(q, oak, side * 0.327, h / 2, 0.412, 0.062, h, 0.089, 0.006, FOLDED);
+    box(q, oak, side * 0.327, h / 2, 0.412, 0.062, h, 0.089, 0.006, WOODGRAIN);
   }
-  box(q, oak, 0, h - 0.041, 0.154, w + 0.011, 0.089, 0.623, 0.007, FOLDED);
-  box(q, 0x733f26, 0, 0.157, -0.072, 0.649, 0.322, 0.183, 0.007, LIT);
-  box(q, spruce, 0, 0.329, -0.029, 0.652, 0.044, 0.24, 0.008, LIT);
-  box(q, 0xc98951, 0, 0.017, 0.221, w + 0.014, 0.038, 0.491, 0.005, WOODGRAIN);
-  box(q, iron, 0.252, 0.698, 0.462, 0.021, 0.335, 0.027, 0.004, FOLDED);
-  for (const h of [0.548, 0.846]) box(q, iron, 0.278, h, 0.456, 0.063, 0.019, 0.033, 0.004, FOLDED);
+  box(q, oak, 0, h - 0.041, 0.154, w + 0.011, 0.089, 0.623, 0.007, WOODGRAIN);
+  for (let j = 0; j < 5; j++) {
+    box(q, j % 2 ? spruce : pine, 0, 0.017, 0.414 - 0.121 * j, w, 0.038, 0.119, 0.005, WOODGRAIN);
+  }
+  const slider = group(q, 0.052, 0.039, 0.347);
+  for (let i = 0; i < 2; i++)
+    box(
+      slider,
+      i % 2 ? 0x995130 : 0xa7653f,
+      (i + 0.5) * board,
+      0.691,
+      0,
+      board - 0.005,
+      1.38,
+      0.073,
+      0.005,
+      WOODGRAIN,
+    );
+  box(slider, 0x53362a, 0, 0.69, 0, 0.032, 1.38, 0.079, 0.004, WOODGRAIN);
+  box(slider, 0xc4894a, 0.072, 0.682, 0.083, 0.026, 0.313, 0.028, 0.004, FOLDED);
+  for (const y of [0.538, 0.826]) box(slider, 0xc4894a, 0.072, y, 0.053, 0.026, 0.023, 0.067, 0.004, FOLDED);
 }
 
 function furnace(p) {
@@ -367,7 +271,7 @@ function furnace(p) {
       }
     }
   }
-  const light = glow(kiln, 0, 0.211, 0.468, 1.864);
+  const light = glow(kiln, 0, 0.379, 0.768, 1.758);
   const peel = joint(kiln);
   peel.name = 'Bread peel';
   const paddle = group(peel);
@@ -405,13 +309,13 @@ function furnace(p) {
     carriage.position.z = 0.342 * smooth(0.45, 1, draw);
     bread.scale.set(0.001 + rise, 0.001 + rise * (0.471 + smooth(0.13, 0.58, phase) * 0.528), 0.001 + rise);
     ember.scale.y = 0.875 + Math.cos(t * 9.14) * 0.097 + Math.sin(12.319 * t) * 0.108;
-    light(0.578 + 0.064 * Math.cos(t * 8.31));
+    light(0.456 + 0.052 * Math.cos(t * 8.31));
   };
 }
 
 function flue(p) {
   const x = -0.995,
-    z = -0.782;
+    z = -0.734;
   relief(
     p,
     0xfff0d8,
@@ -419,24 +323,24 @@ function flue(p) {
     0,
     z,
     [
-      [-0.154, 1.929],
-      [0.156, 1.929],
-      [0.113, 2.894],
-      [-0.118, 2.894],
+      [-0.154, 1.948],
+      [0.156, 1.948],
+      [0.113, 3.017],
+      [-0.118, 3.017],
     ],
     0.223,
     0.019,
     WHITEWASH,
   );
-  const flashing = group(p, x, pitch(x) + 0.052, z);
-  flashing.rotation.z = Math.atan(0.497);
-  box(flashing, 0x84929a, 0, 0, 0, 0.449, 0.047, 0.361, 0.008, FOLDED);
-  box(p, zinc, x, 2.918, z, 0.331, 0.047, 0.343, 0.008, FOLDED);
+  const flashing = group(p, x, pitch(x) + 0.026, z);
+  flashing.rotation.z = Math.atan(short);
+  box(flashing, 0x84929a, 0, 0, 0, 0.453, 0.043, 0.32, 0.008, FOLDED);
+  box(p, zinc, x, 3.041, z, 0.331, 0.047, 0.343, 0.008, FOLDED);
   lathe(
     p,
     0xb65737,
     x,
-    2.934,
+    3.057,
     z,
     [
       [0.123, 0],
@@ -451,13 +355,16 @@ function flue(p) {
     WHITEWASH,
     14,
   );
-  return smoke(p, x, 3.169, z, 0.46);
+  return smoke(p, x, 3.292, z, 0.46);
 }
 
 export function bakery(root) {
-  const house = group(root, 0, 0, 0, 0.411);
+  // The oven serves the +Z lane. Mirror the floor plan so the flue
+  // breaks the sunlit slope and the peel comes out by the near corner.
+  const house = group(root);
+  house.scale.x = -1;
   walls(house);
-  tiles(house);
+  roof(house);
   landing(house);
   entry(house);
   const bake = furnace(house);

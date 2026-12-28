@@ -1,10 +1,12 @@
 // A venture occupies one tile rectangle, even when the machinery overhangs it.
 // World coordinates are cell centres. The shop, models and save data share these ids.
+// The four trades sit on the tips of a diamond around Town Hall. Keep
+// the smaller plots on half cells so every building snaps to whole tiles.
 export const catalog = {
   press: {
     title: 'Lemonade Stand',
     size: 3,
-    plot: [-13.5, -7.5],
+    plot: [-18.5, -7.5],
     cycle: 5,
     batch: 12,
     cost: 48,
@@ -16,7 +18,7 @@ export const catalog = {
   mine: {
     title: 'Flour Mill',
     size: 4,
-    plot: [-19, -13],
+    plot: [-18, -18],
     cycle: 8,
     batch: 40,
     cost: 145,
@@ -28,7 +30,7 @@ export const catalog = {
   drill: {
     title: 'Berry Farm',
     size: 3,
-    plot: [-12.5, -18.5],
+    plot: [-7.5, -18.5],
     cycle: 11,
     batch: 82,
     cost: 240,
@@ -40,7 +42,7 @@ export const catalog = {
   works: {
     title: 'Village Bakery',
     size: 4,
-    plot: [-7, -13],
+    plot: [-8, -8],
     price: 640,
     cycle: 15,
     batch: 168,

@@ -1,4 +1,5 @@
 import { box, group, joint, relief, drum, rod, lathe, GOLD, STONE } from './kit.js';
+import { boardWidth as pitch } from './cladding.js';
 import { glow } from './effects.js';
 import { crown } from './produce.js';
 import {
@@ -18,8 +19,7 @@ import {
 // The hall is framed on a single board module. The front is fourteen
 // boards wide and the ridge eighteen boards long. The joints on the roof
 // fold straight down the flank, even where the entrance interrupts them.
-const pitch = 0.177,
-  x = pitch * 7,
+const x = pitch * 7,
   z = pitch * 9,
   plinth = 0.149,
   eave = 2.262,

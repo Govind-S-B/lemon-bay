@@ -29,6 +29,29 @@ test('the starter village fits the board, has one open shop slot and four produc
   assert.equal(totals(s).ready, s.sites.press.till);
 });
 
+test('the four starter plots project to the tips of a diamond around Town Hall', () => {
+  const [x, z] = catalog.vault.plot;
+  // At the game camera's 45° bearing, X − Z runs across and X + Z runs down.
+  const projected = (id) => {
+    const [cx, cz] = catalog[id].plot;
+    return [(cx - x) - (cz - z), (cx - x) + (cz - z)];
+  };
+  const [left, right, top, bottom] = ['press', 'drill', 'mine', 'works'].map(projected);
+  assert.ok(left[0] < 0 && top[1] < 0);
+  assert.deepEqual([left[1], right[1], top[0], bottom[0]], [0, 0, 0, 0]);
+  assert.equal(left[0], -right[0]);
+  assert.equal(top[1], -bottom[1]);
+});
+
+test('restoring an earlier town leaves all five plots in place', () => {
+  const town = newCompany(0);
+  town.sites.mine.plot = [-19, -13];
+  town.sites.press.plot = [-13.5, -7.5];
+  town.sites.drill.plot = [-12.5, -18.5];
+  assert.ok(act(town, 'place', 'works', [-7, -13]));
+  assert.deepEqual(restore(JSON.stringify(town), 0), town);
+});
+
 test('even and odd footprints snap to cell edges, with flush neighbors allowed', () => {
   const s = newCompany(0);
   assert.deepEqual(snap('works', 4.21, 3.88), [4, 4]);

@@ -7,7 +7,11 @@ const spriteVertex = `
   void main(){
     st=uv*2.-1.;
     vec4 center=modelViewMatrix*vec4(0.,0.,0.,1.);
-    center.xy+=position.xy*vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));
+    // Preserve the parent's winding when a mirrored workshop turns a
+    // billboard toward the camera. Smoke and firelight stay front-facing.
+    mat3 axes=mat3(modelMatrix);
+    float hand=sign(dot(cross(axes[0],axes[1]),axes[2]));
+    center.xy+=position.xy*vec2(hand*length(axes[0]),length(axes[1]));
     gl_Position=projectionMatrix*center;
   }`;
 const puff = `

@@ -61,13 +61,16 @@ export function plot(root, seed, { grain, blades }) {
         vec2 uv=vec2(U.x+U.y,U.y-U.x)*.155;
         float tips=texture2D(blades,uv+offset,-.617).r-.44;
         float noise=dot(f,vec4(.073,.076,.098,.099))+dot(g,vec4(.046,.055,.113,.099));
-        vec2 corner=max(vec2(0.),abs(U)-1.646);
-        float d=length(corner)+min(0.,max(abs(U.x),abs(U.y))-1.646)+1.646+.093*tips+.713*noise;
-        float light=smoothstep(1.57,1.986,d);
-        float v=smoothstep(1.005,1.819,d+noise*.174);
-        vec3 edge=vec3(.483,.645,.163)+tips*.576+noise+.076*light;
-        vec3 base=mix(vec3(.364,.411,.115),edge,v);
-        gl_FragColor=vec4(base,.91*(1.-smoothstep(1.864,2.177,d)));
+        // The two-unit half-width coincides with the snap grid. Feather the
+        // grass tips around it and keep the corners legible at village zoom.
+        vec2 corner=max(vec2(0.),abs(U)-1.884);
+        float d=length(corner)+min(0.,max(abs(U.x),abs(U.y))-1.884)+1.884;
+        float skirt=smoothstep(1.04,1.86,d+noise*.193);
+        float edge=d+tips*.103+noise*.466;
+        float aa=.46*fwidth(d);
+        vec3 verge=vec3(.496,.636,.153)+.495*tips+.81*noise;
+        vec3 base=mix(vec3(.363,.441,.107)+.66*noise,verge,skirt);
+        gl_FragColor=vec4(base,.955*(1.-smoothstep(1.916-aa,2.065+aa,edge)));
       }`,
     }),
   );

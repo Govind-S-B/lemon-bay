@@ -1,5 +1,5 @@
 import { village } from '../game/town.js';
-import { act, capacity, newCompany, shops } from '../game/economy.js';
+import { act, capacity, catalog, newCompany, shops } from '../game/economy.js';
 import { press as courtyardPress } from './courtyard/press.js';
 import { mill as courtyardMill } from './courtyard/mill.js';
 import { farm as courtyardFarm } from './courtyard/farm.js';
@@ -88,11 +88,12 @@ export const checkpoint = 'AEBCC';
 // workers belong to a temporary company independent of the saved town.
 export function galleryCompany() {
   const demo = newCompany(0);
-  demo.sites.vault.plot = [-12, -20];
-  demo.sites.mine.plot = [-18, -20];
-  demo.sites.press.plot = [-14.5, -15.5];
-  demo.sites.drill.plot = [-6.5, -20.5];
-  act(demo, 'place', 'works', [-9, -15]);
+  act(demo, 'place', 'works', catalog.works.plot);
+  // Move the entire starter diamond two rows closer to the trees.
+  for (const site of Object.values(demo.sites)) {
+    site.plot[0] -= 1;
+    site.plot[1] -= 2;
+  }
   for (const id of shops) {
     demo.coins = capacity(demo);
     if (!demo.sites[id].manager) act(demo, 'hire', id);

@@ -100,21 +100,33 @@ test('each model has operating joints and transforms stay finite across an entir
   assert.deepEqual([...moving].sort(), [...ids].sort());
 });
 
-test('harvest goes into the basket and collection increases the visible treasury stacks', () => {
+test('each harvest adds a punnet to the cart until collection moves the proceeds to the treasury', () => {
   const s = newCompany(0);
   const pile = town.models.vault.root.getObjectByName('Treasury');
   const crop = town.models.drill.root.getObjectByName('Strawberry harvest');
   s.coins = 0;
   s.sites.mine.auto = false;
   town.update(30, s);
-  const empty = crop.scale.y;
+  const basket = town.models.drill.root.getObjectByName('Fresh pickings');
+  const packed = () => crop.children.filter((item) => item.visible).length;
+  assert.equal(crop.visible, false);
   assert.equal(pile.visible, false);
-  advance(s, 44000);
-  town.update(74, s);
-  assert.ok(crop.scale.y > empty + 0.7);
+  advance(s, 7000);
+  town.update(37, s);
+  assert.equal(basket.visible, true);
+  assert.equal(packed(), 0);
+  for (let n = 1; n <= 4; n++) {
+    const t = n * catalog.drill.cycle;
+    advance(s, t * 1000);
+    town.update(30 + t, s);
+    assert.equal(basket.visible, false);
+    assert.equal(crop.visible, true);
+    assert.equal(packed(), n);
+  }
   assert.equal(act(s, 'collect', 'drill'), 4 * catalog.drill.batch);
   town.update(76, s);
-  assert.equal(crop.scale.y, empty);
+  assert.equal(crop.visible, false);
+  assert.equal(packed(), 0);
   assert.equal(pile.visible, true);
   const partial = pile.scale.y;
   s.coins = capacity(s);
@@ -124,6 +136,34 @@ test('harvest goes into the basket and collection increases the visible treasury
   assert.ok(act(s, 'invest', 'vault', 1));
   town.update(80, s);
   assert.ok(pile.scale.y < full);
+});
+
+test('Viola lifts the delivery basket from the cart as the barn doors open', () => {
+  const scene = buildTown({});
+  const s = newCompany(0);
+  assert.ok(act(s, 'hire', 'drill'));
+  const shed = scene.models.drill.root;
+  const door = shed.getObjectByName('Right barn door');
+  const delivery = scene.residents.drill.delivery;
+  const basketPoint = () => shed.worldToLocal(delivery.getWorldPosition(new T.Vector3()));
+  let resting, closed;
+  for (let frame = 0; frame <= 112; frame++) {
+    advance(s, frame * 50);
+    scene.update(frame / 20, s);
+    if (frame === 0) closed = door.position.x;
+    if (frame === 96) {
+      assert.ok(door.position.x > closed + 0.2);
+      assert.equal(delivery.visible, true);
+      resting = basketPoint();
+    }
+    if (frame === 104)
+      assert.ok(resting.distanceTo(basketPoint()) < 0.001, 'stays on the grip during the turn');
+  }
+  assert.equal(delivery.visible, true);
+  assert.ok(basketPoint().z > resting.z + 0.4, 'basket has left the cart');
+  scene.update(5.7, s, { id: 'drill', plot: [12, 12] });
+  assert.equal(door.position.x, closed, 'no visitor while placing the farm');
+  assert.equal(s.sites.drill.till, 0);
 });
 
 test('the runner turns along its track while a sack fills and is exchanged', () => {

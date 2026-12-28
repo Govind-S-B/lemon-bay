@@ -281,8 +281,18 @@ export function batch(root, material) {
       );
     }
     const index = shape.getIndex();
+    const start = indices.length;
     if (index) for (const i of index.array) indices.push(base + i);
     else for (let i = 0; i < position.count; i++) indices.push(base + i);
+    // A mirrored part loses its negative scale when merged. Keep the
+    // triangle fronts on the same side as their transformed normals.
+    if (transform.determinant() < 0) {
+      for (let i = start; i < indices.length; i += 3) {
+        const first = indices[i];
+        indices[i] = indices[i + 2];
+        indices[i + 2] = first;
+      }
+    }
   }
   function flatten(parent, mat) {
     for (const child of [...parent.children]) {

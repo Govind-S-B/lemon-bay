@@ -2,7 +2,9 @@ import { catalog, ids, shops, LIMIT, obstruction } from './economy.js';
 
 // Footprints are measured from the centre of each plot. A doorstep is a
 // preferred direction, never a condition for being allowed to build there.
-const doors = { press: [1.16, 0.33], mine: [0.361, 1.1], drill: [-0.313, 1.28], works: [-0.415, 1.18] };
+// Across the lane from each product, in multiples of the half-plot.
+// The press serves the +X side. The oven, mill and farm cart load on +Z.
+const doors = { press: [1.4, -0.117], mine: [0.361, 1.1], drill: [-0.513, 1.4], works: [0.242, 1.3] };
 const desk = { mine: [-0.776, 1.331], press: [0.219, 1.351], drill: [1.323, -0.675], works: [1.367, 0.239] };
 const verge = LIMIT + 1.28;
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -241,7 +243,14 @@ export function streets(state) {
   for (const id of shops) {
     if (!plots[id]) continue;
     const start = dock(plots[id], doors[id]);
-    const end = halls[index[id]];
+    // A flush row can push the hall's front stop behind the whole row.
+    // If the oven looks straight onto the open corner, hand over there.
+    const counter = halls[index[id]];
+    const corner = halls[2];
+    const end =
+      id === 'works' && start && corner && nav.clear(start, corner) && (!counter || !nav.clear(start, counter))
+        ? corner
+        : counter;
     const road = route(start, end, id === 'mine' ? -0.683 : 0.588);
     if (!road) continue;
     routes[id] = road;
@@ -282,21 +291,21 @@ export function streets(state) {
     visit(
       at('mine', [1.53, 0.311], 'nod'),
       at('vault', [0.182, 1.46], 'look'),
-      at('works', [1.347, 0.18], 'clap'),
+      at('works', [-0.428, 1.347], 'clap'),
       at('vault', [1.47, -0.857], 'look'),
       at('drill', [-1.29, 0.039], 'nod'),
       at('vault', [-1.48, -1.41], 'look'),
     ),
     visit(
       at('vault', [-1.44, 0.614], 'look'),
-      at('press', [-0.584, 1.569], 'nod'),
-      at(plots.works ? 'works' : 'lot', [0.036, 1.49], 'look'),
+      at('press', [1.569, 0.584], 'nod'),
+      at(plots.works ? 'works' : 'lot', [0.794, 1.49], 'look'),
       at('vault', [1.642, 0.318], 'wave'),
     ),
     visit(
       at('drill', [1.58, -0.466], 'look'),
       at('vault', [1.437, -0.703], 'nod'),
-      at('press', [1.422, -0.362], 'clap'),
+      at('press', [1.422, -0.792], 'clap'),
       at('vault', [0.591, 1.485], 'look'),
       at('mine', [-0.386, 1.364], 'look'),
       at('vault', [-0.098, -1.532], 'wave'),

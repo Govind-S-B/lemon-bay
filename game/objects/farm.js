@@ -1,12 +1,12 @@
-import { TAU, mix, random, smooth } from '../../scenery/core.js';
-import { group, joint, box, relief, ball, LEAF } from './kit.js';
+import { liftBasket } from './carry.js';
+import { TAU, random, smooth, vec } from '../../scenery/core.js';
+import { group, joint, box, beam, rod, band, ball, LEAF } from './kit.js';
 import { surface, sweep, rings } from './sculpt.js';
+import { boardWidth, staves, foldedRoof, flagstone } from './cladding.js';
 import {
-  roofSeam,
   roofColors,
   ash,
   iron,
-  zinc,
   spruce,
   bark,
   dusk,
@@ -18,180 +18,119 @@ import {
 } from './timberline.js';
 
 const larch = [0xd39e67, 0xd8a46f, 0xc99360, 0xd8a671, 0xd89e66, 0xd19b65];
-
-function timber(parent, color, x, y, z, w, h, d, edge = 0.011) {
+function timber(parent, color, x, y, z, w, h, d, edge = 0.009) {
   return box(parent, color, x, y, z, w, h, d, edge, WOODGRAIN);
 }
 
-// Square-cut, matched staves. The angled cuts are part of each plank so
-// there is no extra triangle of siding above the eaves.
-function staves(p, a, b, z, sill, top, count) {
-  const width = (b - a) / count;
-  for (let i = 0; i < count; i++) {
-    const x = a + width * (i + 0.5);
-    const half = width * 0.5 - 0.008;
-    const high = (u) => (typeof top === 'function' ? top(u) : top) - sill;
-    const panel = relief(
-      p,
-      larch[(count + 5 * i) % larch.length],
-      x,
-      sill,
-      z,
-      [
-        [-half, 0],
-        [half, 0],
-        [half, high(x + half)],
-        [-half, high(x - half)],
-      ],
-      0.039,
-      0.005,
-      WOODGRAIN,
-    );
-    panel.userData.axis = 1;
+// The cart rolls straight out of the gable onto a level apron facing
+// the lane. A high window on the long wall looks over the beds.
+const bay = -0.91,
+  back = -1.815,
+  front = 0.379,
+  floor = 0.096;
+function fruitHouse(root) {
+  const p = group(root, bay, 0, 0);
+  const half = 5 * boardWidth,
+    opening = 3 * boardWidth;
+  const crest = 2.614,
+    eave = 1.825,
+    lintel = 1.548;
+  const top = (x) => crest - Math.abs(x) * ((crest - eave) / half) - 0.054;
+  const length = front - back,
+    at = (front + back) / 2;
+  box(p, 0xa99478, 0, 0.034, at, 1.783, 0.124, length + 0.014, 0.012, WHITEWASH);
+  flagstone(p, 0xbab09d, floor, [
+    [-0.882, 0.385],
+    [0.093, 0.392],
+    [0.066, 1.12],
+    [-0.816, 1.197],
+    [-0.89, 1.091],
+  ]);
+  flagstone(p, 0xc8b29b, floor, [
+    [0.121, 0.384],
+    [0.872, 0.39],
+    [0.868, 1.619],
+    [0.778, 1.766],
+    [0.642, 1.806],
+    [0.061, 1.746],
+  ]);
+  flagstone(p, 0xb3a293, floor, [
+    [-0.822, 1.219],
+    [0.044, 1.143],
+    [0.037, 1.741],
+    [-0.613, 1.779],
+    [-0.813, 1.638],
+  ]);
+  // Leave the space between the door and the loading track open.
+  timber(p, 0x6f4632, -half + 0.047, 0.912, at, 0.084, 1.724, length - 0.063);
+  timber(p, 0x77513a, 0, 0.893, -0.408, 1.239, 1.603, 0.091);
+  timber(p, 0x824f31, 0, 0.107, -0.014, 1.342, 0.029, 0.732);
+  for (const s of [-1, 1]) {
+    const a = s < 0 ? -half : 0,
+      b = s < 0 ? 0 : half;
+    staves(p, larch, a, b, back + 0.026, floor, top, 5);
+    staves(p, larch, s < 0 ? -opening : 0, s < 0 ? 0 : opening, front - 0.023, lintel, top, 3);
+    staves(p, larch, s < 0 ? a : opening, s < 0 ? -opening : b, front - 0.023, floor, top, 2);
+    timber(p, dusk, s * (opening + 0.036), 0.81, 0.016, 0.095, 1.45, 0.69);
+    timber(p, 0x57332b, s * (opening + 0.011), 0.817, front - 0.038, 0.044, 1.456, 0.111);
+    timber(p, 0xb5663b, s * 0.448, 0.81, -0.053, 0.115, 1.417, 0.082);
   }
-}
-
-// Fold a sheet over a hidden timber deck. The standing seams turn down at
-// the edge without a projecting fascia, keeping the eaves to a single line.
-function pitch(p, color, x0, y0, x1, y1, z0, z1, seams) {
-  const length = Math.hypot(x1 - x0, y1 - y0);
-  const depth = z1 - z0;
-  const slope = group(p, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  slope.rotation.z = Math.atan2(y1 - y0, x1 - x0);
-  timber(slope, bark, 0, -0.04, 0, length - 0.042, 0.052, depth - 0.044, 0.007);
-  box(slope, color, 0, 0, 0, length + 0.008, 0.047, depth, 0.008, FOLDED);
-  for (let i = 1; i < seams; i++) {
-    const z = depth * (i / seams - 0.5);
-    roofSeam(box(slope, color, 0, 0.029, z, length + 0.005, 0.022, 0.021, 0.004, FOLDED));
+  timber(p, dusk, 0, lintel - 0.024, 0.018, 1.185, 0.055, 0.717);
+  for (let j = 0; j < 8; j++) {
+    const color = [0x703928, 0x93552f, 0xc67943, 0xe39b50, 0xf2ab55, 0xffbf6d, 0xffc972, 0xffbb61][j];
+    box(p, color, 0, 0.215 + j * 0.171, -0.032, 0.907, 0.17, 0.038, 0.004, LIT);
   }
-}
-
-function platform(p) {
-  const top = 0.126;
-  box(p, 0xaa9b84, -0.874, 0.059, -0.029, 1.881, 0.148, 3.684, 0.014, WHITEWASH);
-  box(p, 0xc0ad95, 0.14, 0.048, -0.781, 0.363, 0.106, 1.069, 0.014, WHITEWASH);
-  box(p, 0xb4a189, 0.482, 0.031, -0.654, 0.322, 0.066, 0.693, 0.014, WHITEWASH);
-  for (let i = 0; i < 9; i++) {
-    timber(p, larch[(i * 5) % 6], -1.707 + 0.192 * i, top, -0.023, 0.188, 0.047, 3.62, 0.006);
+  for (const s of [-1, 1]) {
+    box(p, 0xec9950, s * 0.473, 0.824, 0.139, 0.039, 1.383, 0.29, 0.004, LIT);
+    timber(p, spruce, 0, 0.137, 0.198 + 0.111 * s, 0.932, 0.028, 0.189);
   }
-}
+  const doors = [-1, 1].map((s) => {
+    const door = joint(p, 0, 0, front + 0.058);
+    door.name = s < 0 ? 'Left barn door' : 'Right barn door';
+    for (let j = -1; j <= 1; j++)
+      timber(door, j === 0 ? 0x995535 : 0xa05d38, 0.175 * j, 0.836, 0, 0.174, 1.422, 0.053, 0.006);
+    for (const y of [0.191, 1.487]) timber(door, 0x78402a, 0, y, 0.042, 0.528, 0.079, 0.037);
+    box(door, iron, -s * 0.186, 0.828, 0.043, 0.035, 0.237, 0.044, 0.006, FOLDED);
+    for (const x of [-0.171, 0.171]) box(door, ash, x, 1.559, 0.037, 0.053, 0.125, 0.027, 0.006, FOLDED);
+    return door;
+  });
+  box(p, ash, 0, 1.621, front + 0.058, 1.954, 0.043, 0.081, 0.007, FOLDED);
 
-function dryingRoom(p) {
-  const left = -1.812,
-    right = -0.064,
-    ridge = -1.014;
-  const back = -1.835,
-    front = 0.301;
-  const eave = 1.805,
-    apex = 2.569;
-  const profile = (x) =>
-    x < ridge ? mix(eave, apex, (x - left) / (ridge - left)) : mix(apex, eave, (x - ridge) / (right - ridge));
-
-  for (const z of [back + 0.042, front - 0.042]) {
-    staves(p, left + 0.016, ridge, z, 0.132, (x) => profile(x) - 0.045, 5);
-    staves(p, ridge, right - 0.016, z, 0.132, (x) => profile(x) - 0.045, 6);
-  }
-  timber(p, bark, left + 0.057, 0.957, -0.767, 0.083, 1.633, 2.01);
-  const facade = group(p, right - 0.04, 0, 0, Math.PI / 2);
-  // Front-facing coordinates here run from the passage back to the far end.
-  const near = -front + 0.026,
-    far = -back - 0.026;
-  const a = 0.378,
-    b = 1.266;
-  staves(facade, near, a, 0, 0.137, 1.774, 4);
-  staves(facade, b, far, 0, 0.137, 1.774, 3);
-  staves(facade, a, b, 0, 1.686, 1.774, 5);
-  for (const [lo, hi] of [
-    [near, a],
-    [b, far],
+  const side = group(p, half - 0.025, 0, at, Math.PI / 2);
+  const end = length / 2 - 0.047,
+    halfLight = end / 2;
+  for (const [l, r] of [
+    [-end, -halfLight],
+    [halfLight, end],
   ]) {
-    timber(facade, 0x876144, (lo + hi) / 2, 0.952, -0.066, hi - lo, 1.63, 0.084);
+    staves(side, larch, l, r, 0, floor, eave - 0.037, 3);
   }
-  const door = group(facade, (a + b) / 2, 0.143, 0);
-  for (const sign of [-1, 1]) {
-    timber(door, dusk, sign * 0.421, 0.767, -0.094, 0.051, 1.557, 0.241, 0.007);
-  }
-  timber(door, iron, 0, 1.523, -0.097, 0.846, 0.044, 0.247, 0.006);
-  timber(door, bark, 0, 0.017, -0.073, 0.846, 0.034, 0.209);
-  // The shadowed slot is a deep recess with a half-open timber slider.
-  box(door, 0x573939, 0, 0.77, -0.242, 0.876, 1.523, 0.049, 0.007, WOODGRAIN);
-  box(door, sun, 0.097, 0.837, -0.207, 0.59, 1.333, 0.019, 0.005, LIT);
-  timber(door, 0xbb7b49, -0.244, 0.761, -0.135, 0.351, 1.492, 0.056);
-  timber(door, iron, -0.096, 0.761, -0.095, 0.036, 1.501, 0.04);
-  timber(door, bark, 0.166, 0.769, -0.167, 0.027, 1.487, 0.048);
-  timber(door, 0x784630, 0.179, 0.156, -0.161, 0.46, 0.195, 0.058);
-  pitch(p, roofColors.oxide, left, eave, ridge, apex, back, front, 6);
-  pitch(p, roofColors.oxide, ridge, apex, right, eave, back, front, 6);
-  box(
+  const sill = 0.991,
+    head = 1.387;
+  staves(side, larch, -halfLight, halfLight, 0, floor, sill, 6);
+  staves(side, larch, -halfLight, halfLight, 0, head, eave - 0.037, 6);
+  timber(side, bark, 0, 0.931, -0.205, 2 * end, 1.68, 0.073);
+  timber(side, dusk, 0, 1.187, -0.14, halfLight * 2 + 0.044, 0.477, 0.07);
+  box(side, sun, 0, 1.195, -0.076, halfLight * 2 - 0.052, 0.297, 0.042, 0.005, LIT);
+  for (const y of [sill + 0.017, head - 0.017])
+    box(side, ash, 0, y, -0.023, 2 * halfLight, 0.042, 0.183, 0.006, FOLDED);
+  for (const x of [-halfLight + 0.019, 0.193, halfLight - 0.019])
+    timber(side, dusk, x, 1.189, -0.03, 0.034, 0.367, 0.134);
+  foldedRoof(
     p,
     roofColors.oxide,
-    ridge,
-    apex + 0.008,
-    (front + back) / 2,
-    0.042,
-    0.047,
-    front - back + 0.011,
-    0.01,
-    FOLDED,
+    [-half - 0.027, eave - 0.023],
+    [0, crest],
+    [half + 0.027, eave - 0.023],
+    back - 0.031,
+    front + 0.041,
+    6,
   );
-}
-
-// A sheltered walk separates the packing bench from the drying room.
-// Leave the cross-passage dark and keep light between the posts.
-function packingBay(p) {
-  timber(p, dusk, -1.605, 0.909, 0.611, 0.076, 1.597, 0.793);
-  timber(p, 0x462e29, -0.88, 0.91, 0.317, 1.432, 1.573, 0.057);
-  timber(p, 0x523226, -0.906, 0.87, 0.629, 1.329, 0.044, 0.591);
-  timber(p, 0x572e21, -0.906, 1.464, 0.629, 1.329, 0.044, 0.591);
-  box(p, ash, -1.017, 1.684, 0.611, 1.451, 0.061, 0.739, 0.008, FOLDED);
-
-  const left = -1.786,
-    right = -0.026,
-    back = 0.858,
-    front = 1.831;
-  const height = (x) => 1.708 - 0.297 * x;
-  pitch(p, zinc, left, height(left), right, height(right), back, front, 3);
-  for (const z of [back + 0.062, front - 0.062]) {
-    for (const x of [left + 0.082, right - 0.082]) {
-      const post = group(p, x, 0.133, z);
-      const h = height(x) - 0.185;
-      const strut = relief(
-        post,
-        spruce,
-        0,
-        0,
-        0,
-        [
-          [-0.027, 0],
-          [0.027, 0],
-          [0.045, h],
-          [-0.045, h],
-        ],
-        0.064,
-        0.006,
-        WOODGRAIN,
-      );
-      strut.userData.axis = 1;
-    }
-  }
-  timber(p, 0x965e40, -1.611, 1.126, 1.341, 0.101, 1.995, 0.798);
-  for (let i = 0; i < 4; ++i) {
-    const z = back + 0.131 + i * 0.232;
-    timber(p, larch[i], -1.677, 1.107, z, 0.039, 1.95, 0.226);
-  }
-  timber(p, bark, -0.116, 1.615, 1.352, 0.071, 0.088, 0.855);
-  timber(p, 0x45302b, -0.949, 0.953, 1.015, 1.381, 1.63, 0.053);
-  box(p, 0xbe7b44, -1.417, 1.052, 1.046, 0.227, 0.743, 0.022, 0.006, LIT);
-  for (const x of [-1.133, -0.766, -0.442]) timber(p, 0x70513b, x, 0.991, 1.061, 0.051, 1.584, 0.041);
-  // Part of the gable screen is left open as a pass-through at bench height.
-  staves(p, -1.667, -1.074, 1.767, 0.14, (x) => height(x) - 0.042, 4);
-  staves(p, -1.074, -0.163, 1.767, 0.14, 0.809, 6);
-  staves(p, -1.074, -0.163, 1.767, 1.434, (x) => height(x) - 0.042, 6);
-  timber(p, 0x8a5535, -0.611, 1.431, 1.739, 0.913, 0.047, 0.108);
-  timber(p, spruce, -0.675, 0.833, 1.551, 1.067, 0.058, 0.568);
-  for (const x of [-1.164, -0.201]) {
-    timber(p, bark, x, 0.478, 1.304, 0.059, 0.713, 0.061);
-  }
+  return (arrival = 0) => {
+    const travel = 0.343 + 0.449 * arrival;
+    doors[0].position.x = -travel;
+    doors[1].position.x = travel;
+  };
 }
 
 function strawberry(parent, x, y, z, size, twist) {
@@ -437,7 +376,7 @@ function pickingBasket(p) {
     );
   }
   const pile = joint(crate, 0, 0.058, 0);
-  pile.name = 'Strawberry harvest';
+  pile.name = 'Fresh pickings';
   for (let i = -1; i <= 1; i++) {
     for (const sign of [-1, 1]) {
       strawberry(pile, i * 0.141, 0.166, sign * 0.072, 0.087, i + 0.4 * sign);
@@ -448,22 +387,124 @@ function pickingBasket(p) {
   return pile;
 }
 
+// Side wheels sit outside the body. The little heel below the shafts
+// keeps the cart level while the pickers fill it.
+function barrow(p) {
+  const cart = group(p, bay + 0.041, floor, 1.002, 0.143);
+  for (const s of [-1, 1]) {
+    const wheel = group(cart, s * 0.445, 0.271, -0.045);
+    wheel.rotation.z = Math.PI / 2;
+    band(wheel, iron, 0, 0, 0, 0.276, 0.065, 0.033, FOLDED);
+    band(wheel, 0x97522e, 0, 0, 0, 0.251, 0.056, 0.034, WOODGRAIN);
+    for (let i = 0; i < 4; i++)
+      timber(wheel, 0xc08047, 0, 0, 0, 0.456, 0.039, 0.037, 0.005).rotation.y = (i * Math.PI) / 4 + 0.13;
+    rod(wheel, bark, [0, -0.062, 0], [0, 0.062, 0], 0.062, WOODGRAIN, 0.061, 10);
+    beam(cart, bark, [s * 0.271, 0.302, 0.238], [s * 0.236, 0.026, 0.301], 0.046, 0.056, WOODGRAIN, 0.006);
+    beam(cart, 0xb97840, [s * 0.323, 0.302, -0.382], [s * 0.263, 0.332, 0.909], 0.053, 0.062, WOODGRAIN, 0.007);
+    rod(cart, 0x663725, [s * 0.272, 0.329, 0.756], [s * 0.263, 0.332, 0.914], 0.038, WOODGRAIN, 0.039, 8);
+  }
+  rod(cart, ash, [-0.524, 0.271, -0.045], [0.524, 0.271, -0.045], 0.033, FOLDED, 0.033, 8);
+  timber(cart, bark, 0, 0.025, 0.305, 0.531, 0.05, 0.074);
+  const crate = group(cart, 0, 0.331, 0);
+  const paint = 0x457971;
+  for (let j = -2; j <= 2; j++)
+    timber(crate, j % 2 ? 0xb1784a : 0xc28b52, 0, 0.018, j * 0.154, 0.782, 0.036, 0.151, 0.005);
+  for (const s of [-1, 1]) {
+    timber(crate, paint, s * 0.381, 0.076, 0, 0.041, 0.124, 0.748);
+    timber(crate, paint, 0, 0.076, s * 0.397, 0.805, 0.124, 0.046);
+    for (const t of [-1, 1]) box(crate, ash, s * 0.363, 0.079, t * 0.421, 0.047, 0.128, 0.018, 0.003, FOLDED);
+  }
+
+  // One shallow willow punnet per uncollected batch. They load from
+  // the axle towards the handles so an empty cart still reads clearly.
+  const load = joint(crate, 0, 0.034, 0);
+  load.name = 'Strawberry harvest';
+  const rnd = random(198);
+  const punnets = [];
+  for (const z of [-0.183, 0.183])
+    for (const x of [0.177, -0.177]) {
+      const pack = joint(load, x, 0, z, rnd(-0.131, 0.131));
+      pack.name = 'Punnet ' + (punnets.length + 1);
+      rings(
+        pack,
+        0xb17648,
+        [
+          [0, 0.123, 0.121],
+          [0.015, 0.141, 0.142],
+          [0.103, 0.157, 0.159],
+          [0.147, 0.161, 0.159],
+          [0.147, 0.135, 0.136],
+          [0.103, 0.131, 0.13],
+          [0.092, 0.002, 0.002],
+        ],
+        WOODGRAIN,
+        { shape: 0.629, steps: 1, segments: 12 },
+      );
+      rings(
+        pack,
+        0xe0a661,
+        [
+          [0.115, 0.157, 0.157],
+          [0.127, 0.165, 0.163],
+          [0.148, 0.168, 0.164],
+          [0.153, 0.15, 0.151],
+        ],
+        WOODGRAIN,
+        { shape: 0.629, steps: 1, segments: 12 },
+      );
+      for (let i = 0; i < 3; i++) {
+        const a = (i * TAU) / 3 + rnd(-0.15, 0.15);
+        strawberry(
+          pack,
+          0.087 * Math.sin(a),
+          0.156 + rnd(0, 0.03),
+          0.084 * Math.cos(a),
+          rnd(0.084, 0.102),
+          rnd(-0.41, 1.56),
+        );
+      }
+      strawberry(pack, rnd(-0.041, 0.041), 0.239, rnd(-0.041, 0.041), 0.1, rnd(-0.41, 1.56));
+      punnets.push(pack);
+    }
+  // The handled delivery basket hangs from the near grip, clear of the
+  // four uncollected punnets. Her walking pose supplies the other end
+  // of the handoff as she reaches down to collect it.
+  const hook = vec(-0.269, 0.369, 0.767).applyQuaternion(cart.quaternion).add(cart.position);
+  const point = vec();
+  return (stock, pickerPosition, pickup) => {
+    load.visible = stock > 0;
+    punnets.forEach((pack, i) => {
+      pack.visible = stock * punnets.length > i;
+    });
+    // Packing or moving the farm can leave the usual stop inaccessible.
+    // Measure from the real handle so a visit elsewhere leaves it alone.
+    if (!pickerPosition) return 0;
+    p.localToWorld(point.copy(hook));
+    const distance = Math.hypot(point.x - pickerPosition.x, point.z - pickerPosition.z);
+    const arrival = 1 - smooth(0.78, 1.83, distance);
+    if (pickup && arrival > 0) liftBasket(pickup, point, cart.quaternion, arrival);
+    return arrival;
+  };
+}
+
 export function farm(root) {
-  platform(root);
-  dryingRoom(root);
-  packingBay(root);
+  const slide = fruitHouse(root);
+  const load = barrow(root);
   const beds = [
-    bed(root, 0.691, -1.441, 0.763, 2, 309, -0.061),
+    bed(root, 0.648, -1.08, 1.526, 4, 309, -0.061),
     bed(root, 0.493, 0.813, 1.846, 5, 612, 0.139),
     bed(root, 1.395, -0.545, 2.612, 7, 473, 0.129),
   ];
   const crate = pickingBasket(root);
-  return (t, { stock, phase }) => {
-    crate.visible = stock > 0.001;
-    // Lift each harvest through the rim and keep the fruit plump even
-    // with just one batch in the basket.
-    crate.scale.y = stock > 0 ? 0.818 + 0.301 * stock : 0.001;
-    crate.position.y = 0.114 * stock - 0.043;
+  return (t, { stock, phase, pickerPosition, pickup }) => {
+    const arrival = load(stock, pickerPosition, pickup);
+    slide(arrival);
+    // As this cycle's berries ripen, the field basket fills. At the
+    // end of the cycle the lot is packed for delivery.
+    const fill = smooth(0.136, 0.809, phase) * (1 - smooth(0.935, 1, phase));
+    crate.scale.y = 0.62 + 0.427 * fill;
+    crate.position.y = -0.101 + fill * 0.163;
+    crate.visible = fill > 0.012;
     for (let j = 0; j < beds.length; j++) {
       const plants = beds[j];
       const ripeness = smooth(0.019 + j * 0.064, 0.794, phase) * (1 - smooth(0.919, 0.999, phase));

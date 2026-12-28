@@ -29,9 +29,10 @@ export function person(parent, id, material) {
   const mesh = r.finish(who.name + ' • skin');
   const torso = r.bones[chest];
   const goods = deliveryProp(torso, id);
-  batch(torso.getObjectByName('Delivery'), material);
+  const delivery = torso.getObjectByName('Delivery');
+  batch(delivery, material);
   groundContact(root, who, limbs);
   const pose = performanceFor(who, mesh, limbs, goods);
   pose(0);
-  return { root, pose };
+  return { root, pose, delivery };
 }

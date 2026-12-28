@@ -19,7 +19,7 @@ import { signpost } from './objects/lot.js';
 export const village = { mine, press, drill, vault, works };
 
 // The preview and the playable village use the same production clock.
-// A full basket represents four uncollected batches.
+// A full cart represents four uncollected batches.
 export function workshopState(state, id, cast) {
   const site = state.sites[id];
   const { cycle } = catalog[id];
@@ -34,8 +34,12 @@ export function workshopState(state, id, cast) {
       arrival = Math.max(arrival, 1 - smooth(0.68, 2.34, d));
     }
   }
+  // The farm measures the distance to the cart in its own model.
+  const picker = id === 'drill' && site.plot && cast?.drill?.root.visible ? cast.drill : null;
   return {
     arrival,
+    pickerPosition: picker?.root.position,
+    pickup: site.auto ? picker?.delivery : undefined,
     level: site.level,
     phase: cycle ? site.elapsed / (cycle * 1000) : 0,
     stock:
