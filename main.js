@@ -349,6 +349,7 @@ renderer.domElement.style.cursor = 'grab';
 const views = {
   map: [1.44, 2.84, 31.35],
   falls: [4.64, -48.77, 15.65],
+  ridge: [3.315, -45.115, 20.614],
   trail: [-31.5, -2, 7.5],
   beach: [-9.2, 27.9, 6.8],
   forest: [29, 5, 5.75],

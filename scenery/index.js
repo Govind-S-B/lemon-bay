@@ -13,29 +13,34 @@ export function buildScenery(scene, renderer, options = settings) {
   model.name = 'Coastal basin';
   scene.add(model);
   const pal = palette(options.light),
-    land = landscape(options),
     river = cascade(options.falls),
+    land = landscape(options, river),
     rock = masonry(model, pal, river);
   pal.blades = { value: undergrowth() };
   pal.plants = plantMaterial(pal);
   const grass = sod(model, pal);
-  terrain(model, pal, land, options);
   beach(model, pal, land, rock, options.shore);
   trail(model, pal, land, rock, options.trail);
-  ravine(model, pal, rock, river, options.falls, grass);
-  rock.finish();
-  const details = forest(model, pal, land, river, options.forest);
+  const buried = ravine(model, pal, rock, river, options.falls, grass, land);
+  const details = forest(model, pal, land, river, options.forest, rock, grass, buried);
+  const inView = rock.finish();
+  terrain(model, pal, land, options);
   pal.bake(renderer, scene);
-  meadow(model, pal, land, grass, options.verge);
+  const verge = meadow(model, pal, land, grass, options.verge);
   const grassDetail = grass.build();
   const water = new T.Group();
   water.name = 'Flowing water';
   scene.add(water);
   sea(water, pal, land, options.shore);
-  stream(water, pal, river, options.falls);
+  const bedDepth = stream(water, pal, river, options.falls);
   return {
     water,
-    cull: details.cull,
+    bedDepth,
+    cull(frustum) {
+      details.cull(frustum);
+      inView(frustum);
+      verge(frustum);
+    },
     update(time, zoom) {
       pal.uniforms.time.value = time;
       details.update(zoom);

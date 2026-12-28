@@ -1,7 +1,7 @@
 // World units are board cells. Angles are degrees. Positive Z is the coast.
 // Keep these controls independent so e.g. a different grove does not move the shore.
 export const settings = {
-  forest: { seed: 7291, size: 1, height: 1, rotation: 0, hue: 0, density: 1 },
+  forest: { seed: 7291, size: 1, height: 1, rotation: 0, hue: 0, density: 1, leaves: 1 },
   verge: { seed: 1191, height: 1, density: 1 },
   shore: { seed: 3402, width: 1, rockSize: 1, rotation: 0, speed: 1 },
   falls: { seed: 962, width: 1, height: 1, speed: 1, x: 14.45, z: -36.2, rotation: 45 },

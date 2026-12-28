@@ -85,13 +85,15 @@ const finish = `
 
 // Resolve the static illustration once per camera move. Reuse the finished
 // color and its exact scene depth while water continues to move every frame.
-export function sceneRenderer(renderer, scene, camera, { water, cull }, feedback) {
+export function sceneRenderer(renderer, scene, camera, { water, cull, bedDepth }, feedback) {
   const cache = new T.WebGLRenderTarget(1, 1, {
     depthTexture: new T.DepthTexture(1, 1),
     samples: renderer.capabilities.isWebGL2 ? 4 : 0,
     minFilter: T.LinearFilter,
     magFilter: T.LinearFilter,
   });
+  // Reuse static depth for the stream's transparent contact with the banks.
+  if (renderer.capabilities.isWebGL2) bedDepth.value = cache.depthTexture;
   const painted = new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
   const uniforms = {
     image: { value: cache.texture },

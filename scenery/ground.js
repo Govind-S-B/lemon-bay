@@ -1,15 +1,15 @@
 import * as T from 'three';
+import { uplands } from './uplands.js';
+import { cascade } from './ravine.js';
 import { Shape, smooth, mix, noise, random } from './core.js';
 
-export function landscape({ trail, shore }) {
+export function landscape({ trail, shore, falls }, river = cascade(falls)) {
+  const hills = uplands(river, falls);
   const trailZ = (x) => trail.z + 0.4 * Math.sin((x + 26) * 0.49) + 0.75 * Math.sin((x + 26) * 0.19);
   const ramp = (x) =>
     trail.rise * (1.5 * smooth(26, 37, -x) + 1.6 * smooth(38, 48, -x) + 1.25 * smooth(47, 60, -x));
   const lane = (z) =>
-    -25.28 -
-    0.22 * Math.sin(z * 1.3) -
-    0.16 * Math.sin(z * 2.3) -
-    1.3 * smooth(10, 13, z) * smooth(16, 13, z);
+    -25.28 - 0.22 * Math.sin(z * 1.3) - 0.16 * Math.sin(z * 2.3) - 1.3 * smooth(10, 13, z) * smooth(16, 13, z);
   const branch = (x) => 13.05 + 1.9 * Math.sin((x + 26) * 0.62);
   const path = (x, z) =>
     Math.min(
@@ -21,6 +21,29 @@ export function landscape({ trail, shore }) {
     25 +
     shore.width *
       (4.26 + 0.42 * (noise(0.38 * x, 34) - 0.5) + 0.31 * Math.sin(x * 0.24) + 0.16 * Math.sin(x * 0.96));
+  // On steep slopes, grade a small shoulder under the roots. Keep its
+  // centre unchanged, then feather it back into the surrounding ground.
+  const pockets = new Map();
+  const cell = (x, z) => Math.floor(x / 4) * 64 + Math.floor(z / 4);
+  function terrace(t) {
+    const { x, z, y, scale } = t;
+    if (y < 0.621 || z > 23) return;
+    const r = scale * 0.552;
+    const dx = (ground(x - r, z) - ground(x + r, z)) / (2 * r);
+    const dz = (ground(x, z - r) - ground(x, z + r)) / (2 * r);
+    const slope = Math.hypot(dx, dz);
+    if (slope < 0.599) return;
+    t.downhill = Math.atan2(dz, dx);
+    t.grade = slope;
+    const distance = scale * 1.462;
+    for (let i = Math.floor((x - distance) / 4); i <= Math.floor((x + distance) / 4); i++) {
+      for (let j = Math.floor((z - distance) / 4); j <= Math.floor((z + distance) / 4); j++) {
+        const key = i * 64 + j;
+        if (!pockets.has(key)) pockets.set(key, []);
+        pockets.get(key).push(t);
+      }
+    }
+  }
   const ground = (x, z) => {
     const edge = Math.max(Math.abs(x), Math.abs(z));
     if (edge <= 25) return 0;
@@ -30,16 +53,41 @@ export function landscape({ trail, shore }) {
     const shelf = smooth(5.6, 2, Math.abs(z - trailZ(x)));
     const ledge = ramp(x) * shelf;
     const floor = bumps + 0.5 * smooth(26, 32, edge) * noise(x * 0.22, z * 0.22);
-    return (
+    let y =
       f *
       mix(
-        floor + ledge,
+        floor + ledge + hills.relief(x, z),
         -0.115 - 0.064 * distance - 0.18 * Math.max(0, distance) + bumps * 0.4,
         smooth(24.8, coast(x) - 0.8, z),
-      )
-    );
+      );
+    const group = pockets.get(cell(x, z));
+    if (group)
+      for (const t of group) {
+        const d = Math.hypot(x - t.x, z - t.z) / t.scale;
+        y = mix(y, t.y, 0.924 * smooth(1.462, 0.664, d));
+      }
+    return y;
   };
-  return { trailZ, ramp, path, coast, ground };
+  // Ground vertices are a quarter cell apart under the forest. Paint contact
+  // shadows there while placing the trees. This field stays off the beach.
+  const ao = new Uint8Array(673 * 437);
+  function shade(x, z, r, strength) {
+    x = 4 * (x + 84);
+    z = 4 * (z + 84);
+    r *= 4;
+    for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(672, x + r); i++)
+      for (let j = Math.max(0, Math.floor(z - r)); j <= Math.min(436, z + r); j++) {
+        const d = ((i - x) ** 2 + (j - z) ** 2) / (r * r);
+        if (d >= 1) continue;
+        const k = 673 * j + i;
+        ao[k] = Math.max(ao[k], 255 * strength * (1 - d) * (1 - d));
+      }
+  }
+  function contact(x, z) {
+    const t = 1 - ao[Math.round(4 * (x + 84)) + 673 * Math.round(4 * (z + 84))] / 255;
+    return [t, t, t];
+  }
+  return { trailZ, ramp, path, coast, ground, hills, shade, contact, terrace };
 }
 
 // Small painted tufts between the geometry blades. Shadows and the bright
@@ -101,7 +149,7 @@ void main() {
   float d=edge+jitter;
   float fine=texture2D(grain,p*.12,-2.1).r-.5;
   vec2 grassUV=vec2(p.x-p.y,-p.x-p.y)*.151;
-  float leaves=texture2D(blades,grassUV,-1.03).r-.44;
+  float leaves=texture2D(blades,grassUV,-.761).r-.44;
   float grainy=fine*.179+dot(f,vec4(.26,.19,.11,.065))+dot(g,vec4(.086,.052,.087,.064));
   float mottling=dot(b,vec4(.041,.06,.115,.106));
   float check=mod(floor(p.x)+floor(p.y),2.);
@@ -113,13 +161,20 @@ void main() {
   float border=smoothstep(21.79,22.15,d);
   float far=smoothstep(.024,.077,fwidth(p.x));
   vec3 rough=mix(vec3(.522,.681,.196),vec3(.443,.604,.162),smoothstep(22.,25.,edge));
-  rough+=grainy*.65+mottling*.57+fine*.049+leaves*.75;
-  // When the blade meshes get too small, keep the flecks of their lit
-  // tips and green-gold edges in the lower grass layer.
-  rough+=far*(vec3(.06,.034,.101)+fine*.119+leaves*.288);
-  rough+=smoothstep(.28,.45,f.r)*vec3(.09,.083,.042);
+  // Retain large patches of colour in the turf. Let the fine flecks
+  // fade with the blade meshes, so the verge stays quiet at a distance.
+  float depth=smoothstep(22.,22.44,d)*(1.-smoothstep(24.41,25.,d));
+  rough+=grainy*.439+mottling*.563+leaves*.427;
+  rough+=far*(vec3(.041,.019,.071)+fine*.063+leaves*.306);
+  rough+=vec3(.036,.039,.009)*(depth-.79);
+  rough-=vec3(.025,.024,.008)*smoothstep(24.18,24.99,d);
+  rough+=smoothstep(.29,.45,f.r)*vec3(.065,.055,.028);
   vec3 color=mix(lawn,rough,border);
-  vec3 meadow=vec3(.51,.60,.22)+grainy*.56+mottling+leaves*.29;
+  vec3 meadow=vec3(.51,.60,.22)+grainy*.449+mottling+leaves*.239;
+  float hill=smoothstep(.54,3.41,P.y)*smoothstep(24.92,28.,edge);
+  vec3 moss=mix(vec3(.409,.573,.144),vec3(.548,.681,.213),.47+.77*b.b)+leaves*.435+grainy*.45+mottling;
+  vec3 bank=mix(vec3(.509,.451,.391),moss,smoothstep(.44,.83,normalize(N).y+.08*g.a));
+  meadow=mix(meadow,bank,hill);
   float track=1.-smoothstep(.38,.8,U.x/pathWidth+jitter*1.8);
   track*=mix(.48,1.,smoothstep(25.45,26.53,-p.x));
   track=max(track,(1.-smoothstep(.04,.23,abs(edge-25.09+jitter)))*.62);
@@ -133,6 +188,7 @@ void main() {
   color=mix(color,meadow,smoothstep(24.86,25.1,d));
   color=mix(color,dust*.88,(1.-smoothstep(.015,.12,abs(d-22.04)))*smoothstep(-.2,.45,g.a+f.b));
   if(edge>24.45) color=shade(color,normalize(N),.3);
+  color*=C.r;
   gl_FragColor=vec4(color,mix(.57,.19,border*(1.-smoothstep(24.9,25.5,d))));
 }`;
 
@@ -156,7 +212,14 @@ export function terrain(group, pal, land, options) {
           const a = Math.floor(x * 4) / 4;
           y = mix(land.ground(a, z), land.ground(a + 0.25, z), 4 * (x - a));
         }
-        const k = soil.point(x, y, z, undefined, land.path(x, z), z - land.coast(x));
+        const k = soil.point(
+          x,
+          y,
+          z,
+          z < 25 && Math.max(Math.abs(x), Math.abs(z)) > 25 ? land.contact(x, z) : undefined,
+          land.path(x, z),
+          z - land.coast(x),
+        );
         if (i && j) soil.quad(k - cols - 2, k - 1, k, k - cols - 1);
       }
     }

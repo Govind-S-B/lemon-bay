@@ -1,5 +1,18 @@
 import * as T from 'three';
-import { Shape, Scatter, rgb, tint, blend, noise, random, TAU, smooth, vec, cylinder } from './core.js';
+import {
+  Shape,
+  Scatter,
+  rgb,
+  tint,
+  blend,
+  noise,
+  random,
+  TAU,
+  smooth,
+  vec,
+  cylinder,
+  visibleInstances,
+} from './core.js';
 
 // Short fan leaves, dune sedges and the broad plants between rocks all share
 // this arch. The rolled edges turn back into the light as the blade unfurls.
@@ -21,10 +34,10 @@ function blade(s, x, y, z, angle, h, spread, width, curl, tone, compact) {
   }
 }
 const turfProfile = [
-  [0, 0.41, 0.604],
-  [0.43, 1, 0.835],
-  [0.78, 0.72, 1.01],
-  [1, 0.06, 1.1],
+  [0, 0.59, 0.69],
+  [0.46, 1, 0.895],
+  [0.822, 0.685, 0.998],
+  [1, 0.11, 1.067],
 ];
 const leafProfile = [
   [0, 0.15, 0.4],
@@ -167,10 +180,10 @@ export function sod(group, pal) {
       s = new Shape();
     const count = 5 + (i % 2);
     for (let j = 0; j < count; j++) {
-      const spread = r(0.21, 0.96),
-        a = j * 2.4 + r(-0.44, 0.44);
+      const spread = r(0.37, 1.088),
+        a = (j % 2 ? -1 : 1) * r(0.094, 1.06) + 0.18 * Math.cos(2.4 * j);
       const offset = r(0.02, 0.23);
-      const c = blend([0.85, 0.94, 0.84], [1.14, 1.05, 1.12], r());
+      const c = blend([0.897, 0.95, 0.89], [1.081, 1.04, 1.084], r());
       blade(
         s,
         Math.cos(a) * offset,
@@ -179,8 +192,8 @@ export function sod(group, pal) {
         a,
         r(0.76, 1.12),
         spread,
-        r(0.14, 0.205),
-        0.25 + spread * 0.62,
+        r(0.177, 0.283),
+        0.264 + spread * 0.628,
         c,
         true,
       );
@@ -200,11 +213,22 @@ export function sod(group, pal) {
   const patches = new T.Group();
   patches.name = 'Sod • individual fans';
   const batches = new Scatter(patches, turf, 'Sod • leafy grass');
-  const put = (r, x, y, z, size, color, lean = 0) => {
+  const put = (r, x, y, z, size, color, lean) => {
     const g = tufts[Math.floor(r(0, tufts.length))];
     const dim = size * r(0.86, 1.12);
     const chunk = Math.floor(x / 6) + ',' + Math.floor(z / 6);
-    batches.put(g, x, y - 0.016, z, dim, size * r(0.84, 1.16), dim, r(0, TAU) + lean, color, chunk);
+    batches.put(
+      g,
+      x,
+      y - 0.016,
+      z,
+      dim,
+      size * r(0.84, 1.16),
+      dim,
+      lean === undefined ? r(0, TAU) : lean + r(-0.47, 0.47),
+      color,
+      chunk,
+    );
   };
   const build = () => {
     batches.build();
@@ -228,8 +252,8 @@ export function meadow(group, pal, land, grass, options) {
     return clump.geometry();
   });
   const fringe = new Scatter(group, pal.plants, 'Verge • woodland margins');
-  const green = rgb(0x83b834),
-    sun = rgb(0xaaca42);
+  const green = rgb(0x79a435),
+    sun = rgb(0xa5c33f);
   const step = 0.104 / Math.sqrt(options.density);
   // Lay a continuous nap with an irregular, feathered margin on both sides.
   for (let side = 0; side < 4; side++) {
@@ -247,10 +271,13 @@ export function meadow(group, pal, land, grass, options) {
         if (r() > 0.024 + falloff * 0.99) continue;
         const [x, z] = position(d, along);
         const tufting = noise(x * 2.34, z * 2.34);
-        const height = options.height * (0.105 + 0.089 * tufting) * r(0.86, 1.2) * (0.61 + 0.39 * falloff);
+        const height = options.height * (0.112 + 0.097 * tufting) * r(0.86, 1.2) * (0.61 + 0.39 * falloff);
         const tone = blend(green, sun, noise(x * 0.93, z * 0.93));
-        const value = r(0.91, 1.07) * (1.02 - 0.072 * smooth(22, 25, d));
-        grass.put(r, x, land.ground(x, z), z, height, tint(tone, value));
+        const value = r(0.945, 1.048) * (1.02 - 0.072 * smooth(22, 25, d));
+        // Neighbouring fans bend together. Break up the direction on
+        // the smaller clumps beside the path and the forest.
+        const lean = 2.34 + 2.96 * (noise(x * 0.79 + 13.1, z * 0.79 - 2.3) - 0.5) + 1.125 * (tufting - 0.5);
+        grass.put(r, x, land.ground(x, z), z, height, tint(tone, value), lean);
       }
     }
     for (let i = 0; i < (side === 0 ? 92 : 68); i++) {
@@ -267,7 +294,7 @@ export function meadow(group, pal, land, grass, options) {
         const h = edge(0.57, 1.23) * (side === 0 ? edge(0.066, 0.121) : edge(0.13, 0.32));
         const color = blend(rgb(0x709133), rgb(0xa9bd40), edge());
         const g = edgeTypes[Math.floor(edge(0, edgeTypes.length))];
-        fringe.put(g, x, y - 0.012, z, h, h, h, edge(0, TAU), color, side + ',' + Math.floor(along / 9));
+        fringe.put(g, x, y - 0.012, z, h, h, h, edge(0, TAU), color);
       }
     }
     for (let i = 0; i < 11; i++) {
@@ -278,7 +305,7 @@ export function meadow(group, pal, land, grass, options) {
       for (let j = 0; j < count; j++) {
         const [x, z] = position(across + r(-0.19, 0.19), along + r(-0.4, 0.4));
         const y = land.ground(x, z),
-          height = r(0.12, 0.21) * options.height;
+          height = r(0.147, 0.224) * options.height;
         tuft(flowers, r, x, y, z, height * 0.92, rgb(0x88ae37));
         bloom(flowers, r, x, y, z, height, c);
       }
@@ -300,6 +327,6 @@ export function meadow(group, pal, land, grass, options) {
       if (flowering && j < 2) bloom(flowers, r, px, y, pz, r(0.115, 0.182), c);
     }
   }
-  fringe.build();
   flowers.add(group, pal.plants, 'Meadow • buttercups and folded leaves');
+  return visibleInstances(fringe.build());
 }
