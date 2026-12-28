@@ -160,6 +160,11 @@ test('the peel brings a risen loaf out of the oven and returns empty', () => {
     return [peel.position.z, loaf.scale.x];
   };
   const [home, unloaded] = sample(0);
+  sample(0.12);
+  const starter = loaf.scale.y;
+  const [inside] = sample(0.51);
+  assert.equal(inside, home);
+  assert.ok(loaf.scale.y > starter * 1.8, 'the loaf rises inside the oven');
   const [out, baked] = sample(0.758);
   assert.ok(out - home > 0.85);
   assert.ok(baked > 0.98 && unloaded < 0.01);

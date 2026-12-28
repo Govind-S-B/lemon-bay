@@ -2,7 +2,7 @@ import { group, joint, rod, WOOD, LEAF, STONE } from '../../game/objects/kit.js'
 import { smooth } from '../../scenery/core.js';
 import { berry, basket } from '../../game/objects/produce.js';
 import { bead } from '../../game/objects/sculpt.js';
-import { courses, roof, slab, slit, door, panel, pot, sprig, night, lime, wood } from '../../game/objects/terrace.js';
+import { courses, roof, slab, slit, door, panel, pot, sprig, night, lime, wood } from './terrace.js';
 
 function shed(root) {
   // The lean-to faces into the berry beds. One tall shoulder, with the

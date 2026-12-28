@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { smooth } from '../scenery/core.js';
 import { catalog, output, capacity, obstruction } from './economy.js';
 import { layoutKey, streets } from './routes.js';
 import { residents } from './residents.js';
@@ -19,10 +20,22 @@ export const village = { mine, press, drill, vault, works };
 
 // The preview and the playable village use the same production clock.
 // A full basket represents four uncollected batches.
-export function workshopState(state, id) {
+export function workshopState(state, id, cast) {
   const site = state.sites[id];
   const { cycle } = catalog[id];
+  // A visitor approaching the entrance opens the sliding door. Use the
+  // actual stop on this layout, including people who have paused to wave.
+  let arrival = 0;
+  if (id === 'vault' && cast && site.plot) {
+    const [x, z] = site.plot;
+    for (const { root } of Object.values(cast)) {
+      if (!root.visible) continue;
+      const d = Math.hypot(root.position.x - x - 2.26, root.position.z - z + 0.17);
+      arrival = Math.max(arrival, 1 - smooth(0.68, 2.34, d));
+    }
+  }
   return {
+    arrival,
     level: site.level,
     phase: cycle ? site.elapsed / (cycle * 1000) : 0,
     stock:
@@ -153,7 +166,7 @@ export function buildTown(palette, factories = village) {
       const bounce =
         elapsed >= 0 && elapsed < 0.46 ? Math.max(0, 1 - elapsed / 0.46) * Math.abs(Math.sin(elapsed * 13)) : 0;
       root.position.set(x, moving ? 0.24 : 0.18 * bounce, z);
-      model.update(t, workshopState(state, id));
+      model.update(t, workshopState(state, id, preview ? null : walkers.cast));
     }
   }
 

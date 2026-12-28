@@ -30,7 +30,7 @@ import {
   nut,
   ochre,
   sides,
-} from '../../game/objects/coast.js';
+} from './coast.js';
 import { sack, wheat } from '../../game/objects/produce.js';
 
 // Bare ribs at the tips catch a little sunlight through the sails.

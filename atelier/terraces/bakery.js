@@ -18,7 +18,7 @@ import {
   wood,
   honey,
   spruce,
-} from '../../game/objects/terrace.js';
+} from './terrace.js';
 
 function bakehouse(root) {
   const p = group(root, -0.419, 0, -0.344);

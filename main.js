@@ -65,7 +65,11 @@ const scenery = buildScenery(scene, renderer);
 const world = new THREE.Group();
 world.name = '44x44-world-grid';
 
-const town = buildTown(scenery.light);
+// The regular game loads only the installed village. A design preview URL
+// can play another mix with the same company and plot coordinates.
+const mix = new URLSearchParams(location.search).get('mix');
+const buildings = mix ? (await import('./atelier/sets.js')).buildingsFor(mix) : undefined;
+const town = buildTown(scenery.light, buildings);
 const sheet = town.portraits(renderer);
 const highlight = placementLayer(world);
 const canvas = renderer.domElement;

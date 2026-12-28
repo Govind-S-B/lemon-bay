@@ -1,7 +1,7 @@
 import { group, joint, beam, rod, timber, LEAF } from '../../game/objects/kit.js';
 import { bead, surface, tone } from '../../game/objects/sculpt.js';
 import { random, TAU, smooth } from '../../scenery/core.js';
-import { block, flags, herbs, flower, pier, tiles, sides, ochre, earth, nut, shell, lime } from '../../game/objects/coast.js';
+import { block, flags, herbs, flower, pier, tiles, sides, ochre, earth, nut, shell, lime } from './coast.js';
 import { berry, basket } from '../../game/objects/produce.js';
 
 function leaf(p, x, y, z, a, size, tilt, c) {

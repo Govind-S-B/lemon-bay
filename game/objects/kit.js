@@ -1,6 +1,16 @@
 import * as T from 'three';
 import { TAU, vec } from '../../scenery/core.js';
 
+// The static meadow has a single resolved depth per pixel, while the
+// town is multisampled. Bias its ground decals by less than a pixel of
+// slope so distant plots keep their colour as the camera zooms out.
+export const groundDecal = {
+  transparent: true,
+  depthWrite: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -0.84,
+};
+
 export const WOOD = 1,
   METAL = 2,
   GOLD = 3,

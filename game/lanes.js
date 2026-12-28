@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { random } from '../scenery/core.js';
 import { fieldstone } from './objects/joinery.js';
-import { batch, group } from './objects/kit.js';
+import { batch, group, groundDecal } from './objects/kit.js';
 import { rock } from './objects/details.js';
 
 // One soft distance field for all paths. Taking the maximum keeps the
@@ -63,8 +63,7 @@ export function lanes(scene, light) {
     new T.PlaneGeometry(span, span),
     new T.ShaderMaterial({
       uniforms: { grain: light.material.uniforms.grain, routes: { value: mask } },
-      transparent: true,
-      depthWrite: false,
+      ...groundDecal,
       vertexShader: `varying vec2 X;
       void main(){vec4 p=modelMatrix*vec4(position,1.);X=p.xz;gl_Position=projectionMatrix*viewMatrix*p;}`,
       fragmentShader: wear,

@@ -1,7 +1,7 @@
 import { TAU } from '../../scenery/core.js';
 import { group, timber, drum, WOOD, GOLD } from '../../game/objects/kit.js';
 import { medallion } from '../../game/objects/craft.js';
-import { move, mantle, panels, pot, paving, entry, lightwell, lime, rust, date, brass } from '../../game/objects/kiln.js';
+import { move, mantle, panels, pot, paving, entry, lightwell, lime, rust, date, brass } from './kiln.js';
 
 // Clock face tipped up in its clay surround. Only the two hands,
 // a brass pin and the quarter hours need to survive at village scale.

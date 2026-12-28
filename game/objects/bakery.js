@@ -1,246 +1,469 @@
-import { group, joint, timber, relief, beam, rod, WOOD, LAMP, STONE, CANVAS } from './kit.js';
-import {
-  form,
-  block,
-  pier,
-  tiles,
-  herbs,
-  flags,
-  pot,
-  sides,
-  lime,
-  shell,
-  red,
-  clay,
-  ochre,
-  nut,
-  earth,
-} from './coast.js';
+// A limewashed kitchen wraps a brick oven. The short pitch carries the
+// flue, the longer one shelters a recessed timber entrance beside it.
+import { ExtrudeGeometry, Path, Shape as Profile } from 'three';
+import { group, joint, box, beam, rod, lathe, piece, relief, LAMP, STONE } from './kit.js';
+import { dressed } from './planes.js';
 import { surface, sweep, tone } from './sculpt.js';
+import {
+  roofColors,
+  zinc,
+  pine,
+  spruce,
+  shell,
+  bark,
+  dusk,
+  WOODGRAIN,
+  FOLDED,
+  LIT,
+  WHITEWASH,
+} from './timberline.js';
 import { glow, smoke } from './effects.js';
-import { loaf, basket } from './produce.js';
-import { smooth } from '../../scenery/core.js';
+import { loaf } from './produce.js';
+import { Shape, mix, smooth, random } from '../../scenery/core.js';
 
-// A clay vault with a continuous dark lining all the way to the mouth.
-// Sections run around the shoulders and back into the oven.
-function hearth(p) {
-  block(p, 0x9b7860, 0, 0.343, -0.054, 2.14, 0.75, 1.994, 0.127);
-  block(p, 0x603428, 0, 0.724, 0.07, 2.275, 0.198, 2.176, 0.077);
-  block(p, 0xd2986a, 0, 0.801, 0.075, 2.263, 0.109, 2.193, 0.051);
-  const jamb = 1.177;
-  const sections = [
-    [-1.015, 0.005, 0.005, 0, 0.8],
-    [-0.984, 0.66, 0.746, 0.04, 0.88],
-    [-0.817, 0.942, 1.053, 0.01, 0.97],
-    [-0.398, 1.09, 1.198, 0, 1],
-    [0.26, 1.109, 1.143, 0, 1.04],
-    [0.601, 1.069, 1.019, 0, 1],
-    [0.811, 0.954, 0.88, 0, 0.97],
-    [0.877, 0.849, 0.781, 0, 0.92],
-    [0.895, 0.681, 0.663, 0, 0.61],
-    [0.832, 0.632, 0.608, 0, 0.44],
-    [0.37, 0.68, 0.628, 0, 0.25],
-    [-0.55, 0.77, 0.616, 0, 0.093],
-    [-0.59, 0.001, 0.001, 0, 0.075],
-  ];
-  const n = 18;
-  surface(
-    p,
-    lime,
-    n,
-    sections.length - 1,
-    (u, v) => {
-      const [z, w, h, offset, f] = sections[Math.round(v * (sections.length - 1))];
-      const i = Math.round(u * n);
-      const a = ((Math.max(1, Math.min(n - 1, i)) - 1) * Math.PI) / (n - 2);
-      const shoulder = Math.sin(a);
-      return [
-        -Math.cos(a) * w + offset,
-        i === 0 || i === n ? 0.802 : jamb + h * shoulder,
-        z,
-        tone(f * (i === 0 || i === n ? 0.741 : 0.938 + 0.062 * shoulder)),
-      ];
-    },
-    STONE,
-    false,
-    true,
-  );
-  // Keystone and hand-set arch.
-  const colors = [0xb7492d, 0xc95634, 0xd1673b, 0xc55234];
-  for (const s of sides) block(p, clay, s * 0.756, 1.012, 0.951, 0.273, 0.346, 0.302, 0.037);
-  for (let i = 0; i < 9; i++) {
-    const angle = ((i - 4) * Math.PI) / 9;
-    const brick = group(p, 0, jamb, 0.948 + (i === 4 ? 0.037 : 0));
-    brick.rotation.z = angle;
-    const outer = i === 4 ? 0.927 : 0.853;
-    relief(
-      brick,
-      i === 4 ? 0xde8245 : colors[i % 4],
-      0,
-      0,
-      0,
-      [
-        [-0.087, 0.642],
-        [0.087, 0.642],
-        [0.128, outer],
-        [-0.128, outer],
-      ],
-      0.247,
-      0.018,
-      STONE,
-    );
+const peak = -0.483,
+  high = 2.309,
+  iron = 0x606371,
+  ash = 0x838994,
+  oak = 0xad6943;
+const pitch = (x) => high - Math.abs(x - peak) * (x < peak ? 0.497 : 0.307);
+const ovenY = 0.63,
+  spring = 0.362;
+function vault(u, r) {
+  const a = Math.PI * u;
+  return [Math.cos(a) * (0.603 + r), spring + (0.416 + r) * Math.sin(a)];
+}
+
+function walls(p) {
+  const wall = new Profile();
+  wall.moveTo(-1.364, -0.008);
+  wall.lineTo(0.338, -0.008);
+  wall.lineTo(0.338, pitch(0.338) - 0.027);
+  wall.lineTo(peak, high - 0.026);
+  wall.lineTo(-1.364, pitch(-1.364) - 0.021);
+  wall.closePath();
+  const bore = new Path();
+  bore.moveTo(peak + 0.651, ovenY);
+  for (let i = 0; i <= 22; i++) {
+    const [x, y] = vault(i / 22, 0.048);
+    bore.lineTo(peak + x, ovenY + y);
   }
-  // Splayed flue, with a heavy burnt-clay lip and a black throat.
-  const chimney = group(p, -0.251, 0, -0.273, -0.21);
-  form(
-    chimney,
-    0xc7603b,
-    0,
-    0,
-    0,
-    [
-      [2.046, 0.619, 0.52, 0.52, -0.011, 0.68],
-      [2.311, 0.484, 0.423, 0.458, 0, 0.94],
-      [2.668, 0.338, 0.332, 0.345, 0.013],
-      [3.217, 0.303, 0.302, 0.327, 0.031],
-      [3.306, 0.368, 0.364, 0.367, 0.034],
-    ],
-    0.36,
-  );
-  block(chimney, 0x873723, 0.034, 3.202, 0, 0.697, 0.138, 0.749, 0.043);
-  form(
-    chimney,
-    clay,
-    0.034,
-    0,
-    0,
-    [
-      [3.25, 0.38, 0.38, 0.38, 0, 0.78],
-      [3.307, 0.433, 0.439],
-      [3.48, 0.444, 0.45],
-      [3.524, 0.394, 0.412],
-      [3.524, 0.286, 0.288],
-      [3.473, 0.261, 0.267, 0.267, 0, 0.54],
-      [3.275, 0.243, 0.25, 0.25, 0, 0.18],
-      [3.209, 0.002, 0.002, 0.002, 0, 0.05],
-    ],
-    0.392,
-  );
-  const drift = smoke(chimney, 0.034, 3.501, 0, 0.62);
+  bore.lineTo(peak - 0.651, ovenY);
+  bore.closePath();
+  wall.holes.push(bore);
+  const core = new ExtrudeGeometry(wall, {
+    depth: 1.592,
+    bevelEnabled: true,
+    bevelSize: 0.026,
+    bevelThickness: 0.026,
+    bevelSegments: 2,
+  });
+  piece(p, core, 0xfff1d9, 0, 0, -1.171, WHITEWASH);
+  box(p, shell, peak, 1.02, -1.13, 1.434, 1.213, 0.115, 0.029, WHITEWASH);
 
-  const fire = joint(p, 0, 0.862, 0.704);
-  for (let i = 0; i < 7; i++) {
-    const dx = (i - 3) * 0.153;
-    const h = 0.264 + 0.089 * Math.sin(i * 2.367) + 0.105 * Math.cos(i * 4.723);
-    const flame = sweep(
-      fire,
-      0xffa61c,
-      [
-        [dx, 0.004, 0.014, 0.116, 0.112],
-        [dx - 0.027, h * 0.39, 0.073, 0.102, 0.091],
-        [dx + 0.02, h * 0.814, 0.036, 0.079, 0.078],
-        [dx + 0.049, h * 1.064, 0.012, 0.043, 0.051],
-        [dx + 0.019, h * 1.398, -0.012, 0.001, 0.001],
-      ],
-      LAMP,
-      { steps: 2, sides: 7 },
-    );
-    const { color, position } = flame.userData.shape.attributes;
-    for (let k = 0; k < position.count; k++) {
-      const f = position.getY(k) / (h * 1.4);
-      const heat = (0.8 + 0.26 * Math.cos(i * 2.1)) * (1 - smooth(0.24, 1, f));
-      color.setXYZ(k, 0.943 + 0.164 * heat, 0.192 + 1.084 * heat, 0.26 + 2.318 * heat);
+  // Beyond the oven the casing steps back to form a sheltered doorway.
+  const wing = [
+    [0.346, -0.011],
+    [1.117, -0.011],
+    [1.117, pitch(1.117) - 0.023],
+    [0.346, pitch(0.346) - 0.023],
+  ];
+  relief(p, shell, 0, 0, -0.783, wing, 0.773, 0.02, WHITEWASH);
+  relief(
+    p,
+    0xfdebd2,
+    0,
+    0,
+    -0.466,
+    [
+      [1.103, -0.012],
+      [1.344, -0.012],
+      [1.344, pitch(1.344) - 0.022],
+      [1.103, pitch(1.103) - 0.022],
+    ],
+    1.431,
+    0.026,
+    WHITEWASH,
+  );
+  relief(
+    p,
+    0xf7e4c9,
+    0,
+    0,
+    -0.033,
+    [
+      [0.358, 1.603],
+      [1.119, 1.603],
+      [1.119, pitch(1.119) - 0.028],
+      [0.358, pitch(0.358) - 0.028],
+    ],
+    0.594,
+    0.021,
+    WHITEWASH,
+  );
+  box(p, oak, 0.73, 1.595, 0.245, 0.872, 0.099, 0.171, 0.012, WOODGRAIN);
+  box(p, shell, 0.871, 0.043, 0.244, 0.975, 0.123, 0.419, 0.018, WHITEWASH);
+  // A slim timber return catches the bright edge of the opening.
+  for (let i = 0; i < 3; i++) {
+    const x = 1.127 + i * 0.093;
+    box(p, i === 1 ? 0xc98d58 : 0xce945f, x, 0.861, 0.319, 0.092, 1.735, 0.093, 0.007, WOODGRAIN);
+  }
+}
+
+function tiles(p) {
+  const left = -1.454,
+    right = 1.462,
+    front = 0.505,
+    back = -1.296;
+  const roof = [
+    [left, pitch(left)],
+    [peak, high],
+    [right, pitch(right)],
+  ];
+  relief(
+    p,
+    0x9c482f,
+    0,
+    0,
+    (front + back) * 0.5,
+    [
+      ...roof,
+      ...roof
+        .slice()
+        .reverse()
+        .map(([x, y]) => [x, y - 0.066]),
+    ],
+    front - back,
+    0.008,
+    WHITEWASH,
+  );
+
+  const rand = random(929);
+  // The overlap is in the fall of the roof, with one half-round turned
+  // back over each joint. Rows end against the same continuous ridge.
+  for (const side of [-1, 1]) {
+    const end = side < 0 ? left : right;
+    const rows = side < 0 ? 3 : 5,
+      bands = 8,
+      samples = 8;
+    const profile = [
+      [0, 0.012, 1, 0.871],
+      [0.083, 0.014, 1, 1.004],
+      [0.48, 0.019, 1, 1.014],
+      [0.96, 0.027, 1, 1.051],
+      [1, 0.025, 0.97, 1.043],
+      [1, 0.003, 0.16, 0.889],
+      [0.98, -0.008, 0, 0.7],
+    ];
+    for (let j = 0; j < rows; j++) {
+      const tint = Array.from({ length: bands + 1 }, () => rand(0.935, 1.048));
+      surface(
+        p,
+        roofColors.terracotta,
+        samples * bands,
+        profile.length - 1,
+        (u, v) => {
+          const k = u * bands;
+          const rib = (0.5 - 0.5 * Math.cos(k * Math.PI * 2)) ** 2;
+          const [f, rise, radius, light] = profile[Math.round((profile.length - 1) * v)];
+          const x = mix(peak, end + side * 0.008, (j + f) / rows);
+          const y = pitch(x) + rise + radius * 0.037 * rib;
+          const b = mix(tint[Math.floor(k)], tint[Math.min(bands, Math.floor(k) + 1)], k % 1);
+          return [x, y, mix(back - 0.009, front + 0.013, u), tone(b * light)];
+        },
+        WHITEWASH,
+        false,
+        side < 0,
+      );
     }
   }
-  for (const s of sides) {
-    rod(p, 0x571f17, [s * 0.532, 0.899, 0.969], [s * 0.412, 0.988, 0.643], 0.057, WOOD, 0.061, 7);
-    rod(p, 0xe94818, [s * 0.532, 0.899, 0.966], [s * 0.544, 0.888, 0.983], 0.041, LAMP, 0.038, 6);
+  const cap = Array.from({ length: 11 }, (_, k) => [
+    0.078 * Math.cos((k * Math.PI) / 10),
+    0.059 * Math.sin((k * Math.PI) / 10),
+  ]);
+  cap.push([-0.078, -0.028], [0.078, -0.028]);
+  relief(p, 0xc1573f, peak, high + 0.028, (front + back) / 2, cap, front - back + 0.067, 0.006, WHITEWASH);
+}
+
+function arch(kiln) {
+  const colors = [0xca6646, 0xb94e37, 0xc35939, 0xb9583d, 0xd5744c];
+  const blocks = 11;
+  const outline = (a, b, r1, r2) => [vault(a, r1), vault(a, r2), vault(b, r2), vault(b, r1)];
+  // Tapered voussoirs bear on the springers. The return is deep enough
+  // to read the thickness of the fireclay at the mouth.
+  for (let j = 0; j < blocks; j++) {
+    const a = j / blocks,
+      b = (j + 1) / blocks;
+    const stone = outline(a + 0.006, b - 0.006, 0.004, 0.149);
+    relief(kiln, colors[(j * 3 + 2) % 5], 0, 0, 0.41, stone, 0.188, 0.006, WHITEWASH);
   }
-  const warmth = glow(p, 0, 1.129, 1.151, 1.796);
-  const peel = joint(p, 0, 0.919, 0.39);
+  const lining = Array.from({ length: blocks + 1 }, (_, i) => vault(i / blocks, 0));
+  for (let i = blocks; i >= 0; i--) lining.push(vault(i / blocks, 0.088));
+  relief(kiln, 0x722e1b, 0, 0, -0.09, lining, 0.822, 0, LIT);
+  for (const s of [-1, 1]) {
+    for (let j = 0; j < 2; j++)
+      box(
+        kiln,
+        colors[j + (s > 0 ? 2 : 0)],
+        s * 0.679,
+        0.146 + j * 0.143,
+        0.409,
+        0.157,
+        0.1418,
+        0.201,
+        0.009,
+        WHITEWASH,
+      );
+  }
+}
+
+// Rough-cut flags are bedded independently. A few subtle planes in the
+// edge catch the same light as the surrounding worn stones.
+function landing(p) {
+  function flag(points, c, h) {
+    const field = new Shape();
+    const n = points.length;
+    const centre = (axis) => points.reduce((a, b) => a + b[axis], 0) / n;
+    const cx = centre(0),
+      cz = centre(1);
+    for (const [j, [y, cut, value]] of [
+      [-0.022, 0.009, 0.72],
+      [h - 0.024, 0, 0.957],
+      [h, 0.022, 1],
+    ].entries()) {
+      for (const [k, [x, z]] of points.entries()) {
+        const dx = cx - x,
+          dz = cz - z,
+          r = cut / Math.hypot(dx, dz);
+        const m = field.point(x + r * dx, y, z + r * dz, tone(value));
+        const next = k === n - 1 ? m + 1 - n : m + 1;
+        if (j) field.quad(m - n, m, next, next - n);
+      }
+    }
+    const top = field.point(cx, h + 0.004, cz);
+    for (let k = 0; k < n; k++) field.tri(top, 2 * n + ((k + 1) % n), 2 * n + k);
+    dressed(p, c, field, 0.126, STONE);
+  }
+  flag(
+    [
+      [-1.313, 0.423],
+      [-0.536, 0.406],
+      [-0.502, 1.013],
+      [-0.587, 1.166],
+      [-1.26, 1.144],
+      [-1.344, 1.054],
+    ],
+    0xbcae9c,
+    0.083,
+  );
+  flag(
+    [
+      [-0.519, 0.418],
+      [0.312, 0.424],
+      [0.278, 1.284],
+      [0.163, 1.384],
+      [-0.493, 1.326],
+      [-0.555, 1.151],
+      [-0.475, 1.018],
+    ],
+    0xc9b9a3,
+    0.102,
+  );
+  flag(
+    [
+      [0.339, 0.417],
+      [1.309, 0.411],
+      [1.339, 1.121],
+      [1.196, 1.267],
+      [0.306, 1.275],
+    ],
+    0xbcb2a4,
+    0.116,
+  );
+  flag(
+    [
+      [0.374, 1.306],
+      [1.17, 1.295],
+      [1.233, 1.494],
+      [1.129, 1.625],
+      [0.411, 1.594],
+      [0.329, 1.547],
+    ],
+    0xb5a797,
+    0.067,
+  );
+}
+
+function entry(p) {
+  const q = group(p, 0.73, 0.118, -0.156);
+  const w = 0.712,
+    h = 1.469;
+  glow(q, 0.022, 0.377, 0.47, 1.26)(0.23);
+  // Look past the oak jamb, along the pine-lined passage and into
+  // the bakery. The low bench is set against a band of warm light.
+  box(q, dusk, 0, h / 2, -0.224, w + 0.134, h + 0.036, 0.072, 0.008, WOODGRAIN);
+  box(q, 0xed9849, 0, 0.573, -0.166, w, 0.819, 0.046, 0.004, LIT);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const color = i < 3 ? 0xffb463 : 0xb86839;
+      box(q, color, side * 0.335, h / 2, 0.316 - i * 0.105, 0.055, h, 0.104, 0.007, LIT);
+    }
+    box(q, oak, side * 0.327, h / 2, 0.412, 0.062, h, 0.089, 0.006, FOLDED);
+  }
+  box(q, oak, 0, h - 0.041, 0.154, w + 0.011, 0.089, 0.623, 0.007, FOLDED);
+  box(q, 0x733f26, 0, 0.157, -0.072, 0.649, 0.322, 0.183, 0.007, LIT);
+  box(q, spruce, 0, 0.329, -0.029, 0.652, 0.044, 0.24, 0.008, LIT);
+  box(q, 0xc98951, 0, 0.017, 0.221, w + 0.014, 0.038, 0.491, 0.005, WOODGRAIN);
+  box(q, iron, 0.252, 0.698, 0.462, 0.021, 0.335, 0.027, 0.004, FOLDED);
+  for (const h of [0.548, 0.846]) box(q, iron, 0.278, h, 0.456, 0.063, 0.019, 0.033, 0.004, FOLDED);
+}
+
+function furnace(p) {
+  const kiln = group(p, peak, ovenY, 0);
+  arch(kiln);
+  const w = 1.37,
+    h = 0.883;
+  box(kiln, 0x5c2316, 0, h / 2, -0.471, w + 0.023, h, 0.059, 0.008, LIT);
+  box(kiln, 0x3f2923, 0, 0.035, 0, w, 0.073, 0.985, 0.007, WHITEWASH);
+  for (const s of [-1, 1]) {
+    box(kiln, 0x582e21, s * 0.659, 0.177, -0.062, 0.115, 0.379, 0.818, 0.006, LIT);
+  }
+  box(kiln, 0xb8977d, 0, 0.036, 0.562, 1.546, 0.083, 0.767, 0.011, WHITEWASH);
+  box(kiln, iron, 0, -0.002, 0.616, 1.531, 0.049, 0.632, 0.009, FOLDED);
+  // Two shallow iron brackets take the load off the sill. A shorter
+  // pair of tongues slides along the guides to receive the bread peel.
+  const carriage = joint(kiln);
+  for (const s of [-1, 1]) {
+    const x = s * 0.454;
+    box(kiln, iron, x, -0.176, 0.479, 0.062, 0.338, 0.068, 0.006, FOLDED);
+    beam(kiln, iron, [x, -0.302, 0.488], [x, -0.046, 0.871], 0.053, 0.049, FOLDED, 0.005);
+    box(kiln, iron, x, -0.044, 0.691, 0.069, 0.048, 0.477, 0.005, FOLDED);
+    box(kiln, iron, s * 0.326, 0.085, 0.669, 0.076, 0.031, 0.544, 0.005, FOLDED);
+    box(carriage, ash, s * 0.326, 0.1, 0.621, 0.052, 0.035, 0.552, 0.004, FOLDED);
+  }
+  box(carriage, iron, 0, 0.077, 0.892, 0.706, 0.068, 0.053, 0.005, FOLDED);
+  const ember = joint(kiln, 0, 0.08, 0.286);
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 4; j++) {
+      const x = side * (0.374 + j * 0.047),
+        z = j * 0.021;
+      const h = 0.081 + 0.167 * Math.abs(Math.sin(j + side * 1.712));
+      const flame = sweep(
+        ember,
+        0xff9224,
+        [
+          [x, 0, z, 0.046, 0.037],
+          [x - side * 0.012, h * 0.41, z, 0.038, 0.038],
+          [x + side * 0.009, h * 0.793, z - 0.014, 0.017, 0.021],
+          [x - side * 0.018, h, z - 0.032, 0.001, 0.001],
+        ],
+        LAMP,
+        { steps: 2, sides: 6 },
+      );
+      const { color, position } = flame.userData.shape.attributes;
+      for (let i = 0; i < color.count; i++) {
+        const hot = (0.804 + j * 0.064) * (1 - smooth(0.31, 1, position.getY(i) / h));
+        color.setXYZ(i, 0.769 + hot * 0.311, 0.237 + 1.06 * hot, 0.386 + 1.53 * hot);
+      }
+    }
+  }
+  const light = glow(kiln, 0, 0.211, 0.468, 1.864);
+  const peel = joint(kiln);
   peel.name = 'Bread peel';
-  block(peel, ochre, 0, 0, 0, 1.19, 0.072, 0.789, 0.032, WOOD);
-  rod(peel, nut, [0, 0, 0.148], [0, 0.035, 0.901], 0.064, WOOD, 0.041, 9);
-  rod(peel, 0xa05b30, [0, 0.035, 0.82], [0, 0.061, 0.972], 0.069, WOOD, 0.077, 9);
-  const bread = joint(peel, 0, 0.032, 0);
+  const paddle = group(peel);
+  paddle.rotation.x = -Math.PI / 2;
+  relief(
+    paddle,
+    pine,
+    0,
+    0,
+    0,
+    [
+      [-0.346, 0.197],
+      [-0.308, 0.264],
+      [0.308, 0.264],
+      [0.346, 0.197],
+      [0.346, -0.129],
+      [0.244, -0.214],
+      [0.045, -0.283],
+      [-0.045, -0.283],
+      [-0.244, -0.214],
+      [-0.346, -0.129],
+    ],
+    0.036,
+    0.008,
+    WOODGRAIN,
+  );
+  rod(peel, bark, [0, 0.0, 0.196], [0, 0.022, 0.802], 0.031, WOODGRAIN, 0.025, 10);
+  const bread = joint(peel, 0, 0.021, 0.012);
   bread.name = 'Baking loaf';
-  loaf(bread, 0, 0, 0.013, 0.851, true).rotation.y = -0.098;
+  loaf(bread, 0, 0, -0.019, 0.522, true).rotation.y = 0.096;
   return (t, phase) => {
-    drift(t);
-    fire.scale.y = 0.94 + 0.125 * Math.cos(t * 9.262) + 0.092 * Math.sin(t * 14.93);
-    fire.rotation.z = 0.045 * Math.sin(6.423 * t);
-    warmth(0.403 + 0.075 * Math.cos(t * 10.29) + 0.039 * Math.sin(t * 5.76));
-    const rise = smooth(0.028, 0.132, phase) * (1 - smooth(0.82, 0.885, phase));
-    const pull = smooth(0.523, 0.737, phase) * (1 - smooth(0.884, 0.997, phase));
-    peel.position.z = 0.365 + 1.067 * pull;
-    peel.position.y = 0.913 + 0.043 * pull;
-    peel.rotation.x = -0.084 * pull;
-    bread.scale.set(0.001 + rise, 0.001 + rise * (0.52 + 0.48 * smooth(0.12, 0.57, phase)), 0.001 + rise);
+    const rise = smooth(0.024, 0.107, phase) * (1 - smooth(0.817, 0.877, phase));
+    const draw = smooth(0.521, 0.736, phase) * (1 - smooth(0.883, 0.999, phase));
+    peel.position.set(0, 0.141, 0.089 + draw * 0.941);
+    carriage.position.z = 0.342 * smooth(0.45, 1, draw);
+    bread.scale.set(0.001 + rise, 0.001 + rise * (0.471 + smooth(0.13, 0.58, phase) * 0.528), 0.001 + rise);
+    ember.scale.y = 0.875 + Math.cos(t * 9.14) * 0.097 + Math.sin(12.319 * t) * 0.108;
+    light(0.578 + 0.064 * Math.cos(t * 8.31));
   };
 }
 
-function bakeryCounter(p) {
-  const table = group(p, 1.292, 0, 0.713, 0.076);
-  for (const s of sides) {
-    for (const t of sides) timber(table, nut, s * 0.426, 0.402, t * 0.677, 0.157, 0.81, 0.145);
-    timber(table, earth, s * 0.424, 0.658, 0, 0.137, 0.192, 1.419);
-  }
-  block(table, ochre, 0, 0.805, 0, 1.12, 0.151, 1.769, 0.044, WOOD);
-  // One folded linen runner over the corner of the table.
-  const path = [
-    [-0.52, 0.892],
-    [0.366, 0.892],
-    [0.537, 0.897],
-    [0.572, 0.861],
-    [0.581, 0.73],
-    [0.592, 0.54],
-    [0.579, 0.479],
-  ];
-  surface(
-    table,
-    red,
-    10,
-    path.length - 1,
-    (u, v) => {
-      const [x, y] = path[Math.round(v * (path.length - 1))];
-      const fold = 0.014 * Math.sin(u * 14 + v * 1.7) * v;
-      const light = Math.abs(u - 0.5) === 0.4 ? 1.23 : 1 - 0.151 * v + 4.7 * fold;
-      return [x + fold, y + 0.014 * Math.cos(12 * u) * v, (u - 0.5) * 0.923 + 0.213, tone(light)];
-    },
-    CANVAS,
+function flue(p) {
+  const x = -0.995,
+    z = -0.782;
+  relief(
+    p,
+    0xfff0d8,
+    x,
+    0,
+    z,
+    [
+      [-0.154, 1.929],
+      [0.156, 1.929],
+      [0.113, 2.894],
+      [-0.118, 2.894],
+    ],
+    0.223,
+    0.019,
+    WHITEWASH,
   );
-  const b = basket(table, 0.031, 0.872, 0.192, 0.865, 0.477);
-  for (let i = 0; i < 3; i++) {
-    const bread = loaf(b, (i - 1) * 0.24, 0.571, i === 1 ? -0.142 : 0.155, 0.749);
-    bread.rotation.set(0.151, i === 1 ? 0.215 : -0.145, 1.495 + (1 - i) * 0.434);
-  }
-  loaf(table, -0.034, 0.886, -0.557, 0.669).rotation.y = 0.152;
+  const flashing = group(p, x, pitch(x) + 0.052, z);
+  flashing.rotation.z = Math.atan(0.497);
+  box(flashing, 0x84929a, 0, 0, 0, 0.449, 0.047, 0.361, 0.008, FOLDED);
+  box(p, zinc, x, 2.918, z, 0.331, 0.047, 0.343, 0.008, FOLDED);
+  lathe(
+    p,
+    0xb65737,
+    x,
+    2.934,
+    z,
+    [
+      [0.123, 0],
+      [0.123, 0.032],
+      [0.108, 0.077],
+      [0.102, 0.204],
+      [0.111, 0.211],
+      [0.111, 0.243],
+      [0.077, 0.243],
+      [0.077, 0.008],
+    ],
+    WHITEWASH,
+    14,
+  );
+  return smoke(p, x, 3.169, z, 0.46);
 }
 
 export function bakery(root) {
-  const stove = group(root, -0.706, 0, -0.381, 0.269);
-  const bake = hearth(stove);
-  // A narrow lean-to keeps the serving ledge in shade. The oven mouth
-  // and the route from hearth to table are open to the sky.
-  block(root, lime, 0.474, 1.167, -1.459, 2.147, 2.347, 0.396, 0.087);
-  block(root, 0x996750, 0.503, 0.212, -1.455, 2.302, 0.464, 0.519, 0.081);
-  pier(root, 1.527, -0.283, 2.116, 0.203, 0.016);
-  beam(root, nut, [1.535, 1.556, -0.307], [1.531, 2.169, -0.955], 0.114);
-  timber(root, earth, 0.816, 2.044, -0.295, 1.819, 0.183, 0.202);
-  tiles(root, 0.774, 2.743, -1.777, 2.306, 1.696, 0.623, 6, 3);
-  timber(root, ochre, 0.931, 1.5, -1.149, 1.24, 0.099, 0.343);
-  pot(root, 1.192, 1.542, -1.162, 0.348, 0x29917f);
-  bakeryCounter(root);
-  flags(root, [
-    [-0.867, 1.012, 0.747, 0.559, 0.11],
-    [-0.098, 0.737, 0.929, 1.067, -0.15],
-    [-0.288, 1.617, 0.912, 0.472, 0.091],
-    [0.361, 1.444, 0.415, 0.731, 0.1],
-    [0.813, 0.128, 1.367, 0.885, -0.091],
-    [1.306, -0.746, 0.811, 0.736, 0.142],
-  ]);
-  pot(root, -1.488, 0, 1.044, 0.586, 0x287882, shell);
-  herbs(root, -1.303, 0.017, 1.476, 0.318, 0, 2);
-  herbs(root, 1.413, 0.009, -0.811, 0.406, 0xf3ad35, 1);
-  return (t, { phase }) => bake(t, phase);
+  const house = group(root, 0, 0, 0, 0.411);
+  walls(house);
+  tiles(house);
+  landing(house);
+  entry(house);
+  const bake = furnace(house);
+  const haze = flue(house);
+  return (t, { phase }) => {
+    bake(t, phase);
+    haze(t);
+  };
 }

@@ -24,7 +24,7 @@ import {
   ochre,
   clay,
   iron,
-} from '../../game/objects/coast.js';
+} from './coast.js';
 import { surface, sweep, tone } from '../../game/objects/sculpt.js';
 import { lemon, lemonade } from '../../game/objects/produce.js';
 import { smooth, TAU, random } from '../../scenery/core.js';

@@ -18,7 +18,7 @@ import {
   honey,
   brass,
   marl,
-} from '../../game/objects/kiln.js';
+} from './kiln.js';
 
 // Each sail is a tensioned sheet that cups the wind between its spars.
 // The russet band follows the same curved surface as the canvas.

@@ -4,6 +4,7 @@ import { carve } from '../../scenery/stone.js';
 import { tuft, bloom } from '../../scenery/plants.js';
 import {
   group,
+  groundDecal,
   joint,
   piece,
   box,
@@ -47,8 +48,7 @@ export function plot(root, seed, { grain, blades }) {
     new T.PlaneGeometry(4.39, 4.39),
     new T.ShaderMaterial({
       uniforms: { grain, blades, offset: { value: r(0, 1) } },
-      transparent: true,
-      depthWrite: false,
+      ...groundDecal,
       vertexShader: `varying vec2 U;
       void main(){U=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `

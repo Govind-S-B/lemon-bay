@@ -18,7 +18,7 @@ You start with 1,250 coins, four buildings and one vacant lot. Tap the sign or o
 | [Flour Mill](http://127.0.0.1:4175/#mill) | 40 coins every 8 seconds | The millstone turns, a flour sack fills and Flint hoists it onto his shoulder. |
 | [Berry Farm](http://127.0.0.1:4175/#farm) | 82 coins every 11 seconds | [Viola](http://127.0.0.1:4175/#viola) carries baskets of ripe strawberries. |
 | [Village Bakery](http://127.0.0.1:4175/#bakery) | 168 coins every 15 seconds | A loaf rises in the oven and [Poppy](http://127.0.0.1:4175/#poppy) takes the bread to town. |
-| [Town Hall](http://127.0.0.1:4175/#hall) | Holds 4,000 coins | The stacks of coins grow as the treasury fills. |
+| [Town Hall](http://127.0.0.1:4175/#hall) | Holds 4,000 coins | The doorway opens for visitors. Deposits ring the bell and raise the coin stacks. |
 
 - **Collect and invest.** Tap a building or its earnings notification to open the panel. Collect sales, rename it with the pencil or upgrade one or five levels at a time. Every fifth level doubles the production multiplier.
 - **Hire and pause.** Open **Crew** to automate deposits. Workers walk to Town Hall and back. Long trips can represent several batches. Greeting someone leaves the production clock running.
@@ -29,11 +29,15 @@ Progress saves locally in this browser at this address. Placed businesses keep p
 
 ## Compare building designs
 
-Open [the five collections](http://127.0.0.1:4175/atelier/) or [the village mix](http://127.0.0.1:4175/atelier/#AEBCC). Each row is one village. Choose any building to watch it work with the crew. The comparison uses a separate company with all four workers hired. It never reads or writes your save.
+[Sketchbook](http://127.0.0.1:4175/atelier/#FFFFF) is the new default village. Its buildings share flush roof edges, cut timber and warm recessed openings. Watch the millrace feed the wheel, the harvest fill the basket and the baker’s peel carry a loaf through the brick arch.
 
-With **Village** selected, press **A–E** to change the whole collection. Focus a building with **1–5** and the letters change only that building. Drag to pan, scroll or pinch to zoom, or press its number again to reset the camera. Press **0** to see the group and **Esc** for the lineup. The address keeps your mix in stand, mill, farm, bakery and hall order.
+The [roof palette](game/objects/timberline.js) leaves green to the forest. Red clay on the bakery and oxide red on the farm stand out against the leaves. The blue-grey mill and hall roofs echo the shoreline rocks. Warm pine, pale boards and limewash tie the four buildings together. The stand keeps the only bright yellow canopy.
 
-The playable combination is **AEBCC**. It pairs Courtyard’s lemonade stand with the Terraces watermill, Clay’s berry farm and Harbor’s bakery and Town Hall. [The collection map](atelier/sets.js) imports those same five models from the game. Alternative buildings load only in the comparison.
+Use **↔ AEBCC** to switch to [the original mix](http://127.0.0.1:4175/atelier/#AEBCC) at the same zoom and angle. Pause first to compare the same moment. AEBCC combines the Courtyard stand with its citrus tree, the Terraces mill, the Clay farm and the Harbor bakery and hall. The [six collections](http://127.0.0.1:4175/atelier/) show those five in green. The gallery places a separate village beside the forest with all four workers hired. It never reads or writes your save.
+
+With **Village** selected, press **A–F** to change the whole collection. Focus a building with **1–5** and the letters change only that building. Drag to pan, scroll or pinch to zoom, or press its number again to reset the camera. Press **0** to see the group and **Esc** for the lineup. The address keeps your mix in stand, mill, farm, bakery and hall order.
+
+Play [Sketchbook](http://127.0.0.1:4175/#town) or [AEBCC](http://127.0.0.1:4175/?mix=AEBCC#town) with your own layout. Both game links share your progress. Replace `AEBCC` in the second link with any five-letter [gallery mix](atelier/sets.js) to play it. Only the appearance and animations change.
 
 ## Camera
 

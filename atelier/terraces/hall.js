@@ -17,7 +17,7 @@ import {
   pale,
   pot,
   red,
-} from '../../game/objects/terrace.js';
+} from './terrace.js';
 
 // A tall civic clock and the low sloping roof of the public gallery.
 function tower(root) {

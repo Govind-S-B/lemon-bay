@@ -1,8 +1,8 @@
 // The same hand-cut shoulder runs round a wall, a door and a pot.
 // A section has four short corner arcs with long, deliberately flat sides.
 import { Shape, rgb, tint, vec, TAU, random } from '../../scenery/core.js';
-import { group, piece, joint, rod, timber, ball, STONE, WOOD, LEAF, LAMP } from './kit.js';
-import { sweep } from './sculpt.js';
+import { group, piece, joint, rod, timber, ball, STONE, WOOD, LEAF, LAMP } from '../../game/objects/kit.js';
+import { sweep } from '../../game/objects/sculpt.js';
 
 export const lime = 0xf4dfb5,
   terra = 0xc56841,

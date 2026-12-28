@@ -16,7 +16,7 @@ import {
   date,
   honey,
   marl,
-} from '../../game/objects/kiln.js';
+} from './kiln.js';
 
 // A communal bread oven built out of river clay. Its shoulder gathers
 // into the tall off-centre flue in one unbroken pull.

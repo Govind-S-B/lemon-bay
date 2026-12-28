@@ -1,7 +1,7 @@
 // Limewashed masonry, split chestnut posts and the runnels of blue clay
 // tiles used by the open workshops along the bay.
-import { group, timber, rod, WOOD, LEAF, STONE } from './kit.js';
-import { rings, surface, sweep, tone, bead } from './sculpt.js';
+import { group, timber, rod, WOOD, LEAF, STONE } from '../../game/objects/kit.js';
+import { rings, surface, sweep, tone, bead } from '../../game/objects/sculpt.js';
 import { random, TAU } from '../../scenery/core.js';
 
 export const lime = 0xf0dec0,

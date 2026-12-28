@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { groundDecal } from './objects/kit.js';
+import { finishes } from './objects/timberline.js';
 import { wash } from './objects/fresco.js';
 import { skylight, shelter } from './skylight.js';
 
@@ -111,6 +113,7 @@ const enamel =
   const vec3 eye=vec3(.4676,.7501,.4676);
 
   ${wash}
+  ${finishes}
   // A pair of vertical ink marks, drawn directly on the curved cheek
   // surface. Keep them legible when an entire face is only a few pixels.
   float eyeInk(vec2 point, vec4 pose) {
@@ -277,6 +280,14 @@ const enamel =
       color=fabric;
     }
     if(type>15.5&&type<24.5)color=fresco(C.rgb,n,type,cover,shade);
+    if(type>24.5){
+      // The horizon atlas already occludes vertical cladding under its own eaves.
+      // Use the ground shadow map primarily on the exposed pitches.
+      float roof=smoothstep(.075,.52,abs(n.y));
+      float wall = (1.-roof)*smoothstep(.22,.67,abs(n.x));
+      float shadow = mix(cover,clamp(.26*enclosure+.079*ao,0.,.47),wall);
+      color=timberline(C.rgb,n,type,shadow,mix(.57,shade,.42+.58*roof));
+    }
     if(portrait)color*=1.039+.047*max(n.z,0.);
     gl_FragColor=vec4(color,portrait?1.:actor?.898:.766+.081*metal);
     #ifdef VEIL
@@ -363,8 +374,7 @@ export function workshopLight(palette) {
     void main(){vec4 p=modelMatrix*vec4(position,1.);P=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
       fragmentShader: groundShadow,
       uniforms,
-      transparent: true,
-      depthWrite: false,
+      ...groundDecal,
     }),
   );
   lawn.rotation.x = -Math.PI / 2;

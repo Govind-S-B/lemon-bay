@@ -1,6 +1,6 @@
 import { smooth } from '../../scenery/core.js';
 import { group, rod, drum, WOOD, CANVAS, LEAF } from '../../game/objects/kit.js';
-import { panels, mantle, pot, move, lime, date, honey, brass, lightwell } from '../../game/objects/kiln.js';
+import { panels, mantle, pot, move, lime, date, honey, brass, lightwell } from './kiln.js';
 import { lemonade, lemon } from '../../game/objects/produce.js';
 import { sweep, rings } from '../../game/objects/sculpt.js';
 

@@ -1,5 +1,5 @@
-import { group, piece, rod, WOOD, STONE, LEAF } from './kit.js';
-import { surface, sweep, rings, tone, bead } from './sculpt.js';
+import { group, piece, rod, WOOD, STONE, LEAF } from '../../game/objects/kit.js';
+import { surface, sweep, rings, tone, bead } from '../../game/objects/sculpt.js';
 import { Shape, mix, random } from '../../scenery/core.js';
 
 // Limewash, the dark of an open room, cut cedar and three local clays.

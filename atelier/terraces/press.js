@@ -2,7 +2,7 @@ import { TAU, random, smooth } from '../../scenery/core.js';
 import { group, joint, drum, rod, WOOD, CANVAS, LEAF } from '../../game/objects/kit.js';
 import { surface, rings, sweep, bead, tone } from '../../game/objects/sculpt.js';
 import { lemon, lemonade, basket } from '../../game/objects/produce.js';
-import { slab, courses, pot, spruce, wood, terracotta, sprig } from '../../game/objects/terrace.js';
+import { slab, courses, pot, spruce, wood, terracotta, sprig } from './terrace.js';
 
 // The shade is a fruiting tree. Each leaf sits on the same tapered
 // cushion as the dark mass beneath, so the leaves hold together at a

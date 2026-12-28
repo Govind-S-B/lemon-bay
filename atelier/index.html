@@ -13,17 +13,17 @@
   <main id="board">
     <header>
       <h1>Lemon Bay</h1><span>Building collections</span>
-      <div>Pick a row or building. Green marks the village mix.</div>
-      <a id="chosen">Village mix <span aria-hidden="true">↗</span></a>
+      <div>Choose a row or building. Green marks AEBCC.</div>
+      <nav aria-label="Featured villages"><a id="saved">AEBCC</a><a id="chosen">Sketchbook <span aria-hidden="true">↗</span></a></nav>
     </header>
-    <section id="choices" aria-label="Five building collections"></section>
+    <section id="choices" aria-label="Six building collections"></section>
     <noscript>This 3D comparison uses JavaScript.</noscript>
   </main>
   <main id="study" hidden>
     <div class="toolbar">
       <a href="#" id="back"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="m11 5-7 7 7 7M4 12h16"/></svg> All styles</a>
       <h2 id="title" aria-live="polite"></h2>
-      <button id="pause">Pause</button>
+      <div class="actions"><button id="swap" title="Compare at this zoom"></button><button id="pause">Pause</button></div>
     </div>
     <div id="stage" aria-label="Drag to pan, scroll or pinch to zoom, tap a building to focus"><output>Setting up the clearing…</output></div>
     <footer>
