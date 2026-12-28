@@ -50,11 +50,16 @@ export const shelter =
 
 export function skylight() {
   const uniforms = { cuts: { value: null }, skyView: { value: directions } };
-  let instances = 0,
+  let dirty = true,
     atlas;
-  const tray = [];
-  function remember(root, character = false) {
-    const slot = ++instances;
+  // A different model on the same plot replaces its part of the study.
+  // Keep the actors' original bind poses and their addresses on the sheet.
+  const slots = new Map();
+  function remember(root, character = false, key = root) {
+    const slot = slots.get(key)?.slot ?? slots.size + 1;
+    const parts = [];
+    slots.set(key, { slot, parts });
+    dirty = true;
     root.updateMatrixWorld(true);
     const inv = root.matrixWorld.clone().invert();
     const n = new T.Vector3(),
@@ -82,14 +87,15 @@ export function skylight() {
       }
       g.setAttribute('rest', bind);
       g.setAttribute('localN', local);
-      tray.push(g);
+      parts.push(g);
     });
   }
 
   function bake(renderer) {
-    if (atlas) return;
+    if (!dirty) return;
+    const tray = [...slots.values()].flatMap(({ parts }) => parts);
     const side = Math.min(208, Math.floor(renderer.capabilities.maxTextureSize / 16));
-    atlas = new T.WebGLRenderTarget(side * 16, side * 12);
+    atlas ??= new T.WebGLRenderTarget(side * 16, side * 12);
     const mat = new T.ShaderMaterial({
       uniforms: { view: { value: new T.Matrix3() }, index: { value: 0 } },
       side: T.DoubleSide,
@@ -142,6 +148,7 @@ export function skylight() {
       renderer.render(scene, camera);
     }
     uniforms.cuts.value = atlas.texture;
+    dirty = false;
     renderer.setRenderTarget(prior);
     renderer.setClearColor(sky, opacity);
     renderer.autoClear = auto;

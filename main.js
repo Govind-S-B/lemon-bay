@@ -3,6 +3,7 @@ import { sceneRenderer } from './scenery/render.js';
 import { buildScenery } from './scenery/index.js';
 
 import { buildTown } from './game/town.js';
+import { roofHeight } from './game/sight.js';
 import { company } from './game/company.js';
 import { catalog, ids, obstruction, freePlot, snap, LIMIT } from './game/economy.js';
 import { villageUI } from './game/ui.js';
@@ -327,10 +328,9 @@ function screen([x, z], height) {
   projected.set(x, height, z).project(camera);
   return [(1 + projected.x) * 0.5 * root.clientWidth, (1 - projected.y) * 0.5 * root.clientHeight];
 }
-const heights = { press: 3.79, mine: 3.69, drill: 4.31, works: 4.75, vault: 4.96 };
 function bubblePosition(id) {
   const clearance = THREE.MathUtils.clamp((orthoSize - 6) * 0.018, 0, 0.31);
-  return screen(state.sites[id].plot, heights[id] + clearance);
+  return screen(state.sites[id].plot, roofHeight(town.models[id].root) + 0.1 + clearance);
 }
 function onscreen(plot) {
   const [x, y] = screen(plot, 1.2);

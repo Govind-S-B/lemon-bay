@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { wash } from './objects/fresco.js';
 import { skylight, shelter } from './skylight.js';
 
 // Building motion does not invalidate the landscape cache. The two small maps
@@ -109,6 +110,7 @@ const enamel =
   #endif
   const vec3 eye=vec3(.4676,.7501,.4676);
 
+  ${wash}
   // A pair of vertical ink marks, drawn directly on the curved cheek
   // surface. Keep them legible when an entire face is only a few pixels.
   float eyeInk(vec2 point, vec4 pose) {
@@ -274,6 +276,7 @@ const enamel =
       if(!portrait)fabric*=.753+.247*smoothstep(-.02,.252,P.y);
       color=fabric;
     }
+    if(type>15.5&&type<24.5)color=fresco(C.rgb,n,type,cover,shade);
     if(portrait)color*=1.039+.047*max(n.z,0.);
     gl_FragColor=vec4(color,portrait?1.:actor?.898:.766+.081*metal);
     #ifdef VEIL

@@ -17,6 +17,19 @@ import { bakery as works } from './objects/bakery.js';
 import { signpost } from './objects/lot.js';
 export const village = { mine, press, drill, vault, works };
 
+// The preview and the playable village use the same production clock.
+// A full basket represents four uncollected batches.
+export function workshopState(state, id) {
+  const site = state.sites[id];
+  const { cycle } = catalog[id];
+  return {
+    level: site.level,
+    phase: cycle ? site.elapsed / (cycle * 1000) : 0,
+    stock:
+      id === 'vault' ? state.coins / capacity(state) : Math.min(1, site.till / (4 * output(id, site.level))),
+  };
+}
+
 export function buildTown(palette, factories = village) {
   const scene = new T.Scene();
   const light = workshopLight(palette);
@@ -121,8 +134,7 @@ export function buildTown(palette, factories = village) {
     lot.visible = showLot;
     if (showLot) sway(t);
     for (const [id, model] of Object.entries(models)) {
-      const site = state.sites[id],
-        spec = catalog[id];
+      const site = state.sites[id];
       const moving = preview?.id === id;
       const point = moving ? preview.plot : site.plot;
       const { root } = model;
@@ -141,14 +153,7 @@ export function buildTown(palette, factories = village) {
       const bounce =
         elapsed >= 0 && elapsed < 0.46 ? Math.max(0, 1 - elapsed / 0.46) * Math.abs(Math.sin(elapsed * 13)) : 0;
       root.position.set(x, moving ? 0.24 : 0.18 * bounce, z);
-      model.update(t, {
-        level: site.level,
-        phase: spec.cycle ? site.elapsed / (spec.cycle * 1000) : 0,
-        stock:
-          id === 'vault'
-            ? state.coins / capacity(state)
-            : Math.min(1, site.till / (4 * output(id, site.level))),
-      });
+      model.update(t, workshopState(state, id));
     }
   }
 

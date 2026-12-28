@@ -1,329 +1,285 @@
-import { TAU, smooth, random } from '../../scenery/core.js';
-import {
-  group,
-  joint,
-  box,
-  ball,
-  timber,
-  drum,
-  ring,
-  band,
-  rod,
-  beam,
-  pipe,
-  relief,
-  lathe,
-  ink,
-  iron,
-  trim,
-  brass,
-  dark,
-  bark,
-  oak,
-  pine,
-  rope,
-  cream,
-  WOOD,
-  GOLD,
-  METAL,
-  LEAF,
-  GLASS,
-} from './kit.js';
-import { canopy, rivet, wheel } from './details.js';
-import { gleam } from './effects.js';
+import { TAU, random } from '../../scenery/core.js';
+import { group, joint, box, rod, drum, GOLD } from './kit.js';
+import { lemon, lemonade, basket } from './produce.js';
+import { rings, surface, sweep, tone, bead } from './sculpt.js';
+import { lime, clay, stain, linen, frond } from './fresco.js';
+import { slab, ware, step, spray, planter, leaf, milk, teal, cedar, ink, ease } from './courtyard.js';
 
-const peel = 0xffca0a,
-  lime = 0x74ac21,
-  teal = 0x417565,
-  red = 0xc7523a,
-  melon = 0xffef60;
-function fruit(parent, x, y, z, size, turn = 0) {
-  const lemon = group(parent, x, y, z, turn);
-  ball(lemon, peel, 0, 0, 0, size * 1.21, size * 0.934, size * 0.984, GOLD, 1);
-  ball(lemon, 0xffce0d, size * 1.071, 0, 0, size * 0.24, size * 0.249, size * 0.212, GOLD, 0);
-  ball(
-    lemon,
-    lime,
-    -size * 0.541,
-    size * 0.784,
-    0,
-    size * 0.59,
-    size * 0.132,
-    size * 0.27,
-    LEAF,
-    1,
-  ).rotation.z = -0.34;
-}
-
-function sign(parent) {
-  const sign = joint(parent, -0.497, 3.207, -0.51, 0.69);
-  const disc = group(sign);
-  disc.rotation.x = -0.52;
-  const frame = group(disc);
-  frame.rotation.x = Math.PI * 0.5;
-  drum(frame, 0xbe6519, 0, 0, 0, 0.768, 0.216, 0.785, GOLD, 30);
-  drum(frame, peel, 0, 0.135, 0, 0.788, 0.173, 0.76, 0, 30, 0.055);
-  drum(frame, 0xfff3b7, 0, 0.223, 0, 0.668, 0.096, 0.647, 0, 30);
-  // Pith divides eight rounded, translucent orange segments.
-  for (let i = 0; i < 8; i++) {
-    const part = group(disc);
-    part.rotation.z = (TAU * (i + 0.5)) / 8;
-    relief(
-      part,
-      i % 2 ? 0xffac00 : 0xffc207,
-      0,
-      0,
-      0.28,
-      [
-        [-0.014, 0.113],
-        [-0.177, 0.491],
-        [-0.166, 0.534],
-        [-0.056, 0.564],
-        [0.112, 0.551],
-        [0.165, 0.518],
-        [0.158, 0.464],
-        [0.019, 0.113],
-      ],
-      0.043,
-      0.015,
-      GLASS,
-    );
-  }
-  for (const [x, y, a, s] of [
-    [-0.44, 0.819, -0.42, 0.91],
-    [0.28, 0.848, 0.81, 0.705],
+// Fruit on the sunny side of a clipped kitchen tree. Most of the canopy
+// is a few large planes with leaves breaking away along the bright edge.
+function citrus(p) {
+  const r = random(8843);
+  const base = group(p, 1.104, 0.014, -0.881);
+  rings(
+    base,
+    0xb6573b,
+    [
+      [0, 0.372, 0.372],
+      [0.074, 0.394, 0.394],
+      [0.399, 0.451, 0.451],
+      [0.471, 0.493, 0.493],
+      [0.541, 0.492, 0.492],
+      [0.564, 0.418, 0.418],
+      [0.391, 0.378, 0.378],
+    ],
+    clay,
+    { segments: 13, steps: 1, shape: 0.754 },
+  );
+  drum(base, 0x532734, 0, 0.478, 0, 0.429, 0.023, 0.43, stain, 13);
+  spray(base, 0.139, 0.511, 0.154, 0.447, 729);
+  sweep(
+    base,
+    cedar,
+    [
+      [0, 0.413, 0.014, 0.177, 0.142],
+      [-0.046, 1.044, 0.05, 0.109],
+      [0.04, 1.56, -0.054, 0.119],
+      [0.313, 2.119, -0.067, 0.074],
+    ],
+    stain,
+    { sides: 8, steps: 3 },
+  );
+  sweep(
+    base,
+    cedar,
+    [
+      [0.062, 1.474, 0.021, 0.087],
+      [-0.211, 1.662, 0.093, 0.074],
+      [-0.485, 2.079, 0.06, 0.063],
+    ],
+    stain,
+    { sides: 7, steps: 2 },
+  );
+  sweep(
+    base,
+    cedar,
+    [
+      [0.096, 1.714, -0.079, 0.074],
+      [0.029, 1.964, 0.305, 0.069],
+      [0.01, 2.108, 0.387, 0.041],
+    ],
+    stain,
+    { sides: 7, steps: 2 },
+  );
+  const crown = joint(base, 0, 1.86, 0);
+  for (const [x, y, z, w, h, c] of [
+    [-0.501, 0.367, -0.122, 0.579, 0.486, 0x588731],
+    [0.212, 0.537, -0.091, 0.584, 0.529, 0x63982f],
+    [0.076, 0.101, 0.421, 0.483, 0.386, 0x417b39],
+    [-0.212, 0.796, 0.021, 0.532, 0.435, 0x83a932],
   ]) {
-    const leaf = group(disc, x, y, -0.045);
-    leaf.rotation.z = a;
-    leaf.scale.setScalar(s);
-    relief(
-      leaf,
-      0x4baf39,
-      0,
-      0,
-      0.038,
+    const b = group(crown, x, y, z, r(0, TAU));
+    rings(
+      b,
+      c,
       [
-        [-0.549, 0.04],
-        [-0.31, 0.156],
-        [-0.031, 0.239],
-        [0.153, 0.181],
-        [0.338, 0.085],
-        [0.482, -0.08],
-        [0.12, -0.211],
-        [-0.15, -0.181],
-        [-0.378, -0.101],
+        [-0.86 * h, 0.004, 0.004],
+        [-0.754 * h, 0.782 * w, 0.721 * w],
+        [-0.292 * h, w, 0.882 * w],
+        [0.429 * h, 0.954 * w, 0.864 * w],
+        [0.839 * h, 0.668 * w, 0.552 * w],
+        [h, 0.038, 0.033],
       ],
-      0.098,
-      0.043,
-      LEAF,
+      frond,
+      {
+        steps: 1,
+        segments: 11,
+        shape: 0.723,
+        adjust: (v, a, u) => {
+          v[1] += 0.015 * Math.cos(3 * a + 4 * u);
+          v[3] = tone(0.552 + 0.711 * u);
+          return v;
+        },
+      },
     );
-    pipe(
-      leaf,
-      0x9cd936,
-      [
-        [-0.49, 0.042, 0.116],
-        [0, 0.019, 0.152],
-        [0.439, -0.068, 0.115],
-      ],
-      0.022,
-      LEAF,
-      11,
-    );
+    for (let i = 0; i < 13; i++) {
+      const a = i * 2.399,
+        radius = w * (0.221 + (0.707 * i) / 13);
+      const fall = h * Math.min(0.98, 1.215 - 0.743 * (radius / w) ** 2);
+      leaf(
+        b,
+        radius * Math.sin(a) * 0.66,
+        fall,
+        radius * Math.cos(a) * 0.589,
+        a + 0.363,
+        0.34,
+        0.114,
+        -0.243,
+        [0x719e34, 0x92b435, 0x82ab3c][i % 3],
+        0.067,
+      );
+    }
   }
-  return sign;
+  for (const [x, y, z, size, a] of [
+    [0.194, 0.017, 0.801, 0.298, 0.37],
+    [0.512, 0.427, 0.241, 0.317, 0.756],
+    [0.18, 0.481, 0.479, 0.248, 0.716],
+    [-0.255, 0.851, 0.401, 0.285, 0.434],
+    [-0.728, 0.119, 0.172, 0.298, -0.438],
+    [-0.577, 0.741, -0.013, 0.232, -0.471],
+    [0.173, 0.932, 0.009, 0.292, 0.308],
+  ]) {
+    const fruit = lemon(crown, x + 0.106, y - 0.021, z + 0.091, size * 1.031);
+    fruit.rotation.y = 0.671;
+    fruit.rotation.z = a;
+  }
+  return (t) => {
+    crown.rotation.z = 0.039 * Math.cos(t * 1.39);
+    crown.rotation.y = 0.063 * Math.sin(t * 0.938);
+  };
 }
 
-function juicePress(root) {
-  const unit = group(root, 1.396, 0.038, 0.196);
-  unit.scale.set(0.899, 0.995, 0.921);
-  // One turned iron frame guides both the screw and the wooden piston.
-  drum(unit, ink, 0, 0.194, 0, 0.724, 0.366, 0.694, METAL, 12, 0.055);
-  drum(unit, brass, 0, 0.374, 0, 0.657, 0.181, 0.62, GOLD, 12);
-  for (const z of [-0.425, 0.425]) {
-    rod(unit, iron, [0, 0.435, z], [0, 2.061, z], 0.084, METAL);
-    for (const y of [0.554, 1.965]) drum(unit, trim, 0, y, z, 0.126, 0.162, 0.126, GOLD, 10);
+function sunshade(p) {
+  const width = 2.452,
+    depth = 1.591;
+  const cloth = group(p, -0.026, 2.674, -0.964);
+  const at = (u, v, offset = 0) => {
+    const across = u - 0.5,
+      fold = 0.085 * Math.sin(v * 3.1416),
+      belly = 0.203 * (1 - 4 * across * across);
+    const lip = Math.max(0, (v - 0.908) / 0.092);
+    const ripple = 0.017 * Math.cos(u * 24 + 0.37 * v);
+    return [
+      width * across * (1 - fold * 0.47),
+      -0.431 * v - fold - belly * (0.741 + 0.39 * v) - 0.159 * lip + ripple + offset,
+      depth * (v - 0.071 * lip) + 0.052 * belly + 0.035 * lip,
+      tone(1.01 - 0.102 * lip + 1.762 * ripple),
+    ];
+  };
+  surface(cloth, 0xfca018, 24, 11, at, linen, false, true);
+  for (const v0 of [0.823, 0.959]) {
+    surface(
+      cloth,
+      0xfff3cb,
+      24,
+      1,
+      (u, v) => {
+        const pt = at(u, v0 + 0.024 * v, 0.007);
+        pt[2] += 0.006;
+        return pt;
+      },
+      linen,
+      false,
+      true,
+    );
   }
-  drum(unit, teal, 0, 0.658, 0, 0.462, 0.463, 0.525, 0, 14);
-  drum(unit, trim, 0, 0.916, 0, 0.569, 0.131, 0.554, GOLD, 14);
-  drum(unit, 0x983519, 0, 0.986, 0, 0.404, 0.019, 0.395, 0, 16);
-  timber(unit, bark, 0, 2.065, 0, 0.258, 0.232, 1.212);
-  box(unit, teal, 0, 2.089, 0, 0.379, 0.284, 0.458, 0.067, METAL);
-  const arm = joint(unit, 0, 1.803, 0);
-  drum(arm, iron, 0, 0.662, 0, 0.104, 1.308, 0.104, METAL, 10);
-  drum(arm, pine, 0, 0.072, 0, 0.361, 0.202, 0.356, WOOD, 16);
-  band(arm, brass, 0, 0.057, 0, 0.397, 0.089, 0.057, GOLD, 16);
-  const drive = joint(arm, 0, 1.208, 0);
-  ring(drive, red, 0, 0, 0, 0.429, 0.076, METAL);
-  for (const yaw of [0.02, 1.59]) box(drive, brass, 0, 0, 0, 0.11, 0.115, 0.837, 0.027, GOLD).rotation.y = yaw;
-  drum(drive, trim, 0, 0, 0, 0.137, 0.223, 0.126, GOLD, 8);
-  drum(drive, oak, 0, 0.141, 0.435, 0.079, 0.26, 0.109, WOOD, 9);
-  const slice = joint(unit, 0, 0.955, 0);
-  fruit(slice, 0, 0.206, 0, 0.297, 0.65);
-  pipe(
-    unit,
-    trim,
+  // The painted slice is wrapped over the sail's actual tension lines.
+  // These are open areas of cream cloth showing through the orange dye.
+  function polar(a, d) {
+    const u = 0.476 + (d * Math.cos(a)) / width,
+      v = 0.421 + (d * Math.sin(a)) / depth;
+    return at(u, v, 0.013);
+  }
+  surface(cloth, 0xfff1b9, 28, 1, (u, v) => polar(TAU * u, 0.492 + 0.058 * v), linen, true);
+  for (let i = 0; i < 7; i++) {
+    const a = ((i + 0.5) * TAU) / 7;
+    surface(
+      cloth,
+      0xfff1b9,
+      4,
+      5,
+      (u, v) => {
+        const t = (u - 0.5) * 0.691;
+        return polar(a + t, 0.081 + 0.373 * v - 0.042 * (t / 0.366) ** 2);
+      },
+      linen,
+    );
+  }
+  for (const a of [-1, 1]) {
+    const x = width * 0.477 * a;
+    box(cloth, cedar, x, -1.283, 0.019, 0.102, 2.608, 0.108, 0.028, stain);
+    rod(cloth, ink, [x, -0.18, 0], [x, -0.606, 1.436], 0.024, stain, 0.025, 7);
+    box(cloth, cedar, x, -1.6, 1.419, 0.083, 2.085, 0.088, 0.019, stain);
+    rod(cloth, 0xffdc8d, [x, -0.688, 1.419], [x, -0.553, 1.419], 0.061, linen, 0.062, 8);
+    rod(cloth, cedar, [x, -1.068, 0.023], [x, -0.525, 1.171], 0.041, stain, 0.059, 7);
+    rod(cloth, 0xfad797, [x, -0.113, 0.011], [x, -0.011, 0.011], 0.079, linen, 0.078, 8);
+  }
+  sweep(
+    cloth,
+    ink,
     [
-      [0.315, 0.803, 0.19],
-      [0.49, 0.853, 0.561],
-      [0.18, 0.982, 1.016],
-      [0.111, 0.941, 1.018],
+      [-width * 0.509, -0.534, 1.372, 0.032],
+      [-width * 0.245, -0.728, 1.372, 0.032],
+      [0, -0.789, 1.372, 0.029],
+      [width * 0.245, -0.728, 1.372, 0.032],
+      [width * 0.509, -0.534, 1.372, 0.032],
     ],
-    0.069,
-    GOLD,
+    stain,
+    { steps: 3, sides: 7 },
   );
-  const pour = joint(unit, 0.111, 0.945, 1.018);
-  drum(pour, melon, 0, -0.5, 0, 0.046, 1.0, 0.06, GLASS, 9);
-  lathe(
-    unit,
-    teal,
-    0.109,
-    0,
-    1.049,
-    [
-      [0, 0.021],
-      [0.259, 0.021],
-      [0.277, 0.058],
-      [0.366, 0.559],
-      [0.315, 0.559],
-      [0.24, 0.081],
-      [0, 0.078],
-    ],
-    0,
-    14,
-  );
-  band(unit, rope, 0.109, 0.57, 1.049, 0.385, 0.12, 0.056, GOLD, 16);
-  const drink = joint(unit, 0.109, 0, 1.049);
-  drum(drink, 0xffa508, 0, 0, 0, 0.322, 0.065, 0.323, GLASS, 16);
-  const drops = Array.from({ length: 4 }, (_, i) => {
-    const node = joint(drink);
-    ball(node, i % 2 ? melon : cream, 0, 0, 0, 0.036, 0.044, 0.036, GLASS, 1);
-    return node;
-  });
+}
+
+function squeeze(p) {
+  const press = group(p, -0.074, 0.839, 0.76);
+  slab(press, teal, 0, 0, 0, 0.532, 0.087, 0.443, 0.144, clay);
+  box(press, 0x36645e, 0, 0.397, -0.158, 0.119, 0.728, 0.119, 0.023, stain);
+  drum(press, 0x4e8274, 0, 0.224, 0.042, 0.104, 0.274, 0.103, clay, 11);
+  drum(press, 0xf8c66f, 0, 0.388, 0.044, 0.13, 0.136, 0.239, clay, 12);
+  const bed = joint(press, 0, 0.433, 0.052);
+  bead(bed, 0xffc11f, 0, 0.064, 0, 0.164, 0.132, 0.158, clay, 11);
+  const head = joint(press, 0, 0.727, 0.053);
+  drum(head, 0x426d5b, 0, 0, 0, 0.247, 0.156, 0.14, clay, 12);
+  drum(head, 0xd99d56, 0, -0.064, 0, 0.233, 0.051, 0.241, GOLD, 12);
+  rod(head, teal, [0, 0.044, -0.199], [0, 0.044, 0.039], 0.073, clay, 0.067, 8);
+  const arm = joint(head, 0, 0.07, -0.157);
+  rod(arm, ink, [0, 0, 0], [-0.414, 0.23, 0.16], 0.036, stain, 0.036, 7);
+  rod(arm, 0xc85630, [-0.363, 0.202, 0.142], [-0.485, 0.277, 0.181], 0.061, clay, 0.059, 7);
+  const juice = joint(p, 0.562, 0.847, 0.738);
+  lemonade(juice, 0, 0, 0.027, 0.586).rotation.y = 0.578;
   return (t, phase) => {
-    const squeeze = smooth(0.075, 0.433, phase) - smooth(0.588, 0.892, phase);
-    arm.position.y = 1.638 - 0.573 * squeeze;
-    slice.scale.y = 1 - 0.808 * squeeze;
-    drive.rotation.y = squeeze * TAU * 0.947;
-    pour.visible = phase > 0.343 && phase < 0.811;
-    pour.scale.x = pour.scale.z = 0.155 + Math.sin(smooth(0.342, 0.811, phase) * Math.PI) * 0.828;
-    const fill = smooth(0.342, 0.809, phase) - smooth(0.907, 0.996, phase);
-    drink.position.y = 0.255 + 0.304 * fill;
-    drink.scale.x = drink.scale.z = 0.824 + 0.187 * fill;
-    pour.scale.y = 0.948 - drink.position.y;
-    drops.forEach((drop, i) => {
-      const u = (phase * 7 + i * 0.25) % 1,
-        a = i * 2.44;
-      drop.visible = pour.visible;
-      drop.position.set(0.228 * u * Math.sin(a), 0.034 + 0.59 * u * (1 - u), 0.224 * u * Math.cos(a));
-      drop.scale.setScalar(pour.scale.x * (1 - u * u));
-    });
+    const push = ease(0.174, 0.393, phase) - ease(0.53, 0.719, phase);
+    arm.rotation.z = 0.594 * push;
+    head.position.y = 0.821 - 0.237 * push;
+    bed.scale.y = 1 - 0.512 * push;
+    juice.scale.setScalar(0.001 + 0.999 * ease(0.216, 0.471, phase) * (1 - ease(0.818, 0.98, phase)));
+    juice.position.z = 0.738 + 0.263 * ease(0.674, 0.936, phase);
   };
 }
 
 export function press(root) {
-  const p = group(root, -0.527, 0, -0.37);
-  const r = random(8154);
-  box(p, dark, 0, 0.352, 0, 2.217, 0.26, 2.045, 0.07, WOOD);
-  for (let i = 0; i < 8; i++)
-    box(p, i % 2 ? teal : 0x457b6f, -0.973 + i * 0.28, 0.789, 0.991, 0.271, 0.861, 0.095, 0.018, WOOD);
-  for (let j = 0; j < 7; j++)
-    box(p, j % 2 ? teal : 0x497863, 1.08, 0.778, -0.845 + j * 0.269, 0.095, 0.806, 0.261, 0.021, WOOD);
-  for (const x of [-1.027, 1.027]) {
-    for (const z of [-0.89, 0.883]) {
-      timber(p, bark, x, 1.239, z, 0.159, 2.126, 0.166);
-      for (const y of [0.37, 1.101, 2.017]) box(p, brass, x, y, z, 0.213, 0.147, 0.218, 0.025, GOLD);
-    }
-    beam(p, oak, [x, 1.766, 0.889], [x, 2.27, 0.333], 0.111, 0.129);
-    const mount = group(p, x * 1.131, 0.448, 0.457);
-    mount.rotation.z = -Math.PI / 2;
-    const spoke = wheel(mount, 0, 0, 0, 0.482);
-    spoke.rotation.y = 0.21;
+  const p = group(root, -0.328, 0, -0.063, 0.301);
+  step(p, 0xd8b891, -0.122, 0.214, 2.511, 1.691, 0.068, -0.037);
+  step(p, 0xe0bb8b, 0.141, 1.233, 1.061, 0.437, 0.059, -0.149);
+  ware(p, milk, 0, 0.051, 0.672, [
+    [0, 2.189, 0.754, 0.227],
+    [0.042, 2.334, 0.79, 0.206],
+    [0.591, 2.33, 0.808, 0.225],
+    [0.731, 2.306, 0.805, 0.231],
+    [0.74, 0.002, 0.002, 0.001],
+  ]);
+  slab(p, teal, 0, 0.138, 0.71, 2.351, 0.381, 0.811, 0.224, stain);
+  slab(p, 0xf6c687, 0, 0.699, 0.681, 2.571, 0.149, 0.943, 0.237, lime);
+  // A low return helps separate the bright counter from the grass.
+  slab(p, 0xf9e2ba, -0.03, 0.039, -0.834, 2.34, 1.629, 0.388, 0.16, lime);
+  slab(p, 0x528377, -0.03, 1.541, -0.804, 2.435, 0.158, 0.453, 0.141, clay);
+  sunshade(p);
+  const juice = squeeze(p);
+  const tub = basket(p, -0.799, 0.836, 0.718, 0.713, 0.174);
+  for (let i = 0; i < 4; i++) {
+    const a = (TAU * i) / 4;
+    lemon(tub, 0.297 * Math.sin(a), 0.48, 0.297 * Math.cos(a), 0.397).rotation.z = 0.42 * Math.cos(2 * a);
   }
-  for (const y of [0.456, 1.012]) timber(p, pine, 0, y, 1.072, 2.29, 0.133, 0.113);
-  for (const x of [-0.98, 0.98]) for (const y of [0.452, 1.01]) rivet(p, x, y, 1.136, 0.051);
-  for (let j = 0; j < 5; j++)
-    timber(p, j % 2 ? oak : pine, 0, 1.119, -0.602 + 0.403 * j, 2.403, 0.162, 0.395, 0.027);
-  // Shaded back shelf with filled bottles.
-  for (let j = 0; j < 5; j++) {
-    const u = -0.76 + 0.353 * j,
-      c = [0xe85427, 0xffcd22, 0xf5ce44, 0x75bd45, 0xff831f][j];
-    drum(p, c, u, 1.457, -0.526, 0.136, 0.514, 0.14, GLASS, 10);
-    drum(p, c, u, 1.755, -0.526, 0.136, 0.135, 0.075, GLASS, 10);
-    drum(p, rope, u, 1.834, -0.526, 0.081, 0.13, 0.077, WOOD, 10);
-  }
-  for (let i = 0; i < 11; i++) {
-    fruit(
-      p,
-      -0.809 + (i % 4) * 0.287,
-      1.325 + Number(i > 7) * 0.159,
-      0.663 + (Math.floor(i / 4) % 2) * 0.287,
-      0.14,
-      r(0, TAU),
+  lemon(tub, 0, 0.702, 0.017, 0.492).rotation.z = -0.25;
+  const wind = citrus(root);
+  const bistro = group(root, 1.446, 0, 0.922, 0.116);
+  for (let i = 0; i < 3; i++) {
+    const a = (i * TAU) / 3;
+    rod(
+      bistro,
+      cedar,
+      [0.307 * Math.sin(a), 0.021, 0.307 * Math.cos(a)],
+      [0.226 * Math.sin(a), 0.579, 0.226 * Math.cos(a)],
+      0.046,
+      stain,
+      0.053,
+      7,
     );
   }
-  for (const x of [0.51, 0.873]) {
-    drum(p, 0xf7be34, x, 1.383, 0.879, 0.134, 0.376, 0.159, GLASS, 14);
-    ring(p, cream, x, 1.568, 0.879, 0.149, 0.021);
-    rod(p, red, [x, 1.513, 0.918], [x + 0.102, 1.838, 0.887], 0.023);
-  }
-  for (const z of [-0.9, 0.826]) timber(p, dark, 0, 2.218, z, 2.387, 0.146, 0.153);
-  canopy(
-    p,
-    0,
-    2.438,
-    0,
-    2.678,
-    7,
-    [red, 0xf2dfb9],
-    [
-      [-1.23, -0.235],
-      [-1.11, 0.045],
-      [-0.84, 0.232],
-      [-0.54, 0.305],
-      [-0.26, 0.308],
-      [0.015, 0.24],
-      [0.342, 0.114],
-      [0.716, -0.004],
-      [1.04, -0.128],
-      [1.249, -0.179],
-    ],
-    0.139,
-  );
-  for (const x of [-1.329, 1.329]) {
-    pipe(
-      p,
-      0xffbe66,
-      [
-        [x, 2.203, -1.23],
-        [x, 2.67, -0.84],
-        [x, 2.736, -0.41],
-        [x, 2.568, 0.303],
-        [x, 2.241, 1.216],
-      ],
-      0.038,
-      GOLD,
-    );
-    rivet(p, x, 2.24, 1.221, 0.086);
-  }
-  const badge = sign(root);
-  badge.scale.setScalar(0.83);
-  rod(p, oak, [0.058, 2.614, -0.209], [0.058, 3.28, -0.209], 0.114, WOOD);
-  const basket = group(root, -0.473, 0.039, 1.434, -0.132);
-  drum(basket, oak, 0, 0.216, 0, 0.367, 0.436, 0.471, WOOD, 14);
-  for (const h of [0.093, 0.326, 0.432])
-    band(basket, h === 0.432 ? pine : bark, 0, h, 0, 0.403 + h * 0.216, 0.072, 0.074, WOOD, 14);
-  const crop = joint(basket, 0, 0.33, 0);
-  for (let i = 0; i < 10; i++) {
-    const u = i * 2.4,
-      m = 0.339 * Math.sqrt(i / 10);
-    fruit(crop, m * Math.sin(u), 0.274 - 0.017 * i, m * Math.cos(u), 0.139, u);
-  }
-  const action = juicePress(root);
-  const shine = gleam(badge, 0.394, 0.34, 0.249, 0.454, 0.52);
-  return (t, { phase, stock }) => {
-    badge.rotation.z = 0.044 * Math.sin(t * 2.1);
-    crop.scale.y = 0.55 + 0.65 * stock;
-    action(t, phase);
-    shine(t);
+  drum(bistro, 0xffcb8d, 0, 0.578, 0, 0.471, 0.081, 0.481, lime, 14);
+  lemonade(bistro, 0.047, 0.618, 0.004, 0.461).rotation.y = 0.565;
+  planter(root, -0.986, 0.006, 1.458, 0.892, 0xca5b38, 0xff6147);
+  return (t, { phase }) => {
+    wind(t);
+    juice(t, phase);
   };
 }

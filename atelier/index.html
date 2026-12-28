@@ -13,7 +13,8 @@
   <main id="board">
     <header>
       <h1>Lemon Bay</h1><span>Building collections</span>
-      <div>Choose a row to see the village or a building to inspect it.</div>
+      <div>Pick a row or building. Green marks the village mix.</div>
+      <a id="chosen">Village mix <span aria-hidden="true">↗</span></a>
     </header>
     <section id="choices" aria-label="Five building collections"></section>
     <noscript>This 3D comparison uses JavaScript.</noscript>
@@ -24,7 +25,7 @@
       <h2 id="title" aria-live="polite"></h2>
       <button id="pause">Pause</button>
     </div>
-    <div id="stage"><output>Setting up the clearing…</output></div>
+    <div id="stage" aria-label="Drag to pan, scroll or pinch to zoom, tap a building to focus"><output>Setting up the clearing…</output></div>
     <footer>
       <nav id="views" aria-label="Focus"></nav>
       <div id="styles"><span id="scope"></span><nav id="picks" aria-label="Change style"></nav></div>

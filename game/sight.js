@@ -7,11 +7,13 @@ import { smooth } from '../scenery/core.js';
 const slope = Math.SQRT1_2 / Math.tan((48.6 * Math.PI) / 180);
 const outlines = new WeakMap();
 function outline(root) {
+  if (outlines.has(root)) return outlines.get(root);
   const edges = Array.from({ length: 24 }, (_, i) => ({
     x: Math.cos((i * Math.PI) / 12),
     z: Math.sin((i * Math.PI) / 12),
     limit: -Infinity,
   }));
+  let height = 0;
   for (const mesh of root.children) {
     if (!mesh.isMesh || !mesh.userData.site) continue;
     const pos = mesh.geometry.attributes.position;
@@ -20,11 +22,19 @@ function outline(root) {
       if (y < 0.2) continue;
       const x = (pos.getX(k) - slope * y) * root.scale.x;
       const z = (pos.getZ(k) - slope * y) * root.scale.z;
+      // Project the far edge back onto the vertical line through the plot.
+      // A notification here clears overhanging eaves as well as the ridge.
+      height = Math.max(height, -(x + z) / (2 * slope));
       for (const edge of edges) edge.limit = Math.max(edge.limit, x * edge.x + z * edge.z);
     }
   }
-  outlines.set(root, edges);
-  return edges;
+  const profile = { edges, height };
+  outlines.set(root, profile);
+  return profile;
+}
+
+export function roofHeight(root) {
+  return outline(root).height;
 }
 
 export function roofOpacity(root, focus, half) {
@@ -33,7 +43,7 @@ export function roofOpacity(root, focus, half) {
   // An actor on either near side is in front of the building.
   let gap = Math.max(dx, dz) - half + 0.093;
   if (gap >= 0.33 || Math.min(dx, dz) < -6) return 1;
-  for (const e of outlines.get(root) ?? outline(root)) {
+  for (const e of outline(root).edges) {
     const height = (e.x + e.z < 0 ? 0.225 : 0.981) * focus.scale.x;
     const shift = (height + focus.position.y - root.position.y) * slope;
     gap = Math.max(gap, (dx - shift) * e.x + (dz - shift) * e.z - e.limit);

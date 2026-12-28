@@ -27,6 +27,14 @@ You start with 1,250 coins, four buildings and one vacant lot. Tap the sign or o
 
 Progress saves locally in this browser at this address. Placed businesses keep producing while you are away. If browser storage is unavailable, the village works for the current session only.
 
+## Compare building designs
+
+Open [the five collections](http://127.0.0.1:4175/atelier/) or [the village mix](http://127.0.0.1:4175/atelier/#AEBCC). Each row is one village. Choose any building to watch it work with the crew. The comparison uses a separate company with all four workers hired. It never reads or writes your save.
+
+With **Village** selected, press **A–E** to change the whole collection. Focus a building with **1–5** and the letters change only that building. Drag to pan, scroll or pinch to zoom, or press its number again to reset the camera. Press **0** to see the group and **Esc** for the lineup. The address keeps your mix in stand, mill, farm, bakery and hall order.
+
+The playable combination is **AEBCC**. It pairs Courtyard’s lemonade stand with the Terraces watermill, Clay’s berry farm and Harbor’s bakery and Town Hall. [The collection map](atelier/sets.js) imports those same five models from the game. Alternative buildings load only in the comparison.
+
 ## Camera
 
 Drag open ground to pan. Scroll over a landmark or pinch to zoom toward it. Tap a grass cell to select it. The hand button locks panning. Tap the crest to frame the village, or use the target in a building panel to visit that building. The camera stays at 45° yaw and 48.6° elevation.
