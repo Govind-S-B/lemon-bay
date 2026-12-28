@@ -1,4 +1,4 @@
-import { vec, random, rgb, tint, TAU } from './core.js';
+import { Shape, vec, random, rgb, tint, TAU } from './core.js';
 
 // Sweep irregular rings along the trunk, turning the cross section with
 // each elbow. Fluting rotates as the roots gather into the bole.
@@ -83,92 +83,121 @@ function shoot(bark, buds, origin, dir, size, wood) {
   }
 }
 
-export function hardwood(s, caps, index, buds) {
-  const r = random(8367 + 137 * index);
-  const bark = tint(rgb(0x9b5b2d), r(0.936, 1.089));
-  const bend = r(-0.193, 0.203);
-  const dx = r(-0.2, 0.25);
-  const elbow = vec(dx, 1.16 + r(-0.14, 0.32), bend);
-  const foot = vec(0.038, 0.035, -0.062);
-  const mid = vec(0.108 + dx * 0.578, 0.655, bend * 0.42);
-  if (index === 6) mid.x -= 0.133;
-  if (index === 1) mid.z += 0.15;
-  if (index === 7) elbow.x += 0.175;
-  const trunk = caps[0].center;
-  const main = elbow.clone().lerp(trunk, 0.46);
-  main.z += 0.184;
-  limb(
-    s,
-    [
-      [vec(0, -1.22, 0), 0.42, 0.53],
-      [foot, 0.353, 0.724],
-      [foot.clone().lerp(mid, 0.494), 0.291, 0.962],
-      [mid, 0.274, 1.05],
-      [elbow, 0.269, 1.01],
-      [main, 0.243, 0.93],
-      [trunk, 0.113, 0.66],
-    ],
-    11,
-    bark,
-    0.354,
-    true,
-  );
+// Fork height, lean, counter-bend, girth, root count, side reach, second fork height.
+// Profiles constrain the silhouette. Each crown supplies the actual limb endpoints.
+const forms = [
+  [1.78, 0.08, 0.04, 0.91, 3, 0.09, 0.18], // high standard
+  [0.84, -0.23, 0.06, 1.12, 5, 0.26, 0.56], // low split
+  [1.46, 0.44, -0.12, 0.98, 4, 0.13, -0.45], // leaning
+  [1.26, -0.44, -0.07, 1.05, 3, 0.23, 0.51], // swept
+  [1.03, 0.19, 0.13, 1.08, 4, 0.36, 0.32], // spreading
+  [1.62, -0.12, 0.29, 1.02, 5, 0.16, -0.66], // crooked
+];
 
-  // Roots fork away from the lower trunk, broad at the heel and
-  // disappearing below the grass before the tip.
-  for (let i = 0; i < 5; i++) {
-    const a = (TAU * i) / 5 + r(-0.29, 0.29),
-      d = r(0.522, 0.835);
-    const point = (t, y, turn = 0) => vec(d * t * Math.cos(a + turn), y, d * t * Math.sin(a + turn));
+export function hardwood(caps, index, seed) {
+  return forms.map(([rise, lean, bow, girth, roots, reach, offset], variant) => {
+    const s = new Shape(),
+      buds = new Shape();
+    const r = random(seed + 137 * index + 7919 * variant);
+    const phase = r(0, TAU);
+    const bark = tint(rgb(variant % 2 ? 0x97562c : 0x9b5d32), r(0.94, 1.08));
+    const foot = vec(r(-0.05, 0.05), 0.035, r(-0.05, 0.05));
+    const elbow = vec(lean + r(-0.07, 0.07), rise + r(-0.083, 0.083), r(-0.23, 0.23));
+    const mid = foot.clone().lerp(elbow, 0.48);
+    mid.x += bow;
+    mid.z += r(-0.094, 0.094);
+    const trunk = caps[0].center;
+    const main = elbow.clone().lerp(trunk, 0.485);
+    main.x += lean * 0.38;
+    main.z += r(-0.155, 0.155);
+    const spine = [foot, mid, elbow, main, trunk];
+    function joint(y) {
+      const i = spine.findIndex((p) => p.y >= y);
+      const a = spine[i - 1],
+        b = spine[i];
+      return a.clone().lerp(b, (y - a.y) / (b.y - a.y));
+    }
     limb(
       s,
       [
-        [point(0.989, -0.552, 0.174), 0.031, 0.57],
-        [point(0.91, -0.081, 0.098), 0.092, 0.742],
-        [point(0.686, 0.086, 0.022), 0.121, 0.938],
-        [point(0.369, 0.203), 0.178, 1.04],
-        [mid.clone().addScaledVector(point(0.18, 0), 0.56), 0.133, 0.86],
-      ],
-      6,
+        [vec(0, -1.22, 0), 0.42, 0.53],
+        [foot, 0.36, 0.724],
+        [foot.clone().lerp(mid, 0.51), 0.305, 0.962],
+        [mid, 0.281, 1.05],
+        [elbow, 0.255, 1.01],
+        [main, 0.212, 0.93],
+        [trunk, 0.11, 0.66],
+      ].map(([p, w, c]) => [p, w * girth, c]),
+      11,
       bark,
-      a,
+      phase,
+      true,
     );
-  }
-  const forks = caps.slice(1).map((cap) => cap.center);
-  if (forks.length === 0) forks.push(trunk.clone().add(vec(-0.73, -0.121, 0.31)));
-  if (forks.length === 1) forks.push(trunk.clone().add(vec(-Math.sign(forks[0].x) * 0.749, -0.236, -0.18)));
-  for (const [i, tip] of forks.entries()) {
-    const origin = elbow.clone().lerp(mid, i === 0 ? 0.257 : 0.042);
-    const outside = tip.clone().sub(origin);
-    outside.y = 0;
-    outside.normalize();
-    const knee = origin.clone().lerp(tip, 0.478).addScaledVector(outside, 0.226);
-    knee.y -= i === 0 ? 0.116 : 0.209;
-    knee.z += Math.cos(index * 2.163 + i * 4.1) * 0.155;
-    knee.x += Math.sin(index * 4.2 + i * 3.68) * 0.087;
-    const crook = knee.clone().lerp(tip, 0.317);
-    crook.addScaledVector(outside, 0.087);
-    const w = i === 0 ? 0.229 : 0.201;
-    limb(
-      s,
-      [
-        [origin.clone().add(vec(0, -0.064, 0)), w * 1.177, 0.81],
-        [origin.clone().lerp(knee, 0.498), w * 0.91, 1.031],
-        [knee, w * 0.933, 1.043],
-        [crook, w * 0.77, 0.953],
-        [tip, w * 0.506, 0.71],
-      ],
-      8,
-      bark,
-      0.72 + i,
-    );
-    if (i === 0 && index === 6)
-      shoot(s, buds, origin.clone().lerp(knee, 0.526), vec(-0.66, 0.13, 0.988), 0.362, bark);
-    if (i === 1 && index === 1)
-      shoot(s, buds, knee.clone().lerp(origin, 0.395), vec(-0.477, 0.18, -1.05), 0.323, bark);
-  }
-  if (index === 3) shoot(s, buds, elbow.clone().lerp(mid, 0.371), vec(0.69, 0.235, 0.948), 0.358, bark);
-  if (index === 7) shoot(s, buds, elbow.clone().lerp(mid, 0.459), vec(0.31, 0.368, -1.18), 0.334, bark);
+
+    // Roots fork away from the lower trunk, broad at the heel and
+    // disappearing below the grass before the tip.
+    for (let i = 0; i < roots; i++) {
+      const a = phase + (TAU * i) / roots + r(-0.29, 0.29),
+        d = r(0.491, 0.805);
+      const point = (t, y, turn = 0) => vec(d * t * Math.cos(a + turn), y, d * t * Math.sin(a + turn));
+      limb(
+        s,
+        [
+          [point(0.989, -0.552, 0.174), 0.031, 0.57],
+          [point(0.91, -0.081, 0.098), 0.092, 0.742],
+          [point(0.686, 0.086, 0.022), 0.121, 0.938],
+          [point(0.369, 0.203), 0.178, 1.04],
+          [joint(0.57).addScaledVector(point(0.11, 0), 0.41), 0.105, 0.86],
+        ],
+        6,
+        bark,
+        a,
+      );
+    }
+    const forks = caps.slice(1).map((cap) => cap.center);
+    // Only spreading forms grow a second leader under a single crown.
+    if (!forks.length && variant !== 0)
+      forks.push(trunk.clone().add(vec(lean > 0 ? -0.81 : 0.81, -0.16, 0.27)));
+    if (forks.length === 1 && (variant === 1 || variant === 4))
+      forks.push(trunk.clone().add(vec(-Math.sign(forks[0].x) * 0.72, -0.16, -0.23)));
+    for (const [i, tip] of forks.entries()) {
+      const origin = joint(Math.min(tip.y - 0.78, elbow.y + (i ? offset : 0)));
+      const outside = tip.clone().sub(origin);
+      outside.y = 0;
+      outside.normalize();
+      const knee = origin.clone().lerp(tip, r(0.38, 0.55)).addScaledVector(outside, reach);
+      knee.y += r(-0.052, 0.087);
+      knee.z += r(-0.16, 0.16);
+      const crook = knee.clone().lerp(tip, 0.41).addScaledVector(outside, 0.06);
+      const w = (i ? 0.164 : 0.206) * girth * r(0.92, 1.08);
+      limb(
+        s,
+        [
+          [joint(origin.y - 0.155), w * 0.78, 0.81],
+          [origin.clone().lerp(knee, 0.19), w * 1.104, 0.926],
+          [origin.clone().lerp(knee, 0.498), w * 0.91, 1.031],
+          [knee, w * 0.933, 1.043],
+          [crook, w * 0.77, 0.953],
+          [tip, w * 0.506, 0.71],
+        ],
+        8,
+        bark,
+        0.72 + i,
+      );
+    }
+    if (r() < 0.34) {
+      const angle = r(0, TAU);
+      shoot(
+        s,
+        buds,
+        joint(r(0.56, 1.18)),
+        vec(Math.cos(angle), r(0.18, 0.48), Math.sin(angle)),
+        r(0.332, 0.421),
+        bark,
+      );
+    }
+    return { wood: s.geometry(), buds: buds.index.length ? buds.geometry() : null };
+  });
 }
 
 export function barkPaint(pal) {
@@ -202,7 +231,10 @@ export function barkPaint(pal) {
     #ifdef USE_INSTANCING
       vec2 delta=P.xz-instanceMatrix[3].xz;
       P.y+=(dot(delta,instanceColor.xy)-instanceColor.z)*(1.-smoothstep(.067,.83,U.y));
-      C=color;
+      // Slightly different washes and grain on repeated instances of a profile.
+      float patina=fract(dot(instanceMatrix[3].xz,vec2(.379,.621)))-.5;
+      C=color*(1.+patina*vec3(.19,.148,.088));
+      U.x+=.083*sin(6.28*patina+U.y*2.4);
     #endif
   `,
   );

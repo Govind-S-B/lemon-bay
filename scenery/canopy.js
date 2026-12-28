@@ -387,7 +387,7 @@ function bough(s, from, to, w0, w1, tone) {
   }
 }
 
-function specimen(profile, index, density, tiles) {
+function specimen(profile, index, density, tiles, trunkSeed) {
   const r = random(1469 + (index >= trees.length ? index - 2 : index) * 745);
   const caps = profile.map((p, i) => makeCap(p, r, tiles.length + i));
   const body = new Shape(),
@@ -400,8 +400,7 @@ function specimen(profile, index, density, tiles) {
   const bark = rgb(0x96512a);
   const shrub = index >= trees.length;
   const lower = 0.36;
-  const buds = new Shape();
-  if (!shrub) hardwood(wood, caps, index, buds);
+
   const elbow = vec(r(-0.14, 0.14), 0.816 * lower, r(-0.135, 0.135));
   if (shrub) bough(wood, vec(0, -0.2, 0), elbow, 0.343, 0.251, bark);
   for (const part of caps) {
@@ -433,16 +432,15 @@ function specimen(profile, index, density, tiles) {
   return {
     body: volume,
     tips: relief,
-    wood: wood.geometry(shrub),
-    buds: buds.index.length ? buds.geometry() : null,
+    stems: shrub ? [{ wood: wood.geometry(true) }] : hardwood(caps, index, trunkSeed),
   };
 }
 
 // Paint the leaf contours once and retain only the shared texture and
 // meshes. The placement seed never affects their geometry or tile order.
-export function canopyModels(density = 1) {
+export function canopyModels(density = 1, trunkSeed = 8367) {
   const tiles = [];
-  const models = trees.concat(shrubs).map((profile, i) => specimen(profile, i, density, tiles));
+  const models = trees.concat(shrubs).map((profile, i) => specimen(profile, i, density, tiles, trunkSeed));
   return {
     trees: models.slice(0, trees.length),
     shrubs: models.slice(trees.length),

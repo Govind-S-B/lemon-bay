@@ -96,7 +96,7 @@ function foliageMaterial(pal, biome, relief) {
 }
 
 export function forest(group, pal, land, falls, o, stone, grass, buried) {
-  const { trees, shrubs, atlas } = canopyModels(o.leaves);
+  const { trees, shrubs, atlas } = canopyModels(o.leaves, o.trunkSeed);
   const relief = { value: 1 };
   const biome = {
     headwater: { value: new T.Vector2(...falls.world(0, falls.source)) },
@@ -111,13 +111,45 @@ export function forest(group, pal, land, falls, o, stone, grass, buried) {
   const shoots = new Scatter(group, pal.plants, 'Grove • opening buds');
   const sprays = new Scatter(tipGroup, foliageMaterial(pal, biome, relief), 'Grove • folded leaves');
 
-  function tree(x, y, z, size, height, { rng, shrub = false, bank = false, kind, turn, warmth = 0 }) {
+  // Separate the stem sequence from canopy placement. Avoid repeating a
+  // silhouette in the same patch, including across different crown models.
+  const choose = random(o.trunkSeed ?? 8367);
+  const nearby = new Map();
+  function stemFor(type, x, z) {
+    const stems = type.stems;
+    if (stems.length === 1) return stems[0];
+    const a = Math.floor(x / 6),
+      b = Math.floor(z / 6);
+    const score = stems.map(() => choose(0, 0.25));
+    for (let i = a - 1; i <= a + 1; i++)
+      for (let j = b - 1; j <= b + 1; j++) {
+        for (const other of nearby.get(i * 512 + j) ?? []) {
+          const d = (x - other.x) ** 2 + (z - other.z) ** 2;
+          if (d < 36) score[other.id] += (36 - d) / 36;
+        }
+      }
+    const id = score.indexOf(Math.min(...score));
+    const key = a * 512 + b;
+    if (!nearby.has(key)) nearby.set(key, []);
+    nearby.get(key).push({ x, z, id });
+    return stems[id];
+  }
+
+  function tree(
+    x,
+    y,
+    z,
+    size,
+    height,
+    { rng, shrub = false, bank = false, kind, turn, warmth = 0, shade = 0 },
+  ) {
     const types = shrub ? shrubs : trees;
     const type = types[kind ?? Math.floor(rng(0, types.length))],
       angle = (turn ?? rng(0, TAU)) + rad(o.rotation);
     const t = noise(x * 0.16, z * 0.16);
     const tone = blend(rgb(0x90ac21), rgb(0xb6cf2e), t * 0.92 + rng(-0.206, 0.35));
     tone[0] += o.hue * 0.01 + warmth;
+    tone[1] -= shade;
     if (shrub && !bank) {
       tone[1] -= 0.068;
       tone[0] -= 0.083;
@@ -155,12 +187,13 @@ export function forest(group, pal, land, falls, o, stone, grass, buried) {
       const sink = Math.min(0.39, Math.hypot(dx, dz) * 0.182) * size;
       slope = [dx, dz, sink];
     }
-    wood.put(type.wood, ...args, slope);
-    if (type.buds) shoots.put(type.buds, ...args, [1.16, 1.204, 1.077]);
+    const stem = stemFor(type, x, z);
+    wood.put(stem.wood, ...args, slope);
+    if (stem.buds) shoots.put(stem.buds, ...args, [1.16, 1.204, 1.077]);
     if (type.tips) sprays.put(type.tips, ...args, tone);
   }
 
-  const stems = woodland(o, land, falls, tree, buried, trees.length);
+  const { stems, thickets } = woodland(o, land, falls, tree, buried, trees.length);
   const herbs = understory(group, pal, land, falls, stems, stone, grass, o.seed);
   // Keep the riverbank on a separate seed so edits to the forest
   // cannot change the placement or lighting of its individual shrubs.
@@ -170,6 +203,16 @@ export function forest(group, pal, land, falls, o, stone, grass, buried) {
 
   const wet = random(o.seed + 9479);
   for (const { x, y, z, w, h, kind, a } of falls.saplings) tree(x, y, z, w, h, { rng: wet, kind, turn: a });
+
+  // Add the young stands last so they can't reshuffle the mature trees,
+  // the ferns under them or the trunks along the riverbank.
+  const young = random(o.seed + 26741);
+  for (const { x, y, z, scale, height, kind, bearing } of thickets) {
+    // Shorter crowns sit in cooler light below the surrounding treetops.
+    const shade = 0.032 + 0.076 * smooth(1.24, 0.629, height / o.height);
+    tree(x, y - 0.057, z, scale, height, { rng: young, kind, turn: bearing, warmth: -1.36 * shade, shade });
+    land.shade(x, z, 1.09 * scale, 0.49);
+  }
   const treesInView = visibleInstances([...wood.build(), ...shoots.build(), ...crowns.build(), ...herbs]);
   const tipsInView = visibleInstances(sprays.build());
   // Bake only broad crowns into the overhead and directional shadows.

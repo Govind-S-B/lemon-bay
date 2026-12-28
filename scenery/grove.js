@@ -12,11 +12,15 @@ const opening = (z) =>
   );
 
 export function woodland(o, land, falls, plant, buried, modelCount) {
-  if (!(o.density > 0 && o.size > 0 && o.height > 0)) return [];
+  const trees = [],
+    thickets = [];
+  const grove = { stems: trees, thickets };
+  if (!(o.density > 0 && o.size > 0 && o.height > 0)) return grove;
   const r = random(o.seed),
     growth = random(o.seed + 43371);
   const rootGrid = new Map(),
-    crownGrid = new Map();
+    crownGrid = new Map(),
+    low = new Map();
   // The camera is fixed. Account for the position of the crown in the
   // view, as well as the space that its trunk occupies on the ground.
   const up = Math.cos(rad(48.6)),
@@ -61,8 +65,7 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
     return true;
   }
   const density = Math.sqrt(o.density);
-  const trees = [];
-  function plantTree(x, z, size, mature = false, form, bearing) {
+  function plantTree(x, z, size, { mature = false, form, bearing, vigor, young = false } = {}) {
     if (!clear(x, z)) return;
     const y = land.ground(x, z);
     const [u, v] = falls.local(x, z);
@@ -70,11 +73,8 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
     const glade = noise(x * 0.128 + 27.1, z * 0.138 - 19.3);
     const scale = Math.min(size * o.size, (27.48 - z) / 2.78);
     const radius = 1.52 * scale;
-    const height =
-      scale *
-      o.height *
-      (form !== undefined ? 1.107 : mature ? r(0.968, 1.104) : r(0.839, 1.081)) *
-      (1 + 0.232 * (stand - 0.49));
+    vigor ??= mature ? r(0.968, 1.104) : r(0.839, 1.081);
+    const height = scale * o.height * vigor * (1 + 0.232 * (stand - 0.49));
     const a = (x - z) * Math.SQRT1_2;
     const b = (x + z) * depth * Math.SQRT1_2 - (y + height * 3.56) * up;
     // Protect the lawn under the nearer, raised fringe.
@@ -93,7 +93,9 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
       })
     )
       return;
-    const clearance = (1.389 + 0.234 * glade) / density;
+    // Young trees can grow closer together, but protect the visible
+    // space under mature forks at every density.
+    const clearance = ((1.389 + 0.234 * glade) / density) * (young ? 0.713 : 1);
     if (
       visit(
         rootGrid,
@@ -103,12 +105,10 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
       )
     )
       return;
+    const extent = (0.583 + 0.102 * glade + 0.041 * stand) * (young ? 0.81 : 1);
     if (
       visit(crownGrid, a, b, (t) => {
         const d = radius + t.radius;
-        const extent = 0.583 + 0.102 * glade + 0.041 * stand;
-        // Keep a window below some of the larger forks. Shorter crowns
-        // fill the space next to, rather than directly across, their boles.
         if (t.mature) {
           const atRoots = Math.max(0, Math.abs(t.b + t.height * 1.27 - b) - t.height * 1.22);
           if (((t.a - a) * 1.14) ** 2 + atRoots ** 2 < (0.67 * t.radius + 0.86 * radius) ** 2) return true;
@@ -124,11 +124,24 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
       water.some(([cx, cy, w]) => (a - cx) ** 2 + (b - cy) ** 2 < (radius * 1.11 + w + 0.284) ** 2)
     )
       return;
+    if (young) {
+      // Leave space between the roots and the sloping trail walls.
+      if (x < -26 && Math.abs(z - land.trailZ(x)) < 3.18 + 0.74 * scale) return;
+      // Keep young trunks off existing shrubs and steep or exposed stone.
+      if (visit(low, x, z, (t) => (t.x - x) ** 2 + (t.z - z) ** 2 < (0.44 * scale + 0.66 * t.w) ** 2)) return;
+      const slope = Math.hypot(
+        land.ground(x + 0.4, z) - land.ground(x - 0.4, z),
+        land.ground(x, z + 0.4) - land.ground(x, z - 0.4),
+      );
+      if (slope > 0.47 || (v > -33 && v < 8 && Math.abs(u) < 28 && buried(x, y, z, scale))) return;
+    }
     const kind = form ?? (r() < 0.192 ? (stand > 0.58 ? 4 : 2) : Math.floor(r(0, modelCount)));
     const t = { x, y, z, a, b, radius, scale, height, kind, mature, bearing };
     put(rootGrid, x, z, t);
     put(crownGrid, a, b, t);
-    trees.push(t);
+    if (young) thickets.push(t);
+    else trees.push(t);
+    return true;
   }
 
   // Older trees on breaks in the forest edge. Open the forks across
@@ -146,14 +159,14 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
     [40.321, 10.204, 0.997, 3, 0.94],
     [36.58, 2.391, 0.876, 7, 0.643],
   ])
-    plantTree(x, z, w, true, form, turn);
+    plantTree(x, z, w, { mature: true, form, bearing: turn, vigor: 1.107 });
   for (let j = 0; j < 3; j++) {
     for (let along = -24.6; along < 25; along += r(2.169, 4.317) / density) {
       const w = r(0.78, 1.102);
       const d = 26.39 + r(0, 1.161) + (j === 1 ? 3.25 * w : 0);
       const x = j === 0 ? along : j === 1 ? d : -d - opening(along);
       const z = j === 0 ? -d : along;
-      plantTree(x, z, w, true);
+      plantTree(x, z, w, { mature: true });
     }
   }
   for (let i = 0; i < 23000 * o.density; i++) {
@@ -161,7 +174,7 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
       z = r(-87, 24.43);
     const woodland = noise(x * 0.146 - 2.77, z * 0.127 + 13.4);
     const scale = r(0.749, 1.108) * (0.94 + 0.18 * woodland);
-    plantTree(x, z, scale, scale > 0.913 && r() < 0.361);
+    plantTree(x, z, scale, { mature: scale > 0.913 && r() < 0.361 });
   }
   // Make room for the longer limbs of the oldest trees. Young crowns
   // grow smaller in their shade and turn their forks toward open sky.
@@ -197,8 +210,7 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
   }
   // Low shrubs at the feet of the older trees. Drift in groups and
   // let the turf show through between clusters.
-  const small = random(o.seed + 187),
-    low = new Map();
+  const small = random(o.seed + 187);
   function bush(x, z, w) {
     if (z > 25.11 || Math.max(Math.abs(x), -z) < 25.689) return;
     if (x < -24 && (Math.abs(z - land.trailZ(x)) < 2.596 + 0.94 * w || -x < 25.758 + opening(z))) return;
@@ -266,5 +278,48 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
       z = small(-54, 24);
     bush(x, z, small(0.281, 0.682) * o.size);
   }
-  return trees;
+
+  fillGaps(o, trees, modelCount, plantTree);
+  return grove;
+}
+
+function fillGaps(o, trees, modelCount, plantTree) {
+  // At most one companion per established tree. Broad patches break into
+  // smaller groups along their edges. Sort by the density at which a
+  // companion appears so increasing the ceiling only adds trees.
+  const extra = Math.min(1, (o.maxDensity ?? o.density) / o.density - 1);
+  if (!(extra > 0)) return;
+  const limit = Math.floor(extra * trees.length);
+  const patch = random(o.seed + 74);
+  const dx = patch(0, 128),
+    dz = patch(-128, 128);
+  const queue = [];
+  for (const [i, { x, z }] of trees.entries()) {
+    const broad = noise(0.092 * x + dx, 0.086 * z + dz);
+    const detail = noise(0.187 * x + 63.56, 0.174 * z - 2.01);
+    const richness = smooth(0.423, 0.582, 0.77 * broad + 0.23 * detail);
+    const rank = patch();
+    if (rank < extra * richness) queue.push({ x, z, at: rank / richness, i });
+  }
+  queue.sort((a, b) => a.at - b.at);
+  let planted = 0;
+  for (const center of queue) {
+    if (planted >= limit) break;
+    // Give each parent its own sequence of candidate positions.
+    const r = random(o.seed + 2111 * (center.i + 1));
+    const angle = r(0, TAU);
+    // Step around the parent by the golden angle, varying the reach.
+    for (let j = 0; j < 66; j++) {
+      const a = angle + j * 2.4,
+        d = r(1.33, 2.892) * o.size;
+      const x = center.x + d * Math.cos(a),
+        z = center.z + d * Math.sin(a);
+      const size = r(0.688, 1.016);
+      const form = Math.floor(r(0, modelCount));
+      if (plantTree(x, z, size, { young: true, form, bearing: r(0, TAU), vigor: r(0.898, 1.306) })) {
+        planted++;
+        break;
+      }
+    }
+  }
 }
