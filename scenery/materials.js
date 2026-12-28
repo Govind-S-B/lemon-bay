@@ -90,6 +90,10 @@ float sunlight(vec3 n) {
   float shade=0.;
   #ifdef SOFT_GROUND
     const int count=16;
+    // Distant crowns scatter more sunlight than low ground cover.
+    float canopy=smoothstep(1.5,4.5,gap);
+    radius+=.38*canopy;
+    lod+=.48*canopy;
   #else
     const int count=8;
   #endif

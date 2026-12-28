@@ -187,7 +187,9 @@ void main() {
   meadow=mix(meadow,sand,beach);
   color=mix(color,meadow,smoothstep(24.86,25.1,d));
   color=mix(color,dust*.88,(1.-smoothstep(.015,.12,abs(d-22.04)))*smoothstep(-.2,.45,g.a+f.b));
-  if(edge>24.45) color=shade(color,normalize(N),.3);
+  // A canopy may cast across the entire verge and into the first few
+  // planting rows. Apply its projected shadow independently of turf type.
+  if(edge>15.) color=mix(color,shade(color,normalize(N),.3),smoothstep(15.,20.,edge));
   color*=C.r;
   gl_FragColor=vec4(color,mix(.57,.19,border*(1.-smoothstep(24.9,25.5,d))));
 }`;
@@ -216,7 +218,7 @@ export function terrain(group, pal, land, options) {
           x,
           y,
           z,
-          z < 25 && Math.max(Math.abs(x), Math.abs(z)) > 25 ? land.contact(x, z) : undefined,
+          z < 25 ? land.contact(x, z) : undefined,
           land.path(x, z),
           z - land.coast(x),
         );

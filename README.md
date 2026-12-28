@@ -1,8 +1,35 @@
-# Coastal Grove
+# Lemon Bay
 
-Start the local server with `python3 serve.py` and open [the scene](http://127.0.0.1:4175/). The included copy of Three.js r160 runs offline. The server binds to loopback. Use an HTTP URL so the browser can load the modules.
+Run `python3 serve.py` or `npm start` and open [the village](http://127.0.0.1:4175/#town). The server binds to loopback. The game includes Three.js r160 and its fonts, so it can run without an internet connection. Use HTTP so the browser can load the modules.
 
-Drag to pan. Scroll over a landmark to zoom toward it. Click a grass cell to select it. The camera stays at 45° yaw and 48.6° elevation.
+## Meet the residents
+
+Tap a villager in town to follow them. They pause to greet you, then return to their route. Zoom in to watch their hands and expressions. An intervening roof fades while you follow. Drag the ground to leave the follow camera, or press **H** or **Escape** to return to town. You can also use the target beside a hired worker in **Crew**.
+
+[Flint](http://127.0.0.1:4175/#flint) runs the mill from the start. [Moss](http://127.0.0.1:4175/#moss), [June](http://127.0.0.1:4175/#june) and [Kit](http://127.0.0.1:4175/#kit) make their own stops near the shops. The other workers appear once hired. A link to someone who is off the map opens the village.
+
+## Run the village
+
+You start with 1,250 coins, four buildings and one vacant lot. Tap the sign or open **Shop** to preview the bakery. Confirming its placement costs 640 coins. Each building is unique.
+
+| Building | Starting production | What to watch |
+| --- | --- | --- |
+| [Lemonade Stand](http://127.0.0.1:4175/#stand) | 12 coins every 5 seconds | [Pip](http://127.0.0.1:4175/#pip) balances the drink on a tray while the press squeezes fresh lemons. |
+| [Flour Mill](http://127.0.0.1:4175/#mill) | 40 coins every 8 seconds | The millstone turns, a flour sack fills and Flint hoists it onto his shoulder. |
+| [Berry Farm](http://127.0.0.1:4175/#farm) | 82 coins every 11 seconds | [Viola](http://127.0.0.1:4175/#viola) carries baskets of ripe strawberries. |
+| [Village Bakery](http://127.0.0.1:4175/#bakery) | 168 coins every 15 seconds | A loaf rises in the oven and [Poppy](http://127.0.0.1:4175/#poppy) takes the bread to town. |
+| [Town Hall](http://127.0.0.1:4175/#hall) | Holds 4,000 coins | The stacks of coins grow as the treasury fills. |
+
+- **Collect and invest.** Tap a building or its earnings notification to open the panel. Collect sales, rename it with the pencil or upgrade one or five levels at a time. Every fifth level doubles the production multiplier.
+- **Hire and pause.** Open **Crew** to automate deposits. Workers walk to Town Hall and back. Long trips can represent several batches. Greeting someone leaves the production clock running.
+- **Make room.** Tap the balance to open Town Hall. Collect outstanding earnings or expand storage. When the treasury fills, further earnings wait at each business.
+- **Move and store.** Drag a building onto an empty patch and release. Use **Undo** to put it back. For a preview, choose **Move**, then drag or tap a plot. Green means it fits. Red marks a collision or the edge of the board. Confirm with **Place** or cancel with the cross or Escape. **Pack** pauses a business and returns it to the shop. Placing it again is free and keeps its name, manager, upgrades, earnings and cycle progress. Town Hall stays on the board.
+
+Progress saves locally in this browser at this address. Placed businesses keep producing while you are away. If browser storage is unavailable, the village works for the current session only.
+
+## Camera
+
+Drag open ground to pan. Scroll over a landmark or pinch to zoom toward it. Tap a grass cell to select it. The hand button locks panning. Tap the crest to frame the village, or use the target in a building panel to visit that building. The camera stays at 45° yaw and 48.6° elevation.
 
 | Key | Camera |
 | --- | --- |
@@ -11,18 +38,29 @@ Drag to pan. Scroll over a landmark to zoom toward it. Click a grass cell to sel
 | 3 | [Uphill path](http://127.0.0.1:4175/#trail) |
 | 4 | [Shore](http://127.0.0.1:4175/#beach) |
 | 5 | [Canopy](http://127.0.0.1:4175/#forest) |
+| 6 or H | [Village](http://127.0.0.1:4175/#town) |
+| I | Show or hide the interface |
+| – or = | Zoom out or in |
 
 Open the [wooded ridge](http://127.0.0.1:4175/#ridge) for a wider view of the terraces between the meadow and the spring. The [eastern grove](http://127.0.0.1:4175/#grove) shows how the open forest edge gives way to thicker stands.
 
-### Inspect at maximum zoom
+### Inspect the landscape
 
-These links open the game at 3.5u. Press **1** to see the whole board again.
+These views start at a vertical half-span of 3.5 cells. Scroll or pinch to zoom as far as 1.28 cells. Press **1** to see the whole board again.
 
 - Check the [leaves](http://127.0.0.1:4175/#leaves), [thicket](http://127.0.0.1:4175/#thicket), [treeline](http://127.0.0.1:4175/#treeline), [three-cell grass border](http://127.0.0.1:4175/#verge) and [rocky trail](http://127.0.0.1:4175/#trailhead).
 - Follow the water from the [spring](http://127.0.0.1:4175/#spring) over the [first drop](http://127.0.0.1:4175/#upper) to the [bank](http://127.0.0.1:4175/#bank), [middle fall](http://127.0.0.1:4175/#curtain), [bend](http://127.0.0.1:4175/#bend) and [plunge pool](http://127.0.0.1:4175/#plunge).
 - Inspect the [shoreline](http://127.0.0.1:4175/#coast) and [beach boulders](http://127.0.0.1:4175/#cove) as the tide moves.
 
-## Editing the scene
+## Editing the game
+
+[game/economy.js](game/economy.js) defines starting plots, footprints, prices, batch sizes, upgrade rules and managers. [game/company.js](game/company.js) saves player actions and replays elapsed time from the saved clock. The models in [game/objects](game/objects) share a construction kit and are animated by [game/town.js](game/town.js). [game/light.js](game/light.js) uses the landscape sun for the moving shadows. [game/portraits.js](game/portraits.js) renders the models for the shop and management panels at startup.
+
+[game/actors/cast.js](game/actors/cast.js) sets proportions, palette and gait for each resident. [surface.js](game/actors/surface.js) builds a skinned mesh from cross sections in thousandths of a cell. [faces.js](game/actors/faces.js) shapes the head and places the eye marks on its curved surface. The `jaw` and `eyeSpan` settings adjust each face. [hair.js](game/actors/hair.js) builds the hair and headwear. [movement.js](game/actors/movement.js) coordinates glances, blinks and greetings with the walking cycle, while [carry.js](game/objects/carry.js) positions the hands for each load. [routes.js](game/routes.js) finds clear paths when the layout changes. [residents.js](game/residents.js) handles deliveries, greetings and passing traffic.
+
+Run `npm test` with Node.js 24 or newer to check placement, production, persistence, animation and the generated meshes. No package installation is needed.
+
+## Editing the scenery
 
 Change [scenery/settings.js](scenery/settings.js) and refresh the page. Each unit is one cell. The central 44 × 44 cells are level, with three cells of grass verge along each edge. The camera can see out to ±80 cells, and the ground extends another four cells to cover the edges.
 
@@ -34,6 +72,6 @@ Change [scenery/settings.js](scenery/settings.js) and refresh the page. Each uni
 - **Waterfall** — `x` and `z` locate the plunge pool. Adjust `rotation`, `width` and `height` to reshape the cascade. Set `speed` to `0` to freeze the current, foam and spray while keeping the sea in motion. In [ravine.js](scenery/ravine.js), `steps` sets the length and drop of the spring and three falls. Each pair in `ledges` places the left and right banks relative to a fall. They share the beach granite in [stone.js](scenery/stone.js). [water.js](scenery/water.js) tracks travel time along the channel so highlights accelerate over each lip and slow in the pools. The WebGL 2 renderer reuses the scene depth to show partially submerged stones.
 - **Ridge** — [uplands.js](scenery/uplands.js) extends each waterfall step sideways into the hillside. Edit `bends` to curve the contours or `masses` to move groups of exposed granite along them. [ground.js](scenery/ground.js) flattens a small patch beneath each tree on steep slopes.
 - **Trail** — tune the entrance with `z`, and the grade and track with `rise` and `width`. The ground, rocks and rails use the same height function.
-- **Light** — `x` and `z` set the horizontal sun direction relative to a vertical component of 1. [materials.js](scenery/materials.js) bakes two height maps at load time, one from overhead and one looking along the sunlight. The WebGL 2 renderer in [render.js](scenery/render.js) caches the shaded scenery at each camera position, then draws moving water and applies a soft finish before the selection highlight.
+- **Light** — `x` and `z` set the horizontal sun direction relative to a vertical component of 1. [materials.js](scenery/materials.js) bakes two height maps at load time, one from overhead and one looking along the sunlight. The WebGL 2 renderer in [render.js](scenery/render.js) caches the shaded scenery at each camera position, then draws moving water, buildings and selection highlights before applying the soft finish.
 
 The settings use deterministic seeds. Start with small changes to scales and placement because the clearings, water, and rocks were composed together. All models, relief textures and materials are generated locally. The reference pictures are not loaded by the game.

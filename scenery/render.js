@@ -85,7 +85,7 @@ const finish = `
 
 // Resolve the static illustration once per camera move. Reuse the finished
 // color and its exact scene depth while water continues to move every frame.
-export function sceneRenderer(renderer, scene, camera, { water, cull, bedDepth }, feedback) {
+export function sceneRenderer(renderer, scene, camera, { water, cull, bedDepth }, feedback, town) {
   const cache = new T.WebGLRenderTarget(1, 1, {
     depthTexture: new T.DepthTexture(1, 1),
     samples: renderer.capabilities.isWebGL2 ? 4 : 0,
@@ -103,7 +103,7 @@ export function sceneRenderer(renderer, scene, camera, { water, cull, bedDepth }
     range: { value: camera.far - camera.near },
   };
   const resolve = quad(uniforms, contacts);
-  const moving = new T.WebGLRenderTarget(1, 1);
+  const moving = new T.WebGLRenderTarget(1, 1, { samples: town && renderer.capabilities.isWebGL2 ? 4 : 0 });
   const soften = quad({ ...uniforms, image: { value: moving.texture } }, finish, true);
   const screen = quad(
     { image: { value: painted.texture }, depth: uniforms.depth },
@@ -125,8 +125,9 @@ export function sceneRenderer(renderer, scene, camera, { water, cull, bedDepth }
     size = new T.Vector2();
   const frustum = new T.Frustum();
   let valid = false;
-  function draw() {
+  function draw(focus) {
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const showTown = town?.prepare(renderer, frustum.setFromProjectionMatrix(vp));
     renderer.getDrawingBufferSize(size);
     if (cache.width !== size.x || cache.height !== size.y) {
       cache.setSize(size.x, size.y);
@@ -155,11 +156,13 @@ export function sceneRenderer(renderer, scene, camera, { water, cull, bedDepth }
     }
     renderer.autoClear = false;
     renderer.render(overlay, camera);
+    if (showTown && focus) town.drawFollowing(renderer, camera, focus);
+    else if (showTown) renderer.render(town.scene, camera);
+    renderer.render(controls, camera);
     if (renderer.capabilities.isWebGL2) {
       renderer.setRenderTarget(null);
       renderer.render(soften, camera);
     }
-    renderer.render(controls, camera);
     renderer.autoClear = true;
   }
   return draw;

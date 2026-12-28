@@ -2,32 +2,24 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#112018" />
-    <title>Coastal Grove</title>
-    <link rel="stylesheet" href="./styles.css?v=grove1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#54794e" />
+    <title>Lemon Bay</title>
+    <link rel="icon" href="./game/crest.svg?v=3" type="image/svg+xml" />
+    <link rel="preload" href="./vendor/fonts/nunito-800.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="stylesheet" href="./styles.css?v=stone-oven-3" />
   </head>
   <body>
-    <main class="app-shell">
-      <section class="viewport" aria-label="Three.js 44 by 44 grid">
-        <div id="scene-root"></div>
-        <nav class="toolbelt" aria-label="Scene controls">
-          <button
-            id="pan-tool"
-            class="tool active"
-            type="button"
-            aria-label="Pan tool"
-            aria-pressed="true"
-            title="Pan tool"
-          >
-            ✋
-          </button>
-          <button id="zoom-out" class="tool" type="button" aria-label="Zoom out" title="Zoom out">−</button>
-          <button id="zoom-in" class="tool" type="button" aria-label="Zoom in" title="Zoom in">+</button>
-          <span id="zoom-level" class="zoom-level" aria-live="polite">Zoom</span>
-        </nav>
-      </section>
-    </main>
+    <div id="arrival" role="status">
+      <img alt="" src="./game/crest.svg?v=3" width="76" height="76" />
+      <span class="headline">Lemon Bay</span>
+      <span class="track" aria-label="Loading village"></span>
+      <noscript>This village needs JavaScript and WebGL.</noscript>
+    </div>
+    <main id="scene-root" aria-label="Lemon Bay, 44 by 44 building field"></main>
+    <section id="hud" aria-label="Village"></section>
+    <dialog id="panel" aria-labelledby="panel-title"></dialog>
+    <div id="notice" role="status" hidden></div>
     <script type="importmap">
       {
         "imports": {
@@ -35,6 +27,6 @@
         }
       }
     </script>
-    <script type="module" src="./main.js?v=grove1"></script>
+    <script type="module" src="./main.js?v=stone-oven-3"></script>
   </body>
 </html>

@@ -4,7 +4,7 @@ import { tuft } from './plants.js';
 
 // Intersect a set of hand-positioned cutting planes. Each surviving patch is
 // one authored face with a consistent normal, even across its fan triangles.
-function carve(seed, block = false, small = false, ledge = false) {
+export function carve(seed, block = false, small = false, ledge = false) {
   const r = random(seed),
     s = new Shape(),
     planes = [];
@@ -526,8 +526,7 @@ export function beach(group, pal, land, stone, o) {
 
 export function trail(group, pal, land, stone, o) {
   const r = random(o.seed),
-    s = new Shape(),
-    herbs = new Shape();
+    s = new Shape();
   const bark = rgb(0x865333);
   let prev;
   for (let i = 0; i < 29; i++) {
@@ -571,7 +570,9 @@ export function trail(group, pal, land, stone, o) {
         rgb(0x786568),
         true,
       );
-      tuft(herbs, r, x, top + 0.27 * height, pz, r(0.17, 0.43), rgb(0x9ba827));
+      // Keep the old stepping stones and gravel in place when removing
+      // the ten random draws that planted a tuft on each retaining block.
+      for (let j = 0; j < 10; j++) r();
     }
     if (i > 2 && r() > 0.2) {
       const pz = z + r(-0.19, 0.19);
@@ -595,6 +596,5 @@ export function trail(group, pal, land, stone, o) {
       stone.put(r, px, land.ground(px, pz) - 0.012, pz, w, w * 0.6, w * 0.72, r(0, TAU), rgb(0xc59e6c));
     }
   }
-  herbs.add(group, pal.plants, 'Hill trail • ferns');
   s.add(group, pal.solid, 'Hill trail • split-rail fence');
 }
