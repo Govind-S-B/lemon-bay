@@ -103,7 +103,7 @@ export function portraits(renderer, scene, models, light, cast) {
         .getObjectByName('Look')
         .rotation.set(-0.263, [0.116, -0.017, 0.153, 0.12][i], [0.069, -0.071, -0.075, 0.044][i]);
       const scale = [1.8, 1.84, 1.82, 1.76][i];
-      actor.position.set((i - 2) * 1.173, 1.54 - scale * [0.883, 0.892, 0.924, 0.884][i], 0);
+      actor.position.set((i - 2) * 1.173, 1.54 - scale * [0.774, 0.804, 0.825, 0.775][i], 0);
       actor.scale.setScalar(scale);
       stage.add(actor);
     }

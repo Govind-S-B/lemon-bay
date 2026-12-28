@@ -14,6 +14,7 @@ const hooks = registerHooks({
 const T = await import('three');
 const { buildTown } = await import('../game/town.js');
 const { FACE } = await import('../game/objects/kit.js');
+const { people } = await import('../game/actors/cast.js');
 hooks.deregister();
 const town = buildTown({});
 
@@ -253,6 +254,83 @@ test('each resident has one weighted mesh that deforms cleanly through a loaded 
       for (let i = 0; i < position.count; i += 43) {
         assert.ok(Number.isFinite(skin.getVertexPosition(i, v).lengthSq()), root.name);
       }
+    }
+  }
+});
+
+test('the gloved palms stay on the same part of each load during pickup, walking and a greeting', () => {
+  // Broad contact regions, in the local frame of the goods. A closed
+  // hand has a little depth, but it should never slide along the handle.
+  const holds = {
+    mine: [[1, 0.07, 0.32, -0.025]],
+    press: [[-1, 0, -0.064, 0]],
+    drill: [[1, 0, 0.267, 0]],
+    works: [
+      [-1, -0.15, 0.06, -0.024],
+      [1, 0.15, 0.06, -0.024],
+    ],
+  };
+  for (const [id, targets] of Object.entries(holds)) {
+    const { root, pose } = town.residents[id];
+    const load = root.getObjectByName('Delivery');
+    const shoulders = root.getObjectByName('Spine').children.filter((o) => o.name === 'Shoulder');
+    const palms = targets.map(([side, x, y, z]) => ({
+      wrist: shoulders.find((o) => Math.sign(o.position.x) === side).getObjectByName('Wrist'),
+      contact: new T.Vector3(x, y, z),
+    }));
+    for (let i = 0; i <= 48; i++) {
+      const u = i / 48;
+      const options = [
+        { settle: u, bow: 0.64 * Math.max(0, 1 - 3 * u) },
+        { walk: 1, stride: 2 * Math.PI * u, stepLength: 0.938 * people[id].stride },
+        { attention: 1, wave: id === 'works' ? 0 : 1, bow: id === 'works' ? 0.18 * u : 0 },
+      ];
+      for (const action of options) {
+        pose(5 + u, { carry: 1, ...action });
+        root.updateMatrixWorld(true);
+        for (const { wrist, contact } of palms) {
+          const palm = new T.Vector3(0, -0.061 * people[id].hand, 0);
+          load.worldToLocal(wrist.localToWorld(palm));
+          assert.ok(palm.distanceTo(contact) < 0.006, root.name + ' lost the grip at frame ' + i);
+        }
+      }
+    }
+  }
+});
+
+test('both boot soles take turns supporting each resident without sinking below the ground', () => {
+  const p = new T.Vector3();
+  for (const [id, { root, pose }] of Object.entries(town.residents)) {
+    const mesh = root.getObjectByProperty('isSkinnedMesh', true);
+    const { position, skinIndex } = mesh.geometry.attributes;
+    const soles = mesh.skeleton.bones.flatMap((joint, index) => {
+      if (joint.name !== 'Boot') return [];
+      const vertices = [];
+      for (let i = 0; i < position.count; i++) {
+        if (skinIndex.getX(i) === index && position.getY(i) < 0.022) vertices.push(i);
+      }
+      assert.ok(vertices.length > 0);
+      return [vertices];
+    });
+    assert.equal(soles.length, 2);
+    for (const carry of [0, 1]) {
+      const support = new Set();
+      for (let i = 0; i < 32; i++) {
+        pose(2 + i / 32, {
+          walk: 1,
+          carry,
+          stride: (i * Math.PI) / 16,
+          stepLength: people[id].stride * (carry ? 0.938 : 1),
+        });
+        root.updateMatrixWorld(true);
+        const floor = soles.map((vertices) => Math.min(...vertices.map((i) => mesh.getVertexPosition(i, p).y)));
+        const base = Math.min(...floor);
+        assert.ok(base > -0.006 && base < 0.019, root.name + ' lost the ground at frame ' + i);
+        // Moss shuffles under his pack. Count a step once the free boot
+        // clears half its ankle height, even with that shorter gait.
+        if (Math.max(...floor) > people[id].boot * 0.0005) support.add(floor.indexOf(base));
+      }
+      assert.equal(support.size, 2, root.name);
     }
   }
 });

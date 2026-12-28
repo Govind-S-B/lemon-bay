@@ -18,9 +18,11 @@ const shoulderQ = new Quaternion(),
 const palmUp = new Quaternion().setFromRotationMatrix(
   new Matrix4().makeBasis(vec(0, 1, 0), vec(0, 0, -1), vec(-1, 0, 0)),
 );
-const handQ = new Quaternion(),
+const neutral = new Quaternion(),
+  handQ = new Quaternion(),
   offset = vec();
 export function grip({ arm, elbow, s, wrist: handJoint, hand }, x, y, z, amount, orientation) {
+  if (amount <= 0) return;
   const upper = -elbow.position.y,
     lower = -handJoint.position.y + (orientation ? 0 : hand);
   wrist.set(x, y, z).sub(arm.position);
@@ -40,6 +42,10 @@ export function grip({ arm, elbow, s, wrist: handJoint, hand }, x, y, z, amount,
   if (orientation) {
     inv.multiplyQuaternions(shoulderQ, elbowQ).invert();
     handJoint.quaternion.slerp(inv.multiply(orientation), amount);
+  } else {
+    // The solver counted the palm as part of the forearm. Cancel
+    // the free wrist swing while the fingers are holding a handle.
+    handJoint.quaternion.slerp(neutral, amount);
   }
 }
 
@@ -51,7 +57,7 @@ export function deliveryProp(body, id) {
     load.visible = false;
     return null;
   }
-  const scale = { mine: 0.799, press: 0.554, drill: 0.513, works: 0.502 }[id];
+  const scale = { mine: 0.703, press: 0.554, drill: 0.513, works: 0.502 }[id];
   product.scale.multiplyScalar(scale);
   if (id === 'press') {
     drum(load, 0x9f5526, 0, -0.017, 0, 0.146, 0.031, 0.157, WOOD, 12, 0.007);
@@ -75,19 +81,24 @@ export function deliveryProp(body, id) {
     // Face the stamped sheaf outwards, clear of the miller's cheek.
     product.rotation.y = 1.29;
   }
+  // Work in the load's local frame so the hands follow the actual
+  // handles through the turn, the pickup and the size fade.
   const gripAt = vec(),
     gripOther = vec();
   // Path of the tied neck of the sack, in the miller's chest frame.
   // The sack swings round his cheek, rolls across the outside of his
   // shoulder and comes to rest behind the right ear.
+  const tie = 0.58 * scale * 0.813;
   const shoulderLift = [
-    [0.052, 0.341, 0.347, -0.037, 0.077],
-    [0.128, 0.382, 0.367, 0.113, 0.019],
-    [0.245, 0.469, 0.324, 0.468, -0.071],
-    [0.329, 0.537, 0.274, 1.029, -0.012],
-    [0.321, 0.506, 0.199, 1.565, 0.011],
-    [0.273, 0.441, 0.173, 1.909, -0.031],
+    [0.052, 0.313, 0.322, -0.037, 0.077],
+    [0.132, 0.334, 0.318, 0.071, 0.014],
+    [0.222, 0.358, 0.263, 0.322, 0.083],
+    [0.298, 0.385, 0.191, 0.911, 0.088],
+    [0.301, 0.397, 0.155, 1.581, 0.029],
+    [0.278, 0.389, 0.163, 1.871, -0.042],
   ];
+  const placeGrip = (target, x, y, z) =>
+    target.set(x, y, z).multiplyScalar(load.scale.x).applyQuaternion(load.quaternion).add(load.position);
   return (arms, carry, lean, sway, reach, bow, settle) => {
     load.visible = carry > 0.012;
     if (!load.visible) return;
@@ -100,10 +111,11 @@ export function deliveryProp(body, id) {
         const lift = smooth(0.097, 0.975, settle);
         const [x, y, z, theta, slant] = spline(shoulderLift, lift * 5);
         load.rotation.set(theta - lean * smooth(0.44, 1, lift), 0, slant);
-        gripAt.set(0, 0.378, 0).applyQuaternion(load.quaternion);
+        gripAt.set(0, tie * carry, 0).applyQuaternion(load.quaternion);
         load.position.set(x, y, z).sub(gripAt);
-        gripOther.set(-0.158, 0.097, -0.054).applyQuaternion(load.quaternion).add(load.position);
-        grip(arms[1], x + 0.048, y - 0.031, z + 0.006, gripWeight);
+        placeGrip(gripAt, 0.069, tie - 0.009, -0.026);
+        placeGrip(gripOther, -0.151, 0.102, -0.061);
+        grip(arms[1], gripAt.x, gripAt.y, gripAt.z, gripWeight);
         // Carry the lower hand out in front of the leather bib before
         // letting it drop back into the walk.
         const letGo = smooth(0.238, 0.503, lift);
@@ -111,34 +123,37 @@ export function deliveryProp(body, id) {
           arms[0],
           mix(gripOther.x, -0.309, letGo),
           mix(gripOther.y, 0.036, letGo),
-          Math.max(gripOther.z, 0.263 - 0.076 * letGo),
+          Math.max(gripOther.z, 0.216 - 0.047 * letGo),
           gripWeight * (1 - smooth(0.454, 0.73, lift)),
         );
         break;
       }
       case 'press': {
-        const y = 0.172 + 0.016 * sway - 0.128 * bow;
+        const y = 0.159 + 0.011 * sway - 0.029 * bow;
         load.rotation.set(-lean - 0.047 * reach, 0.15, 0.023 * sway);
-        load.position.set(-0.201, y, 0.254);
+        load.position.set(-0.203, y, 0.237 - 0.091 * bow);
         handQ.multiplyQuaternions(load.quaternion, palmUp);
-        grip(arms[0], -0.201, y - 0.066, 0.249, gripWeight, handQ);
+        placeGrip(gripAt, 0, -0.064, 0);
+        grip(arms[0], gripAt.x, gripAt.y, gripAt.z, gripWeight, handQ);
         break;
       }
       case 'drill': {
         const angle = -0.242 * reach - 0.058 * bow - lean;
         const y = 0.106 + 0.013 * sway - 0.038 * bow;
         load.rotation.set(angle, -0.246, 0.178 * sway - 0.073);
-        gripAt.set(0, 0.267, 0).applyQuaternion(load.quaternion);
+        gripAt.set(0, 0.267 * carry, 0).applyQuaternion(load.quaternion);
         load.position.set(0.274, y, 0.174).sub(gripAt);
         grip(arms[1], 0.274, y, 0.174, gripWeight);
         break;
       }
       case 'works': {
-        const y = 0.092 - 0.079 * bow;
+        const y = 0.089 - 0.066 * bow;
         load.rotation.set(-lean - 0.019, 0.12 + 0.071 * reach, 0.063 * sway);
-        load.position.set(0, y, 0.294);
-        for (const pair of arms)
-          grip(pair, pair.s * 0.14, y + 0.071 + pair.s * 0.008 * sway, 0.257, gripWeight);
+        load.position.set(0, y, 0.285 - 0.048 * bow);
+        for (const pair of arms) {
+          placeGrip(gripAt, pair.s * 0.148, 0.062, -0.023);
+          grip(pair, gripAt.x, gripAt.y, gripAt.z, gripWeight);
+        }
         break;
       }
     }

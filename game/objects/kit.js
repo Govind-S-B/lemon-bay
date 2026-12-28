@@ -13,6 +13,7 @@ export const WOOD = 1,
   TEXTILE = 10,
   LEATHER = 11,
   FACE = 12,
+  GLOVE = 13,
   CANVAS = 14,
   STONE = 15;
 export const ink = 0x414257,

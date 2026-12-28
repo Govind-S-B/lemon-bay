@@ -52,14 +52,23 @@ export function performanceFor(who, mesh, limbs, goods) {
     runner = id === 'press',
     keeper = id === 'moss';
   const style = walkStyle[id];
-  const salutation = { mine: 9.71, press: 13.1, drill: 10.73, works: 10.17, moss: 6.17, june: 7.98, kit: 14.3 }[
-    id
-  ];
-  const phase = who.arm * 0.73;
+  // Keep each character's original glance and blink rhythm independent
+  // of arm length. The last pair sets how close each hand rests to the belt.
+  const [salutation, phase, leftRest, rightRest] = {
+    mine: [9.71, 134.32, 0.17, 0.93],
+    press: [13.1, 127.02, 0, 0.876],
+    drill: [10.73, 118.99, 0.817, 0],
+    works: [10.17, 123.37, 0.762, 0.762],
+    moss: [6.17, 124.83, 0, 0],
+    june: [7.98, 126.29, 0, 0],
+    kit: [14.3, 122.64, 0, 0],
+  }[id];
   const hair = bone('Plait') || bone('Ponytail'),
     ribbon = bone('Ribbon'),
-    scarf = bone('Knot');
-  const satchel = bone('Satchel'),
+    knot = bone('Knot');
+  const pack = bone('Pack'),
+    purse = bone('Purse'),
+    scarf = bone('Scarf'),
     sash = bone('Sash');
   const restingX = head.position.x;
   const base = head.position.y;
@@ -146,7 +155,7 @@ export function performanceFor(who, mesh, limbs, goods) {
       'YXZ',
     );
     head.position.x = restingX + heave * 0.4;
-    head.position.y = base - (miller ? 0.025 : id === 'moss' ? 0.009 : who.skirt ? 0.027 : 0.017);
+    head.position.y = base - (miller ? 0.023 : keeper ? 0.009 : 0.017);
     hem.rotation.set(-0.085 * walk - 0.104 * bow - 0.041 * idle, -0.038 * pendulum, 0.024 * sway);
     hem.scale.z = 1 + 0.071 * walk + 0.119 * bow;
     if (hair) {
@@ -157,10 +166,15 @@ export function performanceFor(who, mesh, limbs, goods) {
       );
       if (ribbon) ribbon.rotation.set(0.041 + 0.223 * Math.cos(2 * stride) * walk, 0.052, 0.331 * pendulum);
     }
+    if (knot) knot.rotation.set(0.145 * breath + 0.424 * walk + 0.266 * sway, 0.193 * pendulum, 0.15 * breath);
+    // The load lags the turn of the shoulders. Both straps keep the
+    // top of the pack still while the scarf and waist pouch swing free.
+    const trail = walk * Math.sin(2 * stride - 0.92);
+    if (pack) pack.rotation.set(0.037 + 0.043 * trail + 0.044 * walk, 0.047 * pendulum, 0.064 * sway);
+    if (purse) purse.rotation.set(0.137 * pendulum - 0.089, 0.064 * pendulum, 0.105 * sway);
     if (scarf)
-      scarf.rotation.set(0.145 * breath + 0.424 * walk + 0.266 * sway, 0.193 * pendulum, 0.15 * breath);
-    if (satchel) satchel.rotation.set(-0.415 * pendulum - 0.15, 0.129 * pendulum, -0.213 - 0.096 * sway);
-    if (sash) sash.rotation.set(0.349 * pendulum - 0.084, 0.164 * sway, 0.133 * sway - 0.235);
+      scarf.rotation.set(0.093 * breath + 0.372 * walk + 0.154 * trail, 0.14 * pendulum, 0.052 + 0.16 * sway);
+    if (sash) sash.rotation.set(0.249 * pendulum - 0.084, 0.164 * sway, 0.133 * sway - 0.134);
     if (ribbon && !hair)
       ribbon.rotation.set(0.15 * breath + sway * 0.17, 0.079 * pendulum, 0.19 * walk * Math.cos(2 * stride));
     // Glances stay subtle. The whole head leads the look, and both
@@ -183,8 +197,8 @@ export function performanceFor(who, mesh, limbs, goods) {
       step(part, y, walk, stride, perStride, who, hips.position.x);
       // Drive the cloth from the leading knee, before it meets the panel.
       const fold = folds[s < 0 ? 0 : 1];
-      const advance = smooth(0.567, 1.138, -part.thigh.rotation.x);
-      fold.position.z = (who.skirt ? 0.064 : 0.079) * advance;
+      const advance = smooth(0.388, 1.119, -part.thigh.rotation.x);
+      fold.position.z = 0.063 * advance;
       fold.position.y = 0.011 * advance;
       fold.rotation.x = -0.066 * advance;
       const hello = s === waveSide ? wave : 0;
@@ -195,34 +209,29 @@ export function performanceFor(who, mesh, limbs, goods) {
       arm.rotation.set(
         (style.swing + 0.041 * weight) * swing + 0.055 + 0.369 * running + 0.071 * bow,
         0.055 * s,
-        s * (0.212 + 0.023 * breath + 0.038 * walk + 0.109 * running),
+        s * (0.172 + 0.016 * breath + 0.027 * walk + 0.066 * running),
         'ZXY',
       );
-      elbow.rotation.set(mix(-0.251, curl, walk) + roll * swing, 0.024 * s, s * 0.038);
+      elbow.rotation.set(mix(-0.207, curl, walk) + roll * swing, 0.024 * s, s * 0.038);
       const support = runner && s < 0 ? carry : 0;
       const open = hello * (keeper ? 0.33 : 1) + 0.819 * support;
-      fingers.rotation.z = s * (open * 0.382 + 0.637 * clap + 0.172 * idle + 0.102 * walk * (1 - carry));
-      tips.rotation.z = s * (open * 1.897 + 1.228 * clap + 0.068 * idle);
-      thumb.rotation.x = -0.567 * open - 0.237 * clap;
-      tips.scale.z = 1 + 0.205 * open;
+      const relax = Math.min(1, open + clap + 0.148 * idle + 0.085 * walk * (1 - carry));
+      fingers.rotation.z = s * mix(-1.064, -0.037, relax);
+      tips.rotation.z = s * mix(-1.367, -0.052, relax);
+      thumb.rotation.x = -0.617 * open - 0.292 * clap;
+      tips.scale.z = 1 + 0.141 * open;
       wrist.rotation.set(0.117 * swing, 0.126 * s, 0.141 * hello * Math.cos(t * salutation));
 
-      // The left hand steadies the satchel strap, while the right one
-      // stays free for a nod or a greeting. Send the thumb to the clasp.
-      if (keeper && s === -1) grip(part, -0.034, 0.163 + 0.009 * breath, 0.199, 0.943 * (1 - clap));
-      if (miller || id === 'works' || id === 'drill') {
-        const rest = miller ? (s > 0 ? 0.94 : 0.27) : id === 'works' ? 0.918 : s < 0 ? 0.941 : 0;
-        const waist = (who.spread + 4) * 0.001;
-        grip(part, s * waist, 0.059 + 0.013 * ease, waist * 0.691, rest * idle);
+      // Moss steadies the left shoulder strap while he tips his cap.
+      if (keeper && s === -1) grip(part, -0.103, 0.137 + 0.006 * breath, 0.143, 0.986 * (1 - clap));
+      const rest = s < 0 ? leftRest : rightRest;
+      if (rest && idle) {
+        const waist = (who.spread + 26) * 0.001;
+        grip(part, s * waist, 0.037 + 0.012 * ease, 0.079, rest * idle);
       }
-      if (id === 'june' && s < 0) {
-        // Gather one side of the long skirt on the walk.
-        grip(part, -0.179, 0.011 + walk * 0.014, 0.104, 0.919 * (1 - clap));
-      }
-      if (runner && s > 0) grip(part, 0.166, 0.073, 0.122, 0.926 * idle);
 
       if (hello && keeper) {
-        brim.set(0.172, 0.177, 0.147).applyQuaternion(head.quaternion).add(head.position);
+        brim.set(0.167, 0.156, 0.136).applyQuaternion(head.quaternion).add(head.position);
         grip(part, brim.x, brim.y, brim.z, hello);
       } else if (hello) {
         wrist.rotation.x += 0.254 * hello;
@@ -249,7 +258,7 @@ export function performanceFor(who, mesh, limbs, goods) {
       }
       if (clap) {
         const gap = 0.5 + 0.5 * Math.cos(14 * t);
-        grip(part, s * (0.024 + 0.125 * gap), 0.236 + 0.029 * Math.sin(7 * t), 0.264, clap);
+        grip(part, s * (0.024 + 0.125 * gap), 0.189 + 0.023 * Math.sin(7 * t), 0.228, clap);
         wrist.rotation.x -= 0.198 * clap;
       }
     }

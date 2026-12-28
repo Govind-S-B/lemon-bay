@@ -1,6 +1,7 @@
-import { smooth, mix, TAU } from '../../scenery/core.js';
+import { smooth, mix } from '../../scenery/core.js';
 import { TEXTILE, LEATHER, SKIN, GOLD } from '../objects/kit.js';
-import { both, blend, power, section, spot } from './surface.js';
+import { both, blend, section, spot } from './surface.js';
+import { backpack, beltPouch } from './gear.js';
 
 // A fitted outer layer uses the very same sections as the garment below.
 // This keeps a leather strap attached all the way over a curved shoulder.
@@ -49,7 +50,7 @@ function buckle(r, b, x, y, z, w, h) {
   ];
   r.stroke(
     b,
-    0xffac30,
+    0xe4a243,
     GOLD,
     rows.map(([u, v]) => [x + u * w, y + v * h, z - 3 * u * u, 8, 7]),
     [0, 0, 1],
@@ -60,7 +61,7 @@ function buckle(r, b, x, y, z, w, h) {
   );
   r.stroke(
     b,
-    0xffc445,
+    0xfac871,
     GOLD,
     [
       [x - w, y, z - 1, 6],
@@ -75,190 +76,6 @@ function buckle(r, b, x, y, z, w, h) {
     0.608,
   );
 }
-export function millerShirt(r, who, { hips, chest, head, flap, drape }) {
-  const { shirt, skin, hip } = who;
-  const bib = 0x9b4724,
-    strap = 0x8b391c;
-  const shirtRows = [
-    [380, 116, 101, -4, 0, 0.862, 0.764],
-    [449, 157, 128, 0, 0, 0.806, 0.814],
-    [478, 173, 139, 3, 0, 0.806, 0.931],
-    [509, 197, 157, 7, 0, 0.811, 0.963],
-    [542, 187, 151, 10, 0, 0.813, 0.961],
-    [594, 206, 153, 9, 0, 0.801, 1.028],
-    [655, 229, 152, 4, 0, 0.818, 1.01],
-    [702, 236, 142, -4, 0, 0.807, 0.953],
-    [739, 227, 127, -7, 0, 0.792, 1.012],
-    [765, 185, 104, -6, 0, 0.873, 1.04],
-    [782, 125, 85, 1, 0, 0.931, 1.061],
-    [790, 73, 58, 2, 0, 0.9, 0.812],
-  ];
-  const sh = fitted(shirtRows);
-  r.loft(
-    chest,
-    shirt,
-    TEXTILE,
-    shirtRows,
-    (p, u, v, t) => {
-      p[4] = blend(hips, chest, smooth(hip, hip + 83, p[1]));
-      p[1] += 11 * Math.sin(2 * u + 0.021 * p[1]) * (1 - t);
-      return p;
-    },
-    36,
-    3,
-  );
-  r.loft(
-    chest,
-    skin,
-    SKIN,
-    [
-      [671, 82, 88, 21, 0, 0.9, 0.686],
-      [735, 134, 107, 13, 0, 0.911, 0.91],
-      [785, 114, 101, 13, 0, 0.896, 0.977],
-      [856, 103, 91, 14, 0, 0.9, 0.711],
-    ],
-    (p) => {
-      p[4] = blend(chest, head, 0.61 * smooth(764, 846, p[1]));
-      return p;
-    },
-    23,
-    2,
-  );
-  r.patch(chest, skin, SKIN, 16, 12, (u, v) => {
-    const y = 635 + v * 137,
-      x = (2 * u - 1) * (1 + v * 111);
-    const cleft = spot(x, y - 678, 20, 56);
-    return [
-      x,
-      y,
-      sh(x, y) + 5 - 3 * cleft,
-      [0.97 - 0.073 * cleft, 0.91 - 0.149 * cleft, 0.941 - 0.172 * cleft],
-    ];
-  });
-  // Two open collar points, with the underside in shade.
-  for (const s of both) {
-    r.patch(
-      chest,
-      who.cuff,
-      TEXTILE,
-      7,
-      13,
-      (u, v) => {
-        const w = 1 - v;
-        const y = 627 + v * 160 + u * (14 - 45 * v * v);
-        const x = s * (8 + w * 8 + v * 78 + u * (5 + v * 78));
-        return [x, y, sh(x, y) + 9 + u * v * 15 + Math.sin(Math.PI * u) * 6, 0.702 + 0.292 * u + 0.055 * v];
-      },
-      false,
-      s < 0,
-    );
-  }
-
-  const apronRows = [
-    [266, 216, 188, 24, 0, 0.701, 0.875],
-    [279, 213, 183, 22, 0, 0.719, 0.978],
-    [342, 206, 173, 17, 0, 0.715, 1.011],
-    [373, 195, 162, 14, 0, 0.672, 0.949],
-    [416, 164, 139, 9, 0, 0.68, 0.882],
-    [445, 163, 134, 8, 0, 0.751, 0.794],
-    [471, 177, 146, 7, 0, 0.769, 0.826],
-    [511, 206, 172, 10, 0, 0.786, 1.052],
-    [552, 210, 169, 10, 0, 0.776, 0.996],
-    [600, 214, 171, 8, 0, 0.782, 0.988],
-    [609, 200, 166, 7, 0, 0.796, 1.076],
-  ];
-  const width = (y) => 1.051 - 0.388 * smooth(383, 615, y);
-  r.patch(chest, bib, LEATHER, 32, 24, (u, v) => {
-    const y = mix(263, 609, v);
-    const [, w, d, z, , e] = section(apronRows, y);
-    const a = (u * 2 - 1) * width(y);
-    const t = power(Math.sin(a), e);
-    const fold = 6 * spot(t + 0.31, y - 421, 0.41, 37) - 5 * spot(t - 0.45, y - 391, 0.49, 21);
-    const q = spot(t - 0.33, y - 283, 0.33, 36);
-    const light =
-      0.935 + 0.158 * v - 0.15 * spot(t, y - 409, 0.82, 33) - 0.073 * Math.cos(a * 7) * Math.max(0, 1 - 2 * v);
-    return [
-      w * t,
-      y + 19 * t * t - 6 * Math.cos(3 * a) + 8 * t * (1 - v),
-      z + d * power(Math.cos(a), e) + fold,
-      [light, light + 0.179 * q, light + 0.491 * q],
-      y < hip
-        ? [hips, flap, smooth(hip + 8, 353, y), drape[t > 0 ? 1 : 0], smooth(0, 0.35, Math.abs(t))]
-        : blend(hips, chest, smooth(448, 520, y)),
-    ];
-  });
-  r.loft(
-    hips,
-    0x613128,
-    LEATHER,
-    [
-      [395, 152, 134, 6, 0, 0.8, 0.724],
-      [402, 178, 163, 10, 0, 0.774, 0.849],
-      [419, 181, 164, 10, 0, 0.779, 0.967],
-      [462, 189, 173, 7, 0, 0.775, 1.046],
-      [476, 193, 179, 7, 0, 0.776, 1.033],
-      [481, 161, 134, 8, 0, 0.782, 0.847],
-    ],
-    (p) => {
-      p[1] += p[0] * 0.043;
-      return p;
-    },
-    30,
-    2,
-  );
-  buckle(r, hips, 6, 436, 195, 44, 27);
-  for (const s of both) {
-    r.stroke(
-      chest,
-      strap,
-      LEATHER,
-      [
-        [s * 121, 578, 149, 14, 3],
-        [s * 120, 594, 169, 21, 8],
-        [s * 126, 646, 150, 19, 7],
-        [s * 136, 718, 124, 19, 8],
-        [s * 137, 758, 83, 20, 8],
-        [s * 136, 778, 17, 20, 8],
-        [s * 129, 775, -64, 21, 8],
-        [s * 115, 763, -98, 21, 8],
-        [s * 105, 748, -131, 21, 8],
-        [s * 91, 701, -151, 21, 8],
-        [s * 20, 626, -156, 20, 8],
-        [s * -55, 556, -155, 19, 7],
-        [s * -117, 495, -116, 20, 8],
-        [s * -131, 463, -81, 16, 5],
-      ].map(([x, y, z, w, d]) => [x, y, z, d, w]),
-      [1, 0, 0],
-      undefined,
-      12,
-      3,
-      0.572,
-    );
-    stud(r, chest, 0xffbf4b, s * 121, 601, 177, 12);
-  }
-  // Stamp pressed into the hide. Leave the folds around it uninterrupted.
-  r.stroke(chest, 0xe79039, TEXTILE, [
-    [-30, 503, 179, 2],
-    [-4, 538, 183, 4],
-    [14, 559, 181, 2],
-  ]);
-  for (const s of both)
-    for (let i = 0; i < 3; i++) {
-      const x = -16 + i * 12,
-        y = 524 + i * 15;
-      r.stroke(
-        chest,
-        0xef9a41,
-        TEXTILE,
-        [
-          [x, y, 181, 1],
-          [x + 8 + s * 9, y + 10 - 7 * s, 183, 5, 3],
-          [x + 17 + 14 * s, y + 17 - 12 * s, 180, 1, 1],
-        ].map(([a, b, d, w, h]) => [a, b, d, w, h || 1]),
-      );
-    }
-}
-
 function neck(r, who, { chest, head }, size) {
   const y = who.shoulder;
   const end = who.eyeY - 49;
@@ -284,7 +101,7 @@ function neck(r, who, { chest, head }, size) {
 
 // Join the two upper trouser legs under the belt. The hem of a shirt
 // sits in the waistband and is free to turn with the shoulders.
-export function breeches(r, who, hips) {
+function breeches(r, who, hips) {
   const { leg: f, stance, hip: h } = who;
   const w = stance + 64 * f;
   r.loft(
@@ -308,513 +125,615 @@ export function breeches(r, who, hips) {
   );
 }
 
-export function runnerShirt(r, who, parts) {
-  const { chest, hips } = parts;
-  const vest = 0x107e60;
-  neck(r, who, parts, 61);
-  const tunic = [
-    [411, 103, 85, -3, 0, 0.812, 0.726],
-    [432, 126, 102, 0, 0, 0.784, 0.873],
-    [456, 132, 104, 0, 0, 0.812, 0.911],
-    [481, 140, 113, 0, 0, 0.819, 0.981],
-    [517, 131, 105, 0, 0, 0.808, 0.971],
-    [567, 148, 117, 3, 0, 0.8, 1.01],
-    [647, 161, 118, 2, 0, 0.807, 1.02],
-    [688, 153, 105, 1, 0, 0.833, 0.98],
-    [714, 133, 95, 0, 0, 0.853, 0.966],
-    [736, 79, 74, 3, 0, 0.807, 0.99],
-    [747, 49, 49, 0, 0, 0.902, 0.83],
+// Use one pattern for all fitted layers. Every seam, shoulder strap and
+// panel follows the same blend across the waist when the spine turns.
+function jacket(r, who, { chest, hips }) {
+  const { hip, shoulder, spread: w, coat, id } = who;
+  const y = hip + 44;
+  const stocky = id === 'mine' || id === 'works' || id === 'moss';
+  const d = w * (stocky ? 0.843 : 0.826);
+  const a = w * (stocky ? 0.965 : 0.913);
+  const rows = [
+    [hip - 19, a * 0.93, d * 0.897, -4, 0, 0.752, 0.71],
+    [hip + 8, a * 1.042, d * 0.996, -3, 0, 0.752, 0.807],
+    [y, a, d * 0.947, 0, 0, 0.736, 0.865],
+    [y + 27, a * 1.037, d * 1.026, 0, 0, 0.742, 0.932],
+    [y + 40, a * 1.019, d * 0.992, 1, 0, 0.761, 0.973],
+    [shoulder - 78, w * 1.097, d * 1.071, 4, 0, 0.784, 1.045],
+    [shoulder - 23, w * 1.124, d * 1.031, 3, 0, 0.801, 1.03],
+    [shoulder + 17, w * 1.092, d * 0.936, 0, 0, 0.817, 0.962],
+    [shoulder + 42, w * 0.915, d * 0.797, 0, 0, 0.869, 0.888],
+    [shoulder + 58, w * 0.635, d * 0.625, 0, 0, 0.915, 0.783],
+    [shoulder + 60, 4, 3, 0, 0, 0.921, 0.64],
   ];
-  function shirt(p) {
-    p[4] = blend(hips, chest, smooth(408, 508, p[1]));
-    p[1] += p[0] * 0.121 * (1 - smooth(453, 517, p[1]));
-    return p;
-  }
-  r.loft(chest, who.shirt, TEXTILE, tunic, shirt, 24, 3);
-  // The edging and the split front share the same curve over the chest.
-  function panel(u, v, lift = 1) {
-    const y = mix(439, 736, v);
-    const [, w, d, z, , e] = section(tunic, y);
-    const gap = 0.311 + 0.348 * v - 0.057 * Math.sin(4.74 * v);
-    const a = gap + (TAU - 2 * gap) * u;
-    const k = 1.074 + 0.032 * Math.cos(a * 2) - 0.106 * smooth(0, 0.13, 0.13 - v);
-    const trim = 0.089 * (1 - smooth(0.016, 0.093, Math.min(u, 1 - u)));
-    return shirt([
-      (w + 4) * k * power(Math.sin(a), e),
-      y,
-      z + (d + 5) * k * power(Math.cos(a), e) + lift,
-      0.912 + 0.092 * v + trim,
-      chest,
-    ]);
-  }
-  r.patch(chest, vest, TEXTILE, 36, 26, (u, v) => panel(u, v));
-  for (const side of both)
-    r.patch(
-      chest,
-      0x48b58b,
-      TEXTILE,
-      4,
-      26,
-      (u, v) => panel(side > 0 ? u * 0.017 : 1 - u * 0.017, v, 3.7),
-      false,
-      side < 0,
-    );
-
-  const belt = 0x6d3324;
-  r.loft(
-    hips,
-    belt,
-    LEATHER,
-    [
-      [397, 119, 98, 0, 0, 0.771, 0.713],
-      [404, 145, 121, 0, 0, 0.774, 0.92],
-      [449, 151, 128, 0, 0, 0.788, 1.061],
-      [463, 139, 116, 1, 0, 0.843, 0.92],
-    ],
-    (p) => {
-      p[1] += p[0] * 0.117;
-      return p;
-    },
-  );
-  buckle(r, hips, -11, 429, 133, 31, 18);
-
-  // Two wide folds of cloth gather below the ear. The forked ends lie
-  // across the vest instead of standing upright like a medal.
-  const silk = 0xffcb2d;
+  const tilt = (v) => blend(hips, chest, smooth(y + 14, y + 96, v));
+  const fit = fitted(rows);
   r.loft(
     chest,
-    silk,
+    coat,
     TEXTILE,
-    [
-      [672, 89, 99, 4, 0, 0.892, 0.681],
-      [681, 121, 124, 6, 0, 0.861, 0.902],
-      [711, 136, 125, 2, 0, 0.815, 1],
-      [727, 123, 107, 4, 0, 0.826, 0.973],
-      [759, 99, 91, 7, 0, 0.832, 1.037],
-      [768, 71, 73, 6, 0, 0.823, 0.871],
-    ],
+    rows,
     (p, u, v, t) => {
-      p[1] -= (1 - t) * (Math.pow(Math.max(0, v), 3) * (41 + u * 38) + u * 22);
-      p[2] += Math.max(0, v) ** 3 * (t - 0.61) ** 2 * 73;
-      return p;
-    },
-    31,
-  );
-  r.stroke(
-    chest,
-    0xf69316,
-    TEXTILE,
-    [
-      [61, 674, 107, 5, 3],
-      [92, 647, 123, 21, 15],
-      [105, 605, 117, 27, 12],
-      [117, 561, 101, 19, 7],
-      [111, 549, 96, 1, 1],
-    ],
-    [0, 0, 1],
-    undefined,
-    12,
-    3,
-    0.71,
-  );
-  r.stroke(
-    chest,
-    0xffc11a,
-    TEXTILE,
-    [
-      [71, 676, 119, 9, 8],
-      [69, 636, 141, 24, 16],
-      [54, 593, 143, 19, 10],
-      [43, 567, 139, 4, 2],
-      [38, 559, 130, 1, 1],
-    ],
-    [0, 0, 1],
-    undefined,
-    12,
-    3,
-    0.76,
-  );
-  r.stroke(
-    chest,
-    0xffac17,
-    TEXTILE,
-    [
-      [53, 646, 119, 7, 8],
-      [61, 652, 137, 21, 16],
-      [83, 661, 133, 23, 19],
-      [101, 671, 108, 11, 9],
-      [103, 676, 93, 4, 3],
-    ],
-    [0, 0, 1],
-    undefined,
-    12,
-    3,
-    0.764,
-  );
-}
-
-export function keeperShirt(r, who, parts) {
-  const { chest, hips } = parts;
-  neck(r, who, parts, 86);
-  r.loft(
-    chest,
-    who.shirt,
-    TEXTILE,
-    [
-      [397, 119, 106, 1, 0, 0.834, 0.73],
-      [411, 147, 131, 5, 0, 0.813, 0.896],
-      [436, 152, 133, 7, 0, 0.817, 0.911],
-      [451, 156, 143, 14, 0, 0.823, 0.96],
-      [496, 172, 153, 14, 0, 0.837, 1.025],
-      [565, 173, 146, 13, 0, 0.9, 0.976],
-      [641, 179, 141, 11, 0, 0.863, 1],
-      [692, 168, 116, 5, 0, 0.878, 1.022],
-      [717, 111, 92, 8, 0, 0.8, 1.036],
-      [724, 83, 74, 11, 0, 0.838, 0.86],
-    ],
-    (p) => {
-      p[4] = blend(hips, chest, smooth(389, 477, p[1]));
-      return p;
-    },
-    27,
-    2,
-  );
-  r.loft(
-    hips,
-    0x73412b,
-    LEATHER,
-    [
-      [386, 136, 113, -1, 0, 0.756, 0.716],
-      [391, 161, 135, 2, 0, 0.769, 0.899],
-      [436, 165, 146, 6, 0, 0.776, 1.017],
-      [445, 151, 122, 5, 0, 0.771, 0.846],
-    ],
-    (p) => {
-      p[1] += 0.083 * p[0];
-      return p;
-    },
-  );
-  buckle(r, hips, 27, 420, 152, 29, 15);
-  r.loft(
-    chest,
-    0x1d666a,
-    TEXTILE,
-    [
-      [596, 124, 126, 15, 0, 0.821, 0.733],
-      [627, 164, 143, 15, 0, 0.82, 0.903],
-      [686, 185, 152, 17, 0, 0.861, 1],
-      [705, 164, 129, 16, 0, 0.799, 1.08],
-      [745, 131, 115, 11, 0, 0.828, 0.972],
-      [759, 85, 84, 13, 0, 0.849, 0.812],
-    ],
-    (p, u, v, t) => {
-      p[1] += 39 * u * (1 - t) - 43 * Math.max(0, v) ** 4 * (1 - t);
-      return p;
-    },
-    26,
-    2,
-  );
-  const strap = 0x633421;
-  r.stroke(
-    chest,
-    strap,
-    LEATHER,
-    [
-      [-171, 383, 51, 13, 4],
-      [-143, 437, 105, 21, 8],
-      [-92, 471, 153, 21, 8],
-      [-39, 532, 177, 21, 8],
-      [11, 584, 177, 21, 8],
-      [61, 639, 180, 21, 8],
-      [107, 686, 163, 21, 8],
-      [132, 726, 91, 21, 9],
-      [139, 736, 22, 21, 9],
-      [125, 722, -86, 21, 9],
-      [98, 690, -130, 21, 8],
-      [37, 634, -149, 21, 8],
-      [-47, 541, -147, 21, 8],
-      [-118, 460, -97, 21, 8],
-      [-151, 382, -69, 19, 6],
-    ],
-    [0, 0, 1],
-    undefined,
-    10,
-    3,
-    0.563,
-  );
-  stud(r, chest, 0xffae35, 19, 593, 188, 14);
-  const pack = r.bone('Satchel', hips, -143, 431, -64);
-  r.loft(pack, 0x99471f, LEATHER, [
-    [262, 44, 76, -37, -139, 0.601, 0.683],
-    [281, 66, 109, -41, -143, 0.61, 0.951],
-    [391, 62, 112, -41, -156, 0.603, 1],
-    [410, 48, 104, -41, -156, 0.71, 0.805],
-    [411, 8, 6, -36, -153, 0.712, 0.731],
-  ]);
-  r.loft(pack, 0xbf662c, LEATHER, [
-    [337, 43, 83, -41, -172, 0.61, 0.642],
-    [344, 61, 118, -43, -172, 0.577, 0.947],
-    [405, 61, 118, -47, -151, 0.613, 1.017],
-    [414, 37, 79, -41, -149, 0.643, 0.947],
-    [419, 1, 1, -35, -153, 0.673, 0.89],
-  ]);
-  stud(r, pack, 0xffae35, -232, 358, -42, 13);
-}
-
-// Cross sections for the four dresses. Poppy's carries the weight low in
-// the hips, Viola's is split by a waist sash, June's flows down to the
-// boots, Kit's is shorter with an asymmetric flared hem.
-const cuts = {
-  drill: {
-    waist: 493,
-    radius: 100,
-    shoulders: 142,
-    ease: 114,
-    skirt: 201,
-    hem: 194,
-    shade: 0x11666c,
-    trim: 0xffc24b,
-  },
-  works: {
-    waist: 463,
-    radius: 145,
-    shoulders: 169,
-    ease: 153,
-    skirt: 231,
-    hem: 173,
-    shade: 0x21324b,
-    trim: 0xcd3925,
-  },
-  june: {
-    waist: 511,
-    radius: 92,
-    shoulders: 132,
-    ease: 102,
-    skirt: 207,
-    hem: 137,
-    shade: 0x314586,
-    trim: 0xfcc661,
-  },
-  kit: {
-    waist: 478,
-    radius: 111,
-    shoulders: 133,
-    ease: 113,
-    skirt: 181,
-    hem: 228,
-    shade: 0x9c2923,
-    trim: 0xffeab9,
-  },
-};
-export function dress(r, who, parts) {
-  const { chest, hips, flap, drape } = parts;
-  const { id, shoulder: y, hip, sash } = who;
-  const { waist: w, radius: h, shoulders: b, ease: d, skirt: a, hem, shade, trim } = cuts[id];
-  const baker = id === 'works',
-    long = id === 'june',
-    farm = id === 'drill';
-  const bodice = baker ? who.shirt : who.skirt;
-  neck(r, who, parts, baker ? 66 : 51);
-  const top = [
-    [w - 32, h * 0.91, h * 0.791, 3, 0, 0.846, 0.714],
-    [w - 4, h, h * 0.901, 1, 0, 0.84, 0.913],
-    [w + 28, h * 0.984, h * 0.879, 2, 0, 0.858, 0.991],
-    [w + 64, h * 1.061, h * 0.933, 6, 0, 0.864, 1],
-    [y - 79, b * 0.945, d, 11, 0, 0.929, 1],
-    [y - 41, b, d, 11, 0, 0.919, 1.02],
-    [y - 8, b * 0.957, d * 0.863, 3, 0, 0.91, 0.977],
-    [y + 31, b * 0.883, d * 0.76, 0, 0, 0.873, 1],
-    [y + 52, b * 0.541, d * 0.592, 0, 0, 0.817, 0.957],
-    [y + 58, b * 0.387, d * 0.42, 0, 0, 0.922, 0.823],
-  ];
-  r.loft(
-    chest,
-    bodice,
-    TEXTILE,
-    top,
-    (p) => {
-      p[4] = blend(hips, chest, smooth(w - 56, w + 37, p[1]));
-      return p;
-    },
-    27,
-    2,
-  );
-  const panel = fitted(top);
-  if (long) {
-    // A wrap dress with a diagonal lapel and a clasp high on the left.
-    r.patch(chest, 0x2a4b97, TEXTILE, 19, 25, (u, v) => {
-      const x = mix(-65, 78, v) + u * mix(118, 56, v) * (1 - 0.5 * v);
-      const m = mix(w + 14, y + 45, v) - u * v * 37;
-      return [x, m, panel(x, m) + 6, 0.91 + 0.12 * v];
-    });
-    for (const s of both) {
-      const start = s === 1 ? w + 8 : w + 93;
-      const seam = Array.from({ length: 9 }, (_, j) => {
-        const v = j / 8;
-        const m = mix(start, y + 42, v);
-        const x = s * (mix(s === 1 ? -61 : 6, 64, v) + 14 * Math.sin(v * Math.PI));
-        return [x, m, panel(x, m) + 7, v * 6 + 4, 4];
-      });
-      r.stroke(chest, s > 0 ? 0xf6b534 : 0x417cce, TEXTILE, seam);
-    }
-    stud(r, chest, 0xffce56, 53, y - 38, panel(53, y - 38) + 14, 16);
-    stud(r, chest, 0x23b6c1, 53, y - 38, panel(53, y - 38) + 21, 9);
-  } else if (id === 'kit') {
-    // Soft cream sailor collar, buttoned to the red tunic.
-    for (const s of both) {
-      r.patch(
-        chest,
-        who.shirt,
-        TEXTILE,
-        10,
-        17,
-        (u, v) => {
-          const x = s * (v * (49 + 51 * u) - 8 + u * 32);
-          const m = y - 62 + v * 99 + u * (27 - v * 63);
-          return [x, m, panel(x, m) + 8 + 5 * Math.sin(u * Math.PI), 1 - 0.17 * u * u];
-        },
-        false,
-        s < 0,
-      );
-    }
-    for (const m of [y - 82, y - 124]) stud(r, chest, 0xffbe26, 0, m, panel(0, m) + 6, 10);
-  } else if (farm) {
-    // Underblouse showing between the two shaped lapels.
-    r.patch(chest, who.shirt, TEXTILE, 18, 14, (u, v) => {
-      const x = (2 * u - 1) * (2 + v * 77);
-      const offset = 111;
-      const m = y - offset + v * (offset + 54) - u * (1 - u) * v ** 4 * 77;
-      return [x, m, panel(x, m) + 6 + 0.7 * Math.cos(24 * u), 0.836 + 0.15 * v + 0.044 * Math.cos(19 * u)];
-    });
-    for (const s of both) {
-      const path = Array.from({ length: 8 }, (_, i) => {
-        const v = i / 7;
-        const x = s * (3 + v * 80);
-        const m = y - 119 + v * 163;
-        return [x, m, panel(x, m) + 6, v * 9 + 4, v * 5 + 3];
-      });
-      r.stroke(chest, 0x1ba097, TEXTILE, path);
-    }
-    stud(r, chest, 0xffbd29, 0, y - 106, d + 17, 10);
-  } else {
-    for (const s of both) {
-      r.stroke(
-        chest,
-        0xffecbf,
-        TEXTILE,
-        [
-          [s * 91, 592, 147, 11, 7],
-          [s * 97, 637, 152, 19, 8],
-          [s * 93, 686, 116, 19, 9],
-          [s * 81, 709, 87, 18, 9],
-          [s * 72, 724, 34, 16, 8],
-          [s * 72, 724, -19, 16, 7],
-          [s * 81, 715, -74, 18, 8],
-          [s * 94, 677, -126, 19, 8],
-          [s * 81, 592, -149, 19, 7],
-          [s * 68, 523, -141, 19, 9],
-          [s * 69, 468, -122, 19, 8],
-        ].map(([x, m, z, w, h]) => [x, m, z, h, w]),
-        [1, 0, 0],
-        undefined,
-        12,
-        3,
-        0.639,
-      );
-    }
-    r.patch(chest, 0xffe7bb, TEXTILE, 22, 16, (u, v) => {
-      const x = (2 * u - 1) * (128 - v * 18),
-        m = mix(w - 6, y - 36, v) - 11 * Math.cos(7 * u) * v;
-      return [x, m, panel(x, m) + 11, 1, blend(hips, chest, smooth(w - 56, w + 37, m))];
-    });
-    for (const s of both) stud(r, chest, 0xffaa25, s * 91, y - 57, 155, 12);
-  }
-  const skirt = [
-    [hem - 4, a * 0.88, 182, 7],
-    [hem + 3, a * 0.984, 197, 7],
-    [hem + 13, a, 205, 7],
-    [hem + 68, a * 0.942, 189, 7],
-    [(hem + w) * 0.5, a * 0.849, 164, 0],
-    [w - 68, h * 1.219, h * 1.107 + 14, -7],
-    [w - 31, h * 1.097, h * 0.957 + 8, 0],
-    [w + 4, h * 0.98, h * 0.84, 0],
-  ];
-  function cloth(angle, v, thickness = 0) {
-    const [y, w, h, z] = section(skirt, mix(hem - 4, skirt.at(-1)[0], v));
-    const q = Math.sin(angle),
-      front = Math.cos(angle);
-    const roll = angle * 8 + 0.57 * v;
-    const fade = (1 - v) ** 1.66;
-    const flounce = fade * (Math.cos(roll) * 0.044 + 0.011 * Math.sin(3 * roll + 0.37));
-    const radius = 1 + flounce;
-    const x = (w * radius + thickness) * power(q, 0.931);
-    const depth = (h * radius + thickness) * power(front, 0.878) + 9 * fade * front;
-    const e = spot(v - 0.018, 0, 0.021, 2);
-    const light = 0.959 + flounce * 1.921 - 0.217 * e - 0.176 * smooth(0.798, 0.99, v);
-    const rise = (long ? 16 : 11) * Math.sin(angle * 4 + 0.86) + 11 * front + q * (farm ? 17 : 6);
-    const f = smooth(hip + 14, hip - 101, y);
-    const tug = (0.35 + 0.65 * smooth(-0.26, 0.71, front)) * smooth(0, 0.49, Math.abs(q));
-    const driver = drape[q >= 0 ? 1 : 0];
-    // Keep the centre seam attached to the hem bone on both sides.
-    const join = y > hip ? blend(hips, chest, smooth(hip + 8, w + 51, y)) : [hips, flap, f, driver, tug];
-    return [x, y + fade * rise, z + depth, light, join];
-  }
-  r.patch(hips, who.skirt, TEXTILE, 36, 24, (u, v) => cloth(TAU * u, v), true);
-  for (const [v, color, height] of [
-    [0.032, shade, 0.038],
-    [0.072, trim, 0.024],
-  ]) {
-    r.patch(hips, color, TEXTILE, 36, 3, (u, t) => cloth(u * TAU, v + t * height, 3.44), true);
-  }
-  if (baker) {
-    r.patch(hips, 0xffebc9, TEXTILE, 24, 22, (u, t) => {
-      const v = mix(0.139 + 0.077 * (2 * u - 1) ** 4, 1, t);
-      return cloth((2 * u - 1) * mix(1.227, 0.969, t), v, 13);
-    });
-  }
-  const beltSize = baker ? 28 : 21;
-  const beltWidth = h * 1.127,
-    beltDepth = h * 1.031;
-  r.loft(
-    hips,
-    baker ? 0xf7ce9f : sash,
-    TEXTILE,
-    [
-      [w - beltSize - 2, h, h * 0.9, 0, 0, 0.857, 0.671],
-      [w - beltSize, beltWidth, beltDepth, 0, 0, 0.837, 0.894],
-      [w + 1, beltWidth * 1.023, beltDepth * 1.023, 2, 0, 0.898, 1.02],
-      [w + beltSize, beltWidth, beltDepth, 3, 0, 0.894, 1],
-      [w + beltSize + 3, h * 0.93, h * 0.83, 3, 0, 0.876, 0.843],
-    ],
-    (p, u) => {
-      p[1] += u * (long ? 17 : -11);
-      p[4] = blend(hips, chest, smooth(hip + 12, w + 63, p[1]));
+      const sideSeam = smooth(0.836, 0.981, Math.abs(u));
+      p[3] *= 1 - 0.133 * sideSeam - 0.114 * spot(u - 0.682, v - 0.823, 0.132, 0.31);
+      p[4] = tilt(p[1]);
+      p[1] += 7 * u * Math.sin(13 * t) * smooth(0.226, 0.673, t);
       return p;
     },
     24,
     2,
   );
-  if (farm || long) {
-    const k = r.bone('Sash', hips, -h, w, 42);
+  return { w, d, a, y, tilt, fit };
+}
+
+// The lower panels pull forward independently with each knee. A notch
+// opens between the two points of June's coat without splitting the belt.
+function tails(r, who, { hips, flap, drape }, { w, d, a, y }) {
+  const { id, hip } = who;
+  const front = id === 'works' || id === 'mine';
+  const length = { june: 99, drill: 76, moss: 33, press: 16, works: 24, mine: 22, kit: 12 }[id];
+  const panel = {
+    june: { split: 48, slope: 12, ease: 26, trim: 0xe9a44a },
+    drill: { split: 29, slope: -17, ease: 18, trim: 0xb6b945 },
+  }[id] || { split: 0, slope: 4, ease: 7 };
+  const flare = panel.split ? 1.307 : 1.155;
+  const bottom = hip - length;
+  const rows = [
+    [bottom + 7, w * (flare - 0.137), d * 1.049, 0, 0, 0.741, 0.494],
+    [bottom, w * (flare - 0.05), d * 1.177, 0, 0, 0.731, 0.792],
+    [bottom + 4, w * flare, d * 1.212, 0, 0, 0.731, 0.984],
+    [bottom + 15, w * (flare - 0.017), d * 1.195, 0, 0, 0.735, 1.022],
+    [mix(bottom + 15, y, 0.573), mix(w * flare, a, 0.55), d * 1.104, -2, 0, 0.746, 0.951],
+    [y - 11, a * 1.045, d * 1.006, -1, 0, 0.737, 0.86],
+    [y + 5, a * 0.985, d * 0.957, 0, 0, 0.738, 0.76],
+  ];
+  const fall = (p, u, v, t, angle) => {
+    const f = 1 - smooth(0.29, 0.91, t);
+    const notch =
+      id === 'june' ? spot(u + 0.067, v - 1, 0.187, 0.52) : spot(u - 0.691, v - 0.755, 0.206, 0.475);
+    const pleat = Math.sin(angle * 5 - 0.374);
+    p[1] += f * (panel.split * notch + panel.slope * u - 6 * pleat);
+    p[0] += 7 * u * pleat * f;
+    p[2] += (5 * pleat + panel.ease) * v * f;
+    if (front) p[2] -= (1 - smooth(0.325, 0.988, t)) * 47 * smooth(0.245, 0.798, v);
+    p[3] *= 1 - f * ((panel.split ? notch * 0.29 : 0) + pleat * 0.053);
+    const pull = smooth(y - 17, bottom + 16, p[1]) * (front ? 1 - smooth(0.02, 0.384, v) : 1);
+    p[4] = [
+      hips,
+      flap,
+      pull,
+      drape[u > 0 ? 1 : 0],
+      smooth(-0.05, 0.834, v) * smooth(0.001, 0.427, Math.abs(u)),
+    ];
+    return p;
+  };
+  r.loft(hips, who.coat, TEXTILE, rows, fall, 32, 2);
+  if (panel.trim) {
+    r.loft(
+      hips,
+      panel.trim,
+      TEXTILE,
+      [rows[2], rows[3]],
+      (p, u, v, t, angle) => {
+        p[0] += 1.7 * u;
+        p[2] += 1.7 * v;
+        return fall(p, u, v, 0.322 + 0.141 * t, angle);
+      },
+      32,
+      2,
+    );
+  }
+  if (!front) return;
+  // A leather mill apron and a separate, longer linen bakery apron.
+  const oven = id === 'works';
+  const lengthApron = oven ? 139 : 101;
+  const edge = hip - lengthApron;
+  const cloth = oven ? 0xffe7b3 : who.hide;
+  function apron(u, t, extra = 0) {
+    const k = 2 * u - 1;
+    // Let the curved sides wrap around the thighs. Split the apron
+    // between both folds so the centre lifts with either leading knee.
+    const wrap = k ** 8 * (1 - t);
+    const wide = mix(1.036, 0.783, t);
+    const x = k * w * (wide + 0.091 * wrap);
+    const end = edge + 13 * k ** 4 + 14 * k ** 12 + 8 * k;
+    const h = mix(end, y, t);
+    const arc = mix(oven ? 1.334 : 1.244, 1.005, t ** 2.285) - 0.242 * k * k - 0.409 * wrap;
+    const z = d * arc + 2.8 * Math.sin(8 * k) * (1 - t) + extra;
+    const pull = (1 - smooth(hip - 57, y - 10, h)) * (1 - 0.315 * wrap);
+    return [
+      x,
+      h,
+      z,
+      0.99 - 0.135 * k * k - 0.182 * t ** 4 - 0.092 * smooth(0.035, 0, t),
+      [hips, drape[0], pull, drape[1], smooth(-0.513, 0.513, k)],
+    ];
+  }
+  const material = oven ? TEXTILE : LEATHER;
+  r.patch(hips, cloth, material, 22, 10, (u, t) => apron(u, t));
+  r.patch(
+    hips,
+    cloth,
+    material,
+    22,
+    2,
+    (u, t) => {
+      const p = apron(u, 0, -6 * t);
+      p[1] -= 2 * Math.sin(Math.PI * t);
+      p[3] *= 0.785;
+      return p;
+    },
+    false,
+    true,
+  );
+  // Turn the raw edges under along the sides and into the bottom hem.
+  for (const side of both) {
+    r.patch(
+      hips,
+      cloth,
+      material,
+      2,
+      10,
+      (u, t) => {
+        const p = apron(side > 0 ? 1 : 0, t, -6 * u);
+        p[0] += side * 2 * Math.sin(Math.PI * u);
+        p[3] *= 0.87;
+        return p;
+      },
+      false,
+      side < 0,
+    );
+  }
+  if (oven) r.patch(hips, 0xb44432, TEXTILE, 22, 2, (u, t) => apron(u, 0.068 + 0.047 * t, 2.4));
+}
+
+// Lay a piece of cloth over the curved front of the jacket. The profile
+// is given in fractions of the person's shoulder width.
+function chestPiece(r, chest, { fit, tilt, w, y }, color, finish, shape, offset = 7) {
+  r.patch(chest, color, finish, 16, 14, (u, t) => {
+    const [x, h] = shape(u, t);
+    const depth = fit(x * w, h) + offset + 2.8 * Math.sin(u * Math.PI);
+    return [x * w, h, depth, 1.016 - 0.184 * Math.abs(2 * u - 1) ** 6 - 0.151 * smooth(y + 44, y, h), tilt(h)];
+  });
+}
+
+function bodice(r, who, { chest }, cut) {
+  const { id, shoulder, shirt, hide } = who;
+  const { y, fit, w, tilt } = cut;
+  const oven = id === 'works',
+    miller = id === 'mine';
+  if (oven || miller) {
+    const cloth = oven ? 0xffe5b7 : hide;
+    const finish = oven ? TEXTILE : LEATHER;
+    const top = shoulder - (oven ? 66 : 52);
+    chestPiece(r, chest, cut, cloth, finish, (u, t) => {
+      const k = u * 2 - 1;
+      return [k * mix(0.766, 0.585, t), mix(y, top + 6 * k * k, t)];
+    });
+    // The straps return across the back to opposite sides of the belt.
     for (const s of both) {
+      const x = s * w * 0.467;
+      const z = fit(x, top);
       r.stroke(
-        k,
-        sash,
-        TEXTILE,
+        chest,
+        cloth,
+        finish,
         [
-          [-h + 15, w + 7, 45, 9, 6],
-          [-h - 8, w - 18, 36, 24, 18],
-          [-h - 27, w - 59, 36 + s * 18, 23, 14],
-          [-h - 51, w - 108, 24 + s * 52, 26, 13],
-          [-h - 68, w - 146 + s * 26, 30 + s * 65, 16, 8],
-          [-h - 69, w - 148 + s * 26, 30 + s * 65, 0.4, 0.4],
+          [x, top - 16, z + 9, 14, 6],
+          [x, top + 6, z + 9, 15, 8],
+          [s * w * 0.591, shoulder - 32, fit(s * w * 0.591, shoulder - 32) + 12, 15, 7],
+          [s * w * 0.641, shoulder + 10, fit(s * w * 0.641, shoulder + 10) + 9, 14, 7],
+          [s * w * 0.626, shoulder + 42, fit(s * w * 0.626, shoulder + 42) + 4, 13, 6],
+          [s * w * 0.592, shoulder + 49, 3, 12, 4],
         ],
-        [1, 0, 0],
+        [0, 0, 1],
         undefined,
         10,
+        3,
+        0.481,
+      );
+      stud(r, chest, 0xe89f39, x, top - 7, z + 16, 8.7);
+      r.patch(
+        chest,
+        cloth,
+        finish,
+        6,
+        16,
+        (u, t) => {
+          const h = mix(y, shoulder + 49, t);
+          const a = mix(-0.733, 0.595, t);
+          const x = w * s * a + (u - 0.5) * 31;
+          return [x, h, fit(x, h, -1) - 5 - (s > 0 ? 3 : 0), 0.948 - 0.157 * Math.abs(u * 2 - 1) ** 3, tilt(h)];
+        },
+        false,
+        true,
+      );
+    }
+    if (miller) {
+      // A little barley stamp in the leather, directly above the buckle.
+      const ear = (x, a) => [x, y + a + 25, fit(x, y + a + 25) + 13];
+      const stamp = (p) => {
+        p[4] = tilt(p[1]);
+        return p;
+      };
+      r.stroke(
+        chest,
+        0xe3a352,
+        TEXTILE,
+        [
+          [...ear(-21, 36), 1.5],
+          [...ear(17, 75), 2],
+        ],
+        undefined,
+        stamp,
+        6,
         2,
-        0.676,
+      );
+      for (let i = 0; i < 3; i++)
+        for (const s of both) {
+          const x = -13 + 9 * i,
+            h = 45 + 9 * i;
+          r.stroke(
+            chest,
+            0xe3a352,
+            TEXTILE,
+            [
+              [...ear(x, h), 1, 1],
+              [...ear(x + 7 + s * 7, h + 7 - s * 7), 4, 2],
+              [...ear(x + 11 + s * 11, h + 12 - s * 11), 0.5, 1],
+            ],
+            undefined,
+            stamp,
+            6,
+            2,
+          );
+        }
+    }
+  } else if (id === 'june' || id === 'drill' || id === 'press') {
+    const lapel = id === 'june';
+    const tunic = lapel ? 0x4469b1 : id === 'press' ? shirt : 0xffe8ad;
+    chestPiece(r, chest, cut, tunic, TEXTILE, (u, t) => {
+      const spread = mix(id === 'press' ? 0.288 : 0.048, 0.467, t);
+      const left = lapel ? mix(-0.398, -0.802, t) : -spread;
+      const right = lapel ? mix(-0.339, 0.645, t) : spread;
+      const base = lapel || id === 'press' ? y : y + 81;
+      return [mix(left, right, u), mix(base, shoulder + 18, t)];
+    });
+    if (lapel) {
+      const seam = [
+        [y, -0.339],
+        [y + 53, -0.119],
+        [shoulder - 41, 0.353],
+        [shoulder + 16, 0.658],
+      ];
+      r.stroke(
+        chest,
+        0xe7a344,
+        TEXTILE,
+        seam.map(([h, x]) => [x * w, h, fit(x * w, h) + 10, 6, 4]),
+        [0, 0, 1],
+        (p) => {
+          p[4] = tilt(p[1]);
+          return p;
+        },
+        8,
+        4,
       );
     }
   }
+  if (id === 'drill') {
+    // One shoulder sling ends at the harvest bag, below the clasp of
+    // the hood. Fit both edges to the coat across the rib cage.
+    r.patch(chest, 0x7b4529, LEATHER, 6, 18, (u, v) => {
+      const h = mix(y + 4, shoulder + 22, v);
+      const x = w * mix(-0.779, 0.687, v) + (u - 0.5) * 34;
+      return [x, h, fit(x, h) + 12 + 5 * Math.sin(Math.PI * u), 0.77 + 0.286 * Math.sin(Math.PI * u), tilt(h)];
+    });
+  } else if (!miller && !oven) {
+    for (const s of both) {
+      const strapWidth = id === 'kit' ? 14 : 16;
+      const x = s * w * 0.713;
+      const start = y + 23;
+      const cross = shoulder - 58;
+      r.stroke(
+        chest,
+        who.shoe,
+        LEATHER,
+        [
+          [s * w * 0.924, start, fit(s * w * 0.924, start) - 1, strapWidth, 6],
+          [s * w * 0.819, y + 51, fit(s * w * 0.819, y + 51) + 5, strapWidth, 8],
+          [x, cross, fit(x, cross) + 8, strapWidth, 8],
+          [x * 0.977, shoulder + 8, fit(x * 0.977, shoulder + 8) + 5, strapWidth, 8],
+          [x, shoulder + 53, 22, strapWidth, 8],
+          [x, shoulder + 45, -58, strapWidth, 8],
+          [x, shoulder - 18, -cut.d - 26, strapWidth, 8],
+        ],
+        [0, 0, 1],
+        (p, u) => {
+          p[4] = tilt(p[1]);
+          p[3] = 1.047 - 0.193 * u ** 4;
+          return p;
+        },
+        12,
+        4,
+        0.573,
+      );
+      if (id === 'moss' || id === 'kit') {
+        const h = shoulder - 88;
+        stud(r, chest, 0xdf9d46, s * w * 0.759, h, fit(s * w * 0.759, h) + 14, 8);
+      }
+    }
+  }
+}
+
+function belt(r, who, { hips }, cut) {
+  const { id } = who;
+  const { a, d, y } = cut;
+  const h = id === 'works' ? 19 : 24;
+  const width = a + 13,
+    depth = d + 12;
+  const waist = [
+    [-1, 0.913, 0.632],
+    [-0.976, 0.978, 0.74],
+    [-0.804, 1, 0.902],
+    [0.671, 1, 1],
+    [0.903, 0.994, 1.086],
+    [1, 0.951, 0.873],
+    [1, 0.895, 0.602],
+  ];
+  const baking = id === 'works';
+  r.loft(
+    hips,
+    baking ? 0x923c2d : 0x623224,
+    baking ? TEXTILE : LEATHER,
+    waist.map(([v, k, l]) => [y + h * v, width * k, depth * k, 1, 0, 0.716, l]),
+    (p, u) => {
+      p[1] += u * 7 + 2 * u * u;
+      return p;
+    },
+    24,
+    2,
+  );
+  if (!baking) {
+    buckle(r, hips, 0, y, depth + 4, Math.min(a * 0.272, 31), 19);
+    const side = id === 'press' || id === 'june' ? 1 : -1;
+    const size = id === 'mine' || id === 'drill' ? 1.16 : id === 'kit' ? 0.811 : 0.95;
+    const anchor = r.bone('Purse', hips, side * width * 0.779, y, depth * 0.762);
+    beltPouch(r, anchor, who, side, y, depth, size);
+    if (id === 'drill') {
+      // A fresh cutting tucked through the strap of the picking bag.
+      const dx = -width * 0.845;
+      for (const s of both)
+        r.stroke(
+          anchor,
+          s > 0 ? 0x87a934 : 0x567936,
+          TEXTILE,
+          [
+            [dx, y + 1, depth * 0.923, 2, 2],
+            [dx + 14 * s, y + 22, depth * 0.935, 11, 4],
+            [dx + s * 24, y + 33 + (s > 0 ? 7 : 0), depth * 0.967, 1, 1],
+          ],
+          [0, 0, 1],
+          undefined,
+          9,
+          3,
+        );
+    }
+  } else {
+    const tie = r.bone('Sash', hips, -width * 0.817, y, depth * 0.712);
+    for (const s of both) {
+      r.stroke(
+        tie,
+        0xf8d697,
+        TEXTILE,
+        [
+          [-width * 0.775, y + 14, depth * 0.663, 14, 8],
+          [-width * 0.897, y - 22, depth * 0.733, 25, 9],
+          [-width * 0.979 + 8 * s, y - 67, depth * 0.828 + s * 12, 23, 7],
+          [-width * 0.983 + 14 * s, y - 97 + 18 * s, depth * 0.887 + s * 16, 19, 6],
+        ],
+        [0, 0, 1],
+        undefined,
+        10,
+        3,
+        0.58,
+      );
+    }
+  }
+}
+
+// The miller's scarf and the baker's knotted neckerchief leave
+// the bib and the work straps visible from above.
+function workCollar(r, who, chest, cut) {
+  const { shoulder: y, id } = who;
+  const { w, d } = cut;
+  const mill = id === 'mine';
+  const color = 0xffe3b4;
+  // A red scarf on Flint, a flour-coloured neck tie on Poppy.
+  r.loft(
+    chest,
+    mill ? who.scarf : color,
+    TEXTILE,
+    [
+      [y - 32, 0.345, 0.907, 0.714],
+      [y - 24, 0.612, 1.046, 0.967],
+      [y + 16, 0.747, 1.029, 1.042],
+      [y + 62, 0.671, 0.901, 1],
+      [y + 88, 0.417, 0.545, 0.869],
+    ].map(([h, a, k, l]) => [h, w * a, d * k, 12, 0, 0.798, l]),
+    (p, u, v, t) => {
+      p[1] += u * u * 26 - 7 * v + 11 * u * (1 - t);
+      return p;
+    },
+    24,
+    2,
+  );
+  if (mill) {
+    stud(r, chest, 0xe9b65d, 0, y - 37, d + 23, 11);
+  } else {
+    for (const s of both) {
+      r.stroke(
+        chest,
+        color,
+        TEXTILE,
+        [
+          [0, y - 26, d + 22, 9, 7],
+          [s * 14, y - 43, d + 29, 16, 7],
+          [s * 27, y - 67 - 11 * s, d + 35, 13, 6],
+          [s * 28, y - 72 - 11 * s, d + 34, 1, 1],
+        ],
+        [0, 0, 1],
+        undefined,
+        10,
+        3,
+        0.637,
+      );
+    }
+    r.loft(
+      chest,
+      who.scarf,
+      TEXTILE,
+      [
+        [-15, 1],
+        [-11, 17],
+        [6, 20],
+        [15, 12],
+        [16, 1],
+      ].map(([h, a]) => [y - 25 + h, a, a * 0.814, d + 27, 0, 0.618, 1]),
+      undefined,
+      10,
+      2,
+    );
+  }
+}
+
+// Cut the cowl higher over the chest than the nape. Separate sections
+// give the orchard hood, the runner's point and the felt wraps their
+// own weight and angle. The loose ends hang behind the travel packs.
+function collar(r, who, { chest }, cut) {
+  const { shoulder: y, scarf, id } = who;
+  const { d, w, fit } = cut;
+  if (id === 'mine' || id === 'works') return workCollar(r, who, chest, cut);
+  const hood = id === 'drill',
+    runner = id === 'press';
+  const [width, depth, drop, slant] = {
+    june: [1.211, 1.262, 45, 18],
+    kit: [1.019, 1.193, 28, -23],
+    moss: [1.073, 1.172, 25, 28],
+    drill: [1.132, 1.097, 18, -19],
+    press: [1.044, 1.113, 54, -14],
+  }[id];
+  const simple = runner || hood;
+  const rows = simple
+    ? [
+        [6, 0.666, 0.761, 0.62],
+        [-5, 0.895, 0.942, 0.779],
+        [-1, 0.99, 1.021, 0.987],
+        [26, 1, 1.046, 1.033],
+        [54, 0.977, 0.989, 1.042],
+        [74, 0.937, 0.956, 0.963],
+        [92, 0.668, 0.743, 0.838],
+        [86, 0.371, 0.46, 0.707],
+      ]
+    : [
+        [11, 0.691, 0.743, 0.644],
+        [-9, 0.903, 0.923, 0.756],
+        [-6, 0.969, 0.99, 0.973],
+        [9, 1, 1, 1.014],
+        [27, 0.961, 0.971, 0.917],
+        [31, 0.944, 0.95, 0.812],
+        [38, 0.986, 1.022, 1.013],
+        [52, 0.971, 1.014, 1.052],
+        [81, 0.862, 0.941, 0.987],
+        [91, 0.651, 0.718, 0.826],
+        [87, 0.331, 0.426, 0.653],
+      ];
+  r.loft(
+    chest,
+    scarf,
+    TEXTILE,
+    rows.map(([v, a, k, l]) => [y + v, w * width * a, d * depth * k, 8, 0, 0.765, l]),
+    (p, u, v, t) => {
+      const front = Math.max(v, 0);
+      const fall = runner ? Math.max(0, 1 - 1.074 * Math.abs(u - 0.162)) : front ** 2;
+      p[1] -= drop * fall * (1 - 0.687 * t) + u * slant * (1 - 1.638 * t);
+      p[2] += front * (7 - 5 * t) + 7 * u * v;
+      p[3] *= 0.953 + 0.067 * v + 0.056 * u;
+      if (hood) {
+        p[1] -= 121 * Math.max(-v, 0) ** 2 * (1 - t);
+        p[2] -= 34 * Math.max(-v, 0) ** 2;
+      }
+      return p;
+    },
+    28,
+    2,
+  );
+  if (hood) {
+    const x = w * 0.448,
+      h = y - 16;
+    stud(r, chest, 0xf4c667, x, h, fit(x, h) + 23, 14);
+    stud(r, chest, 0xad5236, x, h, fit(x, h) + 27, 9);
+  }
+  if (id === 'moss') {
+    r.stroke(
+      chest,
+      scarf,
+      TEXTILE,
+      [
+        [w * 0.637, y + 21, d * 0.869, 19, 11],
+        [w * 0.667, y - 32, d * 0.991, 33, 14],
+        [w * 0.604, y - 105, d * 1.167, 28, 11],
+        [w * 0.71, y - 141, d * 1.092, 26, 9],
+        [w * 0.745, y - 146, d * 1.078, 1, 1],
+      ],
+      [0, 0, 1],
+      (p, u, v, t) => {
+        p[3] = 1 - 0.131 * u - 0.163 * smooth(0.71, 0.941, t);
+        p[1] += 9 * u;
+        return p;
+      },
+      12,
+      3,
+      0.533,
+    );
+  }
+  if (id !== 'kit' && id !== 'june' && id !== 'press') return;
+  const s = id === 'press' ? 1 : -1;
+  const b = r.bone('Scarf', chest, s * w * 0.917, y + 17, -d * 0.871);
+  const tail = id === 'june' ? 1.28 : id === 'kit' ? 1 : 0.769;
+  // Two unequal ends behind the collar, free of the shoulder and pack.
+  for (const k of both) {
+    r.stroke(
+      b,
+      scarf,
+      TEXTILE,
+      [
+        [s * w * 0.846, y + 32, -d * 0.651, 25, 18],
+        [s * w * 1.136, y + 9, -d * 1.143, 32, 14],
+        [s * (w * 1.193 + 15 * k), y - 53 * tail, -d * 1.451, 29, 11],
+        [s * (w * 1.191 + 32 * k), y - (124 + 28 * k) * tail, -d * 1.933, 22, 8],
+        [s * (w * 1.177 + 43 * k), y - (135 + 29 * k) * tail, -d * 2.031, 2, 3],
+      ],
+      [0, 0, -1],
+      (p, u, v, t) => {
+        p[3] = 0.91 + 0.104 * k - 0.119 * u * u + 0.021 * v;
+        p[1] += 13 * u * t;
+        return p;
+      },
+      12,
+      3,
+      0.59,
+    );
+  }
+}
+
+export function outfit(r, who, parts) {
+  breeches(r, who, parts.hips);
+  neck(r, who, parts, who.spread * 0.431);
+  const cut = jacket(r, who, parts);
+  tails(r, who, parts, cut);
+  bodice(r, who, parts, cut);
+  belt(r, who, parts, cut);
+  collar(r, who, parts, cut);
+  backpack(r, parts.chest, who, cut.d);
 }

@@ -1,119 +1,139 @@
 import { smooth, mix } from '../../scenery/core.js';
-import { TEXTILE, LEATHER, SKIN } from '../objects/kit.js';
+import { TEXTILE, LEATHER, SKIN, GOLD, GLOVE } from '../objects/kit.js';
 import { blend } from './surface.js';
 
-// The leg is one continuous surface. The shin progressively takes over in
-// the folds at the knee. A boot is built over the ankle, with a low welt,
-// a turned-up toe and a raised back quarter.
+// The folds around the knee hide the change from thigh to shin. The
+// trousers taper inside the turned cuff so it keeps a clean silhouette.
 export function leg(r, who, hips, s) {
-  const { hip, boot, stance, trouser, shoe, skirt } = who;
-  const x = s * stance;
-  const knee = (hip + boot) * 0.5;
+  const { hip, boot, stance, trouser, leg: f } = who;
+  const x = s * stance,
+    knee = (hip + boot) * 0.5;
   const thigh = r.bone('Thigh', hips, x, hip, 0);
   const shin = r.bone('Knee', thigh, x, knee, 0);
   const foot = r.bone('Boot', shin, x, boot, 0);
-  const f = who.leg;
-  const tint = skirt ? who.skin : trouser;
-  const cols = skirt
-    ? [
-        [boot - 6, 27, 26, 1, 0.55],
-        [boot + 46, 33, 36, -3, 0.87],
-        [knee - 48, 39, 44, -6, 0.93],
-        [knee - 5, 38, 40, 6, 0.96],
-        [knee + 17, 41, 44, 5, 0.93],
-        [hip - 40, 55, 56, 0, 0.76],
-        [hip + 3, 57, 58, 0, 0.62],
-      ]
-    : [
-        [boot + 2, 38, 41, 2, 0.59],
-        [boot + 48, 46, 46, 2, 0.78],
-        [boot + 56, 55, 56, 2, 0.87],
-        [boot + 69, 53, 55, 0, 0.95],
-        [knee - 43, 63, 65, -1, 1],
-        [knee - 17, 73, 69, 5, 1],
-        [knee + 4, 63, 64, 5, 0.94],
-        [knee + 18, 69, 68, 4, 1],
-        [hip - 58, 78, 82, -4, 0.89],
-        [hip - 5, 91, 108, 0, 0.71],
-        [hip + 51, 68, 79, -4, 0.61],
-      ];
+  const tall = who.id === 'june' || who.id === 'drill';
+  const top = knee - (tall ? 28 : who.id === 'mine' ? 63 : 48);
+  const pants = [
+    [top - 42, 42, 46, 1, 0.56],
+    [top - 4, 59, 60, -1, 0.68],
+    [top + 8, 66, 66, -2, 0.82],
+    [mix(top, knee, 0.61), 72, 71, 1, 0.97],
+    [knee + 1, 66, 65, 6, 0.92],
+    [knee + 21, 70, 71, 6, 1],
+    [hip - 64, 82, 85, 0, 0.98],
+    [hip - 11, 87, 102, -4, 0.79],
+    [hip + 37, 65, 79, -5, 0.55],
+  ];
   r.loft(
     thigh,
-    tint,
-    skirt ? SKIN : TEXTILE,
-    cols.map(([y, w, h, z, k]) => [y, w * f, h * f, z, x, 0.852, k]),
-    (p, u) => {
-      const t = smooth(knee - 61, knee + 61, p[1]);
-      const up = smooth(knee + 27, hip + 13, p[1]);
-      p[4] = up > 0 ? blend(thigh, hips, up) : blend(shin, thigh, t);
-      if (!skirt) {
-        p[1] += u * s * 8 * Math.sin(0.043 * p[1]);
-        p[0] -= s * up * 28;
-        p[2] -= 12 * up;
-      }
+    trouser,
+    TEXTILE,
+    pants.map(([y, w, d, z, k]) => [y, w * f, d * f, z, x, 0.742, k]),
+    (p, u, v) => {
+      const y = p[1];
+      const up = smooth(knee + 31, hip - 11, y);
+      p[4] = up > 0 ? blend(thigh, hips, up) : blend(shin, thigh, smooth(knee - 41, knee + 47, y));
+      p[1] += s * u * 5 * Math.sin(0.038 * y) + 4 * v;
+      p[0] -= s * up * 20;
       return p;
     },
-    15,
+    16,
     2,
   );
   const k = who.sole;
-  function boots(c, rows) {
+  const workBoot = who.id === 'mine' || who.id === 'moss';
+  function boots(c, rows, fold = false) {
     r.loft(
       foot,
       c,
       LEATHER,
-      rows.map(([y, w, d, z, l, n = 0.734]) => [y, w * k, d * k, k * z, x, n, l]),
+      rows.map(([y, w, d, z, l, n = 0.675]) => [y, w * k, d * k, k * z, x, n, l]),
       (p, u, v) => {
         const h = p[1];
-        p[0] += s * (p[2] * 0.123 + u * v * k * 6);
-        p[1] += Math.max(0, v) ** 3 * 8 * Math.max(0, 1 - h / 116);
-        p[4] = blend(foot, shin, smooth(boot - 13, boot + 51, h) * 0.94);
-        p[3] *= 0.94 + 0.087 * v;
+        p[0] += s * (p[2] * 0.107 + u * v * k * 4.5);
+        p[1] += fold ? 6.5 * s * u + 3 * v : Math.max(0, v) ** 3 * 9 * Math.max(0, 1 - h / 108);
+        p[4] = blend(foot, shin, smooth(boot - 16, boot + 38, h));
+        p[3] *= 0.96 + 0.066 * v;
         return p;
       },
-      17,
+      16,
       2,
     );
   }
-  boots(0x391e20, [
-    [2, 40, 79, 27, 0.629],
-    [3, 55, 90, 27, 0.76],
-    [14, 56, 93, 27, 0.982],
-    [20, 53, 91, 28, 0.89],
+  // Two-piece welt, curved toe box and a snug heel. The forefoot stays
+  // on its own bone when the shin flexes over the toe.
+  boots(0x351e22, [
+    [1, 12, 22, 22, 0.58],
+    [2, 54, 92, 32, 0.68],
+    [6, 62, 101, 32, 0.86],
+    [17, 62, 102, 32, 1],
+    [20, 59, 99, 32, 0.84],
   ]);
-  boots(shoe, [
-    [15, 53, 90, 26, 0.83],
-    [24, 56, 90, 27, 0.965],
-    [43, 54, 86, 25, 1],
-    [56, 51, 76, 17, 1.04],
-    [66, 45, 61, 7, 1],
-    [78, 43, 49, 1, 0.862, 0.85],
-    [93, 46, 48, 0, 0.968, 0.83],
-    [110, 44, 45, 0, 0.88, 0.83],
-    [117, 37, 42, 0, 0.6],
+  boots(who.shoe, [
+    [16, 58, 97, 31, 0.79],
+    [22, 61, 101, 33, 1.036],
+    [36, 61, 100, 33, 1],
+    [49, 59, 96, 32, 1.04],
+    [60, 52, 79, 20, 1.075],
+    [71, 49, 59, 5, 0.968, 0.78],
+    [81, 49, 53, 0, 0.858, 0.8],
+    [93, 52, 53, 0, 0.951, 0.79],
+    [top - 27, 54, 55, -1, 0.948, 0.79],
+    [top - 8, 56, 57, -1, 0.721, 0.8],
   ]);
-  boots(who.trimLeather || shoe, [
-    [91, 43, 43, 0, 0.71],
-    [95, 49, 52, -1, 0.931],
-    [117, 54, 53, 1, 1.082],
-    [125, 52, 50, 2, 1],
-    [126, 39, 38, 2, 0.676],
-  ]);
+  if (workBoot) {
+    boots(
+      who.hide,
+      [
+        [76, 46, 51, 2, 0.71],
+        [79, 54, 58, 1, 0.903],
+        [93, 56, 58, 0, 0.989],
+        [96, 51, 53, 0, 0.771],
+      ],
+      true,
+    );
+  }
+  boots(
+    tall || who.id === 'kit' ? who.hide : who.shoe,
+    [
+      [top - 35, 53, 53, 0, 0.64],
+      [top - 32, 63, 62, 0, 0.821],
+      [top - 25, 64, 64, 0, 0.975],
+      [top - 5, 67, 66, 0, 1.103],
+      [top, 66, 65, 0, 1.116],
+      [top + 1, 55, 55, 0, 0.742],
+      [top - 5, 45, 46, 0, 0.536],
+    ],
+    true,
+  );
+  if (tall || who.id === 'moss') {
+    // Little brass fastening on the outside of each boot.
+    r.loft(
+      shin,
+      0xd88f3d,
+      GOLD,
+      [
+        [-10, 1, 1],
+        [-6, 7, 7],
+        [4, 8, 8],
+        [9, 1, 1],
+      ],
+      ([a, b, c]) => [x + s * (55 * k) + a, b + top - 13, 38 * k + c],
+      8,
+      1,
+    );
+  }
   return { thigh: r.bones[thigh], shin: r.bones[shin], foot: r.bones[foot], s };
 }
 
-// The radius grows out of the sleeve, is pinched just above the elbow,
-// swells into the forearm and turns through the wrist into the knuckles.
-// The little finger is lower and farther back than the index finger.
 export function arm(r, who, chest, s) {
-  const { shoulder: y, spread, arm: length, reach, weight: f, skin } = who;
-  const x = spread * s;
-  const upper = r.bone('Shoulder', chest, x, y, 0);
-  const fore = r.bone('Elbow', upper, x, y - length, 0);
-  const wrist = r.bone('Wrist', fore, x, y - length - reach, 0);
-  const hand = who.hand;
-  const elbow = y - length,
+  const { shoulder: y, spread, arm: length, reach, weight: f, skin, hand } = who;
+  const x = s * spread,
+    elbow = y - length,
     joint = elbow - reach;
+  const upper = r.bone('Shoulder', chest, x, y, 0);
+  const fore = r.bone('Elbow', upper, x, elbow, 0);
+  const wrist = r.bone('Wrist', fore, x, joint, 0);
   const shape = (rows, m = f) =>
     rows.map(([height, w, h, across, z, n, shade]) => [
       height,
@@ -126,154 +146,167 @@ export function arm(r, who, chest, s) {
     ]);
   const bridge = (p, u, v) => {
     const h = p[1];
-    if (h < elbow - length * 0.38) p[4] = blend(wrist, fore, smooth(joint - 23 * f, joint + 57 * f, h));
-    else if (h < y - 63 * f) p[4] = blend(fore, upper, smooth(elbow - 72 * f, elbow + 68 * f, h));
+    if (h < elbow - length * 0.38) p[4] = blend(wrist, fore, smooth(joint - 23 * f, joint + 48 * f, h));
+    else if (h < y - 65 * f) p[4] = blend(fore, upper, smooth(elbow - 58 * f, elbow + 56 * f, h));
     else
-      p[4] = blend(upper, chest, smooth(y - 46 * f, y + 86 * f, h) * smooth(65 * f, -52 * f, (p[0] - x) * s));
-    p[3] *= 1 + 0.047 * s * u + 0.028 * v;
+      p[4] = blend(upper, chest, smooth(y - 44 * f, y + 73 * f, h) * smooth(64 * f, -52 * f, (p[0] - x) * s));
+    p[3] *= 0.984 + 0.05 * s * u + 0.051 * v;
     return p;
   };
+  const low = elbow + length * (who.id === 'mine' || who.id === 'works' ? 0.062 : 0.138);
   r.loft(
     upper,
     skin,
     SKIN,
     shape([
-      [joint - 33 * f, 44, 52, -1, 7, 0.883, 0.974],
-      [joint, 44, 47, 0, 2, 0.884, 1],
-      [joint + 44 * f, 53, 59, 1, -3, 0.885, 1],
-      [mix(joint, elbow, 0.56), 66, 71, 4, -2, 0.9, 1],
-      [elbow - 37 * f, 72, 74, 7, -2, 0.92, 0.979],
-      [elbow - 8 * f, 67, 66, 6, -7, 0.907, 0.97],
-      [elbow + 26 * f, 66, 68, 1, -1, 0.92, 0.975],
-      [mix(elbow, y, 0.47), 75, 77, -2, 4, 0.88, 0.949],
-      [y - 47 * f, 79, 84, 1, 3, 0.91, who.sleeve ? 0.72 : 0.98],
-      [y + 6 * f, 79, 84, -4, 1, 0.921, who.sleeve ? 0.69 : 0.98],
-      [y + 55 * f, 64, 59, -16, 1, 0.9, 0.986],
-      [y + (who.sleeve ? 62 : 76) * f, 24, 31, -39, 3, 0.92, 0.913],
-      [y + 51 * f, 1, 1, -51, 3, 0.92, 0.904],
+      [joint, 45, 49, 0, 1, 0.85, 0.78],
+      [joint + 38 * f, 53, 56, 1, 1, 0.85, 0.945],
+      [mix(joint, elbow, 0.64), 62, 66, 2, 0, 0.886, 1.013],
+      [elbow - 17 * f, 62, 65, 1, -5, 0.856, 0.965],
+      [elbow + 10 * f, 61, 63, 0, -2, 0.857, 0.93],
+      [low + 10 * f, 65, 68, 0, 2, 0.84, 0.694],
+      [low + 59 * f, 64, 65, 1, 1, 0.85, 0.653],
     ]),
     bridge,
-    18,
+    14,
     2,
   );
-  if (who.sleeve) {
-    const rolls = who.sleeve === 'rolled';
-    const cap = rolls ? 0 : 8;
-    const low = y - length * (rolls ? 0.61 : 0.51);
-    r.loft(
-      upper,
-      who.shirt,
-      TEXTILE,
-      shape([
-        [low + 2, 82, 85, 1, 0, 0.9, 0.76],
-        [low + 28 * f, 91, 94, 0, -1, 0.885, 0.965],
-        [low + 52 * f, 89, 93, -1, 3, 0.88, 0.928],
-        [y - 17 * f, 98, 101, -4, 1, 0.887, 1],
-        [y + 32 * f, 94, 98, -8, 2, 0.877, 1.02],
-        [y + (67 + cap * 0.32) * f, 74, 82, -24, 2, 0.902, 1.023],
-        [y + (84 + cap * 0.62) * f, 49, 59, -34, 3, 0.941, 1.026],
-        [y + (92 + cap) * f, 27, 35, -39, 2, 0.991, 1.029],
-        [y + (96 + cap) * f, 0.1, 0.1, -41, 2, 1, 1.028],
-      ]),
-      (p, u, v, t) => {
-        p[1] += s * u * f * (20 - 34 * t) * (1 - t * t);
-        p[0] += f * v * s * 4;
-        return bridge(p, u, v);
-      },
-      18,
-      2,
-    );
-    const hem = rolls ? 1 : 0.573;
-    r.loft(
-      upper,
-      who.cuff,
-      TEXTILE,
-      shape([
-        [low - 6 * f, 70, 68, 0, 2, 0.93, 0.59],
-        [low - 5 * f, 84, 85, 1, 1, 0.9, 0.83],
-        [low + 3 * f, 93, 93, 1, 1, 0.9, 0.975],
-        [low + 18 * f * hem, 96, 97, 1, 2, 0.9, 1],
-        [low + 24 * f * hem, 93, 95, 1, 0, 0.9, 0.89],
-        [low + 32 * f * hem, 97, 98, 1, 1, 0.9, 1.037],
-        [low + 44 * f * hem, 95, 97, 1, 2, 0.9, 1.05],
-        [low + 46 * f * hem, 87, 84, 1, 2, 0.9, 0.861],
-      ]),
-      (p, u, v) => {
-        p[1] += s * u * f * 21 - v * f * 7;
-        return bridge(p, u, v);
-      },
-      18,
-      2,
-    );
-  }
-  const palm = shape(
-    [
-      [joint - 97 * hand, 0.1, 0.1, -3, 8, 0.85, 0.946],
-      [joint - 94 * hand, 21, 26, 1, 8, 0.85, 0.954],
-      [joint - 84 * hand, 33, 48, 1, 5, 0.78, 0.967],
-      [joint - 59 * hand, 42, 57, 3, 3, 0.713, 0.99],
-      [joint - 31 * hand, 48, 55, 1, 2, 0.807, 1.02],
-      [joint - 12 * hand, 42, 49, 0, 3, 0.87, 0.98],
-      [joint + 13 * hand, 40, 44, 0, 3, 0.88, 0.961],
-    ],
-    hand,
+  r.loft(
+    upper,
+    who.shirt,
+    TEXTILE,
+    shape([
+      [low + 6 * f, 78, 80, 0, 0, 0.809, 0.74],
+      [low + 37 * f, 79, 81, 1, 0, 0.791, 0.845],
+      [low + 65 * f, 89, 92, 1, 1, 0.787, 0.967],
+      [y - 13 * f, 93, 96, -2, 1, 0.751, 1],
+      [y + 32 * f, 86, 92, -6, 1, 0.764, 1],
+      [y + 65 * f, 63, 76, -22, 2, 0.79, 1.048],
+      [y + 79 * f, 35, 51, -31, 3, 0.847, 1.031],
+      [y + 83 * f, 1, 1, -37, 3, 0.87, 0.961],
+    ]),
+    (p, u, v, t) => {
+      p[1] += s * u * f * (15 - 35 * t) * (1 - t * t);
+      return bridge(p, u, v);
+    },
+    16,
+    2,
   );
-  r.loft(wrist, skin, SKIN, palm, bridge, 16, 2);
-  const fingers = r.bone('Fingers', wrist, x + s * hand * 32, joint - hand * 68, 0);
-  const tips = r.bone('Finger tips', fingers, x + s * hand * 21, joint - hand * 93, 0);
+  r.loft(
+    upper,
+    who.cuff,
+    TEXTILE,
+    shape([
+      [low - 5 * f, 61, 62, 0, 1, 0.76, 0.61],
+      [low - 4 * f, 78, 80, 0, 1, 0.76, 0.787],
+      [low + 3 * f, 86, 88, 0, 1, 0.748, 0.954],
+      [low + 41 * f, 94, 96, 1, 1, 0.73, 1.04],
+      [low + 49 * f, 90, 92, 1, 1, 0.749, 1.056],
+      [low + 51 * f, 76, 78, 0, 1, 0.75, 0.83],
+    ]),
+    (p, u, v) => {
+      p[1] += s * u * f * 7 - v * 4 * f;
+      return bridge(p, u, v);
+    },
+    16,
+    2,
+  );
+
+  // The bind pose is an open hand. The overlapping leather fingers
+  // curl as a group. Stagger their tips to break up the silhouette.
+  const fingers = r.bone('Fingers', wrist, x + s * hand * 15, joint - hand * 61, 0);
+  const tips = r.bone('Finger tips', fingers, x + s * hand * 17, joint - hand * 96, 0);
+  const thumb = r.bone('Thumb', wrist, x, joint - 19 * hand, hand * 32);
+  const local = (rows) =>
+    shape(
+      rows.map(([h, ...rest]) => [joint + h * hand, ...rest]),
+      hand,
+    );
+  r.loft(
+    wrist,
+    who.glove,
+    GLOVE,
+    local([
+      [-78, 3, 3, 7, 2, 0.76, 0.85],
+      [-74, 21, 43, 6, 2, 0.74, 0.94],
+      [-58, 34, 55, 6, 3, 0.715, 1],
+      [-32, 41, 55, 3, 2, 0.722, 1.039],
+      [-6, 44, 49, 0, 1, 0.728, 0.94],
+      [19, 47, 53, 0, 1, 0.756, 0.92],
+      [42, 49, 54, 0, 1, 0.782, 0.97],
+    ]),
+    bridge,
+    16,
+    2,
+  );
+  const turn = who.id === 'works' ? 1.53 : 1;
+  r.loft(
+    wrist,
+    who.hide,
+    GLOVE,
+    local([
+      [9, 43, 50, 0, 1, 0.744, 0.687],
+      [12, 53, 58, 0, 1, 0.751, 0.95],
+      [31 * turn, 58 * turn ** 0.131, 62 * turn ** 0.131, 0, 1, 0.757, 1.052],
+      [36 * turn, 56 * turn ** 0.131, 62 * turn ** 0.131, 0, 1, 0.76, 1.099],
+      [37 * turn, 39, 46, 0, 1, 0.763, 0.66],
+    ]),
+    bridge,
+    14,
+    2,
+  );
+  const glove = (rows) =>
+    rows.map(([a, b, c, w, h = w]) => [x + s * hand * a, joint + hand * b, c * hand, w * hand, h * hand]);
   for (let i = 0; i < 4; i++) {
-    const h = hand,
-      d = 34 - 22 * i,
-      l = 1 - 0.045 * i,
-      stagger = i === 0 ? 3 : i === 1 ? 0 : (i - 1) * 7;
-    const finger = [
-      [27, -39, d, 12],
-      [34, -61 + stagger, d, 15],
-      [28, -88 + stagger, d + 1, 14],
-      [7, -102 + stagger, d + 1, 13],
-      [-13, -97 + stagger, d, 12],
-      [-25, -86 + stagger, d, 10],
-      [-29, -78 + stagger, d, 0.2],
-    ].map(([a, b, c, w]) => [x + s * h * a, joint + h * b, c * h, h * w * l, h * w * 1.01]);
-    r.stroke(
+    const z = 38 - 24 * i;
+    const tip = [-129, -136, -131, -118][i];
+    const width = i === 3 ? 12.7 : 14;
+    const rows = [
+      [tip, 2, 1, 17, z * 1.053, 0.861, 0.966],
+      [tip + 4, 13, width * 0.763, 17, z * 1.051, 0.853, 1.078],
+      [tip + 11, 16, width, 18, z * 1.043, 0.807, 1.069],
+      [-95, 18, width, 19, z, 0.801, 1.015],
+      [-80, 19, width * 1.037, 21, z, 0.811, 1.093],
+      [-64, 21, width * 1.108, 20, z, 0.813, 1.051],
+      [-49, 19, width, 16, z * 0.951, 0.801, 0.97],
+      [-37, 7, 6, 13, z * 0.801, 0.832, 0.926],
+    ];
+    r.loft(
       wrist,
-      skin,
-      SKIN,
-      finger,
-      [0, 0, 1],
-      (p, u, v, t) => {
-        p[3] = 1 - 0.129 * v * v - 0.13 * t;
-        p[4] =
-          t < 0.403
-            ? blend(wrist, fingers, smooth(0.196, 0.403, t))
-            : blend(fingers, tips, smooth(0.407, 0.612, t));
+      who.glove,
+      GLOVE,
+      local(rows),
+      (p, u, v) => {
+        const h = (joint - p[1]) / hand;
+        p[4] = h < 79 ? blend(wrist, fingers, smooth(43, 76, h)) : blend(fingers, tips, smooth(79, 108, h));
+        p[3] *= 1 - 0.21 * v * v;
         return p;
       },
-      8,
+      10,
       2,
-      0.795,
     );
   }
-  const jointThumb = r.bone('Thumb', wrist, x, joint - 19 * hand, hand * 32);
-  const thumb = [
-    [7, 0, 27, 12],
-    [-7, -23, 41, 23],
-    [-19, -41, 48, 22],
-    [-23, -63, 38, 18],
-    [-23, -81, 29, 0.1],
-  ].map(([a, b, c, w]) => [x + s * hand * a, joint + hand * b, hand * c, w * hand]);
   r.stroke(
     wrist,
-    skin,
-    SKIN,
-    thumb,
+    who.glove,
+    GLOVE,
+    glove([
+      [8, -5, 25, 14],
+      [-5, -25, 45, 24],
+      [-16, -45, 51, 23],
+      [-23, -64, 42, 19],
+      [-24, -72, 35, 12],
+      [-23, -76, 30, 0.2],
+    ]),
     [1, 0, 0],
     (p, u, v, t) => {
-      p[4] = blend(wrist, jointThumb, smooth(0.109, 0.463, t));
+      p[4] = blend(wrist, thumb, smooth(0.087, 0.441, t));
+      p[3] = 1.053 - 0.12 * t;
       return p;
     },
-    11,
+    10,
     2,
+    0.787,
   );
   return {
     arm: r.bones[upper],
@@ -281,7 +314,7 @@ export function arm(r, who, chest, s) {
     wrist: r.bones[wrist],
     fingers: r.bones[fingers],
     tips: r.bones[tips],
-    thumb: r.bones[jointThumb],
+    thumb: r.bones[thumb],
     s,
     hand: hand * 0.061,
   };

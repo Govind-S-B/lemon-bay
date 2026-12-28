@@ -137,6 +137,7 @@ const enamel =
     bool cloth=type>9.5&&type<10.5;
     bool leather=type>10.5&&type<11.5;
     bool head=type>11.5&&type<12.5;
+    bool glove=type>12.5&&type<13.5;
     bool canvas=type>13.5&&type<14.5;
     bool stone=type>14.5&&type<15.5;
     bool actor=mould.w>5.5;
@@ -222,7 +223,7 @@ const enamel =
       // Bind-pose creases under the collar should remain dark. The arm
       // spends most of its time far from the body that occluded it.
       vec3 anchor=mould.xyz*1.864+vec3(0.,.603,0.);
-      float arm=skin?(1.-smoothstep(.51,.736,anchor.y)):0.;
+      float arm=glove?1.:skin?(1.-smoothstep(.51,.736,anchor.y)):0.;
       float face=skin?smoothstep(.741,.901,anchor.y)*smoothstep(-.01,.085,anchor.z):0.;
       float shoulder=cloth?smoothstep(.64,.739,anchor.y)*(1.-smoothstep(.76,.824,anchor.y))*smoothstep(.049,.097,abs(anchor.x)):0.;
       float cavity=max(.411,1.-(.791-.65*arm-.297*face-.423*shoulder)*enclosure);
@@ -256,10 +257,21 @@ const enamel =
         float marks=eyeInk(F.xy,portrait?vec4(0.):expression)*smoothstep(.06,.42,facing.z);
         vec3 ink=mix(vec3(.254,.116,.074),vec3(.078,.036,.045),smoothstep(-54.,-5.,F.y));
         fabric=mix(fabric,ink,marks);
+      }else if(glove){
+        // A bent hand moves out of the shadow of the hip. Let the
+        // knuckles and thumb catch a soft, warm edge as the palm opens.
+        fabric+=base*vec3(.083,.066,.042)+vec3(.096,.078,.063)*pow(glint,6.);
       }else if(leather)fabric+=.071*pow(glint,9.)*cavity;
       else if(metal>.5)fabric=mix(color,fabric,.25);
       else fabric+=.042*pow(glint,9.)*cavity;
-      if(!portrait)fabric*=.74+.26*smoothstep(-.02,.281,P.y);
+      // Darken the curved edges of the clothing just enough to separate
+      // overlapping sleeves, pack straps and boots at village scale.
+      if(cloth||leather||glove){
+        float turn=1.-min(1.,abs(dot(n,view)));
+        float seam=turn*turn*(.18+.104*turn);
+        fabric*=vec3(1.)-seam*vec3(.81,1.,.9);
+      }
+      if(!portrait)fabric*=.753+.247*smoothstep(-.02,.252,P.y);
       color=fabric;
     }
     if(portrait)color*=1.039+.047*max(n.z,0.);
