@@ -2,7 +2,7 @@ import { Shape } from '../../scenery/core.js';
 import { tone } from './sculpt.js';
 import { dressed } from './planes.js';
 import { foldedRoof } from './roof.js';
-import { slab, ware } from './courtyard.js';
+import { slab, ware } from './plaster.js';
 import { piece, box, group, STONE } from './kit.js';
 import { ash, dusk, sun, LIT, FOLDED, WOODGRAIN } from './timberline.js';
 

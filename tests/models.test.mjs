@@ -1,16 +1,8 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
+import { test, assert, mapThree } from './fixtures.mjs';
 import { act, advance, capacity, catalog, ids, newCompany } from '../game/economy.js';
 
 // Resolve the browser import map without installing a different Three build.
-const three = new URL('../vendor/three.module.js', import.meta.url).href;
-const hooks = registerHooks({
-  resolve(name, context, next) {
-    if (name === 'three') return { url: three, shortCircuit: true };
-    return next(name, context);
-  },
-});
+const hooks = mapThree();
 const T = await import('three');
 const { buildTown } = await import('../game/town.js');
 const { FACE } = await import('../game/objects/kit.js');
@@ -283,7 +275,7 @@ test('each resident has one weighted mesh that deforms cleanly through a loaded 
     for (let i = 0; i < position.count; i++) {
       let sum = 0;
       for (let j = 0; j < 4; j++) {
-        const weight = skinWeight.array[4 * i + j],
+        const weight = skinWeight.getComponent(i, j),
           joint = skinIndex.array[4 * i + j];
         if (!skin.skeleton.bones[joint] || weight < 0)
           assert.fail(root.name + ' has a broken joint at vertex ' + i);
@@ -368,7 +360,9 @@ test('both boot soles take turns supporting each resident without sinking below 
           stepLength: people[id].stride * (carry ? 0.938 : 1),
         });
         root.updateMatrixWorld(true);
-        const floor = soles.map((vertices) => Math.min(...vertices.map((i) => mesh.getVertexPosition(i, p).y)));
+        const floor = soles.map((vertices) =>
+          Math.min(...vertices.map((i) => mesh.getVertexPosition(i, p).y)),
+        );
         const base = Math.min(...floor);
         assert.ok(base > -0.006 && base < 0.019, root.name + ' lost the ground at frame ' + i);
         // Moss shuffles under his pack. Count a step once the free boot
@@ -474,7 +468,7 @@ test('both eye marks lie on the front of the skinned head and turn with it', () 
   for (const { root, pose } of Object.values(town.residents)) {
     pose(2, { walk: 1, stride: 1.8 });
     const skin = root.getObjectByProperty('isSkinnedMesh', true);
-    const { pigment, fiber, skinIndex, skinWeight, localN } = skin.geometry.attributes;
+    const { pigment, fiber, skinIndex, skinWeight, normal } = skin.geometry.attributes;
     const joint = skin.skeleton.bones.indexOf(root.getObjectByName('Look'));
     // Sample inside a front-facing triangle at the centre of each ink
     // mark. A ray aimed at a shared vertex can miss both adjacent faces.
@@ -486,7 +480,7 @@ test('both eye marks lie on the front of the skinned head and turn with it', () 
       if (pigment.getW(k) !== FACE) continue;
       assert.equal(skinIndex.getX(k), joint, root.name);
       assert.equal(skinWeight.getX(k), 1);
-      if (localN.getZ(k) < 0.8) continue;
+      if (normal.getZ(k) < 0.8) continue;
       const tri = [k, indices[i + 1], indices[i + 2]];
       const x = tri.reduce((sum, j) => sum + fiber.getX(j), 0) / 3 - offset.x;
       const y = tri.reduce((sum, j) => sum + fiber.getY(j), 0) / 3 - offset.y;
@@ -622,4 +616,36 @@ test('pausing a delivery sends Flint back on foot and keeps his workplace at the
   assert.ok(root.position.distanceTo(town.models.mine.root.position) < 3.1);
   assert.deepEqual(state.sites.mine.plot, catalog.mine.plot);
   assert.ok(!state.sites.mine.auto);
+});
+
+test('resident detail switches reuse the same pose, faces and index buffer', () => {
+  const renderer = { domElement: { height: 1080 } };
+  for (const { root } of Object.values(town.residents)) {
+    const skin = root.getObjectByProperty('isSkinnedMesh', true);
+    const { geometry, skeleton } = skin;
+    const { index, attributes } = geometry;
+    const draw = (top, pass = skin.material) => {
+      skin.onBeforeRender(renderer, null, { top, bottom: -top }, geometry, pass);
+      const { start, count } = geometry.drawRange;
+      assert.equal(skin.skeleton, skeleton);
+      assert.equal(geometry.index, index);
+      assert.equal(count % 3, 0);
+      assert.ok(count && start + count <= index.count);
+      let face = false;
+      for (let j = start; j < start + count; j += 3)
+        if (attributes.pigment.getW(index.getX(j)) === FACE) face = true;
+      assert.ok(face, root.name);
+      return { start, count };
+    };
+    const close = draw(1.28);
+    const village = draw(9);
+    const map = draw(30);
+    assert.equal(close.start, 0);
+    assert.ok(close.count > village.count && village.count > map.count);
+    assert.deepEqual(draw(1.28, { uniforms: {} }), map);
+    assert.deepEqual(draw(1.28), close);
+    renderer.domElement.height = 2160;
+    assert.deepEqual(draw(9), close);
+    renderer.domElement.height = 1080;
+  }
 });

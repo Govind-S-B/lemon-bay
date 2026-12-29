@@ -21,7 +21,12 @@ const headShape = [
 
 export function carveFace(r, who, head) {
   const { head: s, eyeY, faceZ, skin, eyeSpan, jaw } = who;
-  const frame = ([x, y, z, ...rest]) => [s * x, eyeY + s * y, faceZ + s * z, ...rest];
+  const frame = (p) => {
+    p[0] *= s;
+    p[1] = eyeY + s * p[1];
+    p[2] = faceZ + s * p[2];
+    return p;
+  };
   function brush(b, c, k, pts, axis = [0, 0, 1], edit = frame, n = 10, steps = 3, p = 0.896) {
     r.stroke(b, c, k, pts, axis, edit, n, steps, p);
   }

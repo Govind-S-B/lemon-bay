@@ -16,9 +16,10 @@ import {
 
 // Short fan leaves, dune sedges and the broad plants between rocks all share
 // this arch. The rolled edges turn back into the light as the blade unfurls.
-function blade(s, x, y, z, angle, h, spread, width, curl, tone, compact) {
+export function blade(s, x, y, z, angle, h, spread, width, curl, tone, compact) {
   const dx = Math.cos(angle),
     dz = Math.sin(angle);
+  const first = s.p.length / 3;
   const profile = compact ? turfProfile : leafProfile;
   for (let j = 0; j < profile.length; j++) {
     const [t, w, light] = profile[j];
@@ -31,6 +32,29 @@ function blade(s, x, y, z, angle, h, spread, width, curl, tone, compact) {
       const k = s.point(x + dx * reach + dz * side * l, y + lift + ridge, z + dz * reach - dx * side * l, c);
       if (j && side > -1) s.quad(k - 4, k - 3, k, k - 1);
     }
+  }
+  if (s.far) {
+    const b = first + (compact ? 3 : 6);
+    const tip = first + profile.length * 3 - 2;
+    s.far.push(first, first + 2, b, first + 2, b + 2, b, b, b + 2, tip);
+    if (s.medium)
+      s.medium.push(
+        first,
+        first + 2,
+        b,
+        first + 2,
+        b + 2,
+        b,
+        b,
+        b + 2,
+        b + 3,
+        b + 2,
+        b + 5,
+        b + 3,
+        b + 3,
+        b + 5,
+        tip,
+      );
   }
 }
 const turfProfile = [
@@ -50,16 +74,112 @@ const leafProfile = [
 
 // Four main leaves and their shorter, spreading basal leaves. Keep the
 // four pairs of random draws stable for the original shoreline placements.
-export function tuft(s, r, x, y, z, h, c) {
+function leaves(r, h, c, emit) {
   const phase = r(0, TAU);
   for (let i = 0; i < 4; i++) {
     const a = phase + i * 2.4,
       len = h * r(0.76, 1.2);
     const tone = tint(c, r(0.88, 1.11));
     const open = 0.5 + 0.5 * Math.cos(i * 2.1 + phase);
-    blade(s, x, y, z, a, len, 0.32 + 0.64 * open, 0.16 + 0.052 * open, 0.32 + 0.56 * open, tone, false);
-    blade(s, x, y, z, a + 0.88, len * 0.78, 0.99, 0.218, 0.96, tint(tone, 0.94), false);
+    emit(a, len, open, tone);
   }
+}
+
+function pair(s, x, y, z, a, len, open, tone) {
+  blade(s, x, y, z, a, len, 0.32 + 0.64 * open, 0.16 + 0.052 * open, 0.32 + 0.56 * open, tone, false);
+  blade(s, x, y, z, a + 0.88, len * 0.78, 0.99, 0.218, 0.96, tint(tone, 0.94), false);
+}
+
+export function tuft(s, r, x, y, z, h, c) {
+  leaves(r, h, c, (a, len, open, tone) => pair(s, x, y, z, a, len, open, tone));
+}
+
+// Keep the authored folds close up. At a distance reuse the sides and tip
+// of each leaf for a flat silhouette, retaining the same colours and roots.
+export function plantGeometry(s, g = s.geometry()) {
+  const medium = s.medium || [];
+  g.setIndex(s.index.concat(medium, s.far));
+  g.userData.plant = [s.index.length, medium.length, s.far.length];
+  g.setDrawRange(0, s.index.length);
+  return g;
+}
+function pickDetail(g, zoom) {
+  const [full, middle, far] = g.userData.plant;
+  if (zoom >= (middle ? 11.5 : 13.25)) g.setDrawRange(full + middle, far);
+  else if (middle && zoom >= 7.5) g.setDrawRange(full, middle);
+  else g.setDrawRange(0, full);
+}
+export function drawPlantDetail(meshes, zoom) {
+  for (const m of meshes) pickDetail(m.geometry, zoom);
+}
+function plantView(renderer, scene, camera) {
+  pickDetail(this.geometry, scene.overrideMaterial ? 0 : camera.top);
+}
+
+// Opening a pair changes reach, width and roll linearly. Place the
+// nearest template, then recover the exact opening from its scale ratio.
+// Keep the same rotations, lengths and tints as the individual plants.
+export function plantFamily(group, pal, name, steps, model) {
+  const material = pal.paint(
+    plantLight,
+    {},
+    `
+    #ifdef USE_INSTANCING
+      mat3 frame=mat3(instanceMatrix);
+      float len=length(frame[0]);
+      float t=1.-frame[1].y/len;
+      P.y=instanceMatrix[3].y+(P.y-instanceMatrix[3].y)/(1.-t);
+      frame[1].y=len;
+      P+=frame*mark*t;
+      N=normalize(frame*(normal+t*bend));
+    #endif`,
+  );
+  material.vertexShader = 'attribute vec3 mark,bend;\n' + material.vertexShader;
+  const batches = new Scatter(group, material, name, true);
+  const models = Array.from({ length: steps }, (_, i) => {
+    const g = model((i + 0.5) / steps);
+    const a = model(i / steps).attributes,
+      b = model((i + 1) / steps).attributes;
+    function delta(key) {
+      return new T.BufferAttribute(
+        b[key].array.map((v, j) => (v - a[key].array[j]) * steps),
+        3,
+      );
+    }
+    g.setAttribute('mark', delta('position'));
+    g.setAttribute('bend', delta('normal'));
+    return g;
+  });
+  function put(x, y, z, len, angle, tone, open, chunk) {
+    const i = Math.min(steps - 1, Math.floor(open * steps));
+    const stretch = 1 + (i + 0.5) / steps - open;
+    batches.put(models[i], x, y, z, len, len * stretch, len, angle, tone, chunk);
+  }
+  function build() {
+    const meshes = batches.build();
+    for (const g of models) if (g.boundingSphere) g.boundingSphere.radius += 0.2;
+    for (const m of meshes) {
+      m.boundingSphere.radius += 0.2;
+      if (m.geometry.userData.plant) m.onBeforeRender = plantView;
+    }
+    return meshes;
+  }
+  return { put, build };
+}
+
+export function tuftFamily(group, pal, name) {
+  const fans = plantFamily(group, pal, name, 6, (open) => {
+    const s = new Shape();
+    s.far = [];
+    pair(s, 0, 0, 0, 0, 1, open, [1, 1, 1]);
+    return plantGeometry(s);
+  });
+  function put(r, x, y, z, height, color, chunk) {
+    leaves(r, height, color, (a, len, open, tone) => {
+      fans.put(x, y, z, len, -a, tone, open, chunk);
+    });
+  }
+  return { put, build: fans.build };
 }
 
 // Each woodland fern has a bent stem with shorter alternating pairs near
@@ -80,6 +200,7 @@ export function fern(s, r, x, y, z, span, bearing = 0) {
       return vec(x + d * dx, y + h, z + d * dz);
     };
     const nodes = 9;
+    let stem;
     for (let j = 0; j <= nodes; j++) {
       const t = j / nodes;
       const p = curve(t);
@@ -87,6 +208,10 @@ export function fern(s, r, x, y, z, span, bearing = 0) {
       const k = s.point(p.x + dz * w, p.y, p.z - dx * w, tint(tone, 0.73 + 0.29 * t));
       s.point(p.x - dz * w, p.y, p.z + dx * w, tint(tone, 0.84 + 0.34 * t));
       if (j) s.quad(k - 2, k - 1, k + 1, k);
+      if (s.far && j % 3 === 0) {
+        if (j) s.far.push(stem, stem + 1, k, stem + 1, k + 1, k);
+        stem = k;
+      }
       if (j < 2) continue;
       for (const side of [-1, 1]) {
         const base = curve(t - 0.056 + side * 0.024);
@@ -95,6 +220,8 @@ export function fern(s, r, x, y, z, span, bearing = 0) {
         const vx = Math.cos(angle),
           vz = Math.sin(angle);
         const c = tint(tone, (0.76 + 0.38 * t) * r(0.97, 1.071));
+        const first = s.p.length / 3;
+        if (s.far) s.far.push(first, first + 5, first + 3, first + 3, first + 5, first + 10);
         for (let h = 0; h <= 3; h++) {
           const u = h / 3;
           const width = blade * [0.041, 0.277, 0.195, 0.015][h];
@@ -119,6 +246,8 @@ export function bloom(s, r, x, y, z, h, c) {
   const a = r(0, TAU);
   const origin = vec(x, y - 0.012, z);
   const head = vec(x + Math.cos(a) * h * 0.22, y + h, z + Math.sin(a) * h * 0.22);
+  const stalk = s.p.length / 3;
+  if (s.far) s.far.push(stalk, stalk + 4, stalk + 1, stalk + 4, stalk + 5, stalk + 1);
   cylinder(s, origin, head, h * 0.053, h * 0.031, rgb(0x79932a), 5);
   const size = h * r(0.29, 0.395);
   for (let i = 0; i < 5; i++) {
@@ -126,6 +255,19 @@ export function bloom(s, r, x, y, z, h, c) {
       dx = Math.cos(turn),
       dz = Math.sin(turn);
     const length = size * r(0.9, 1.08);
+    const first = s.p.length / 3;
+    if (s.far)
+      s.far.push(
+        first,
+        first + 2,
+        first + 6,
+        first + 2,
+        first + 8,
+        first + 6,
+        first + 6,
+        first + 8,
+        first + 16,
+      );
     const tip = tint(c, r(0.94, 1.04));
     for (let j = 0; j < 6; j++) {
       const t = [0, 0.33, 0.59, 0.8, 0.94, 1][j],
@@ -153,6 +295,7 @@ export function bloom(s, r, x, y, z, h, c) {
       pollen,
     );
     if (i) s.tri(center, k, k - 1);
+    if (s.far && i && !(i % 2)) s.far.push(center, k, k - 2);
   }
 }
 
@@ -178,6 +321,8 @@ export function sod(group, pal) {
   const tufts = Array.from({ length: 4 }, (_, i) => {
     const r = random(6641 + i * 407),
       s = new Shape();
+    s.far = [];
+    s.medium = [];
     const count = 5 + (i % 2);
     for (let j = 0; j < count; j++) {
       const spread = r(0.37, 1.088),
@@ -198,7 +343,7 @@ export function sod(group, pal) {
         true,
       );
     }
-    return s.geometry();
+    return plantGeometry(s);
   });
   const turf = pal.paint(
     plantLight,
@@ -212,11 +357,11 @@ export function sod(group, pal) {
   turf.vertexShader = 'uniform float growth;\n' + turf.vertexShader;
   const patches = new T.Group();
   patches.name = 'Sod • individual fans';
-  const batches = new Scatter(patches, turf, 'Sod • leafy grass');
+  const batches = new Scatter(patches, turf, 'Sod • leafy grass', true);
   const put = (r, x, y, z, size, color, lean) => {
     const g = tufts[Math.floor(r(0, tufts.length))];
     const dim = size * r(0.86, 1.12);
-    const chunk = Math.floor(x / 6) + ',' + Math.floor(z / 6);
+    const chunk = Math.floor(x / 12) * 512 + Math.floor(z / 12);
     batches.put(
       g,
       x,
@@ -230,16 +375,23 @@ export function sod(group, pal) {
       chunk,
     );
   };
+  let tiles,
+    first = true;
+  const cull = (f) => {
+    if (patches.visible || first) tiles(f);
+    first = false;
+  };
   const build = () => {
-    batches.build();
+    tiles = visibleInstances(batches.build(), true);
     group.add(patches);
     return (zoom) => {
       const f = smooth(16, 7.6, zoom);
       patches.visible = f > 0.035;
+      for (const g of tufts) pickDetail(g, zoom);
       turf.uniforms.growth.value = f;
     };
   };
-  return { put, build, trim: (covered) => batches.removeWhere(covered) };
+  return { put, build, cull, trim: (covered) => batches.removeWhere(covered) };
 }
 
 export function meadow(group, pal, land, grass, options) {
@@ -248,16 +400,29 @@ export function meadow(group, pal, land, grass, options) {
   // Repeat low fans under the canopy and let a few wash onto the sand.
   const edgeTypes = Array.from({ length: 4 }, () => {
     const clump = new Shape();
+    clump.far = [];
     tuft(clump, edge, 0, 0, 0, 1, [1, 1, 1]);
-    return clump.geometry();
+    return plantGeometry(clump);
   });
   const fringe = new Scatter(group, pal.plants, 'Verge • woodland margins');
+  const name = 'Meadow • buttercups and folded leaves';
+  const fans = tuftFamily(group, pal, name);
+  const beds = new Map();
+  function flower(x, y, z, h, c) {
+    const key = Math.floor(x / 8) * 512 + Math.floor(z / 8);
+    if (!beds.has(key)) {
+      const s = new Shape();
+      s.far = [];
+      beds.set(key, s);
+    }
+    bloom(beds.get(key), r, x, y, z, h, c);
+  }
   const green = rgb(0x79a435),
     sun = rgb(0xa5c33f);
+  const shade = [0, 0, 0];
   const step = 0.104 / Math.sqrt(options.density);
   // Lay a continuous nap with an irregular, feathered margin on both sides.
   for (let side = 0; side < 4; side++) {
-    const flowers = new Shape();
     const position = (d, t) => (side < 2 ? [t, side === 0 ? d : -d] : [side === 2 ? d : -d, t]);
     for (let i = -25.18; i <= 25.18; i += step) {
       const inner = 21.99 + (noise(i * 2.3, side) - 0.5) * 0.16;
@@ -269,15 +434,18 @@ export function meadow(group, pal, land, grass, options) {
         const margin = Math.min(d - inner, outer - d);
         const falloff = smooth(-0.145, 0.16, margin);
         if (r() > 0.024 + falloff * 0.99) continue;
-        const [x, z] = position(d, along);
+        const x = side < 2 ? along : side === 2 ? d : -d,
+          z = side >= 2 ? along : side ? -d : d;
         const tufting = noise(x * 2.34, z * 2.34);
         const height = options.height * (0.112 + 0.097 * tufting) * r(0.86, 1.2) * (0.61 + 0.39 * falloff);
-        const tone = blend(green, sun, noise(x * 0.93, z * 0.93));
+        const warmth = noise(x * 0.93, z * 0.93);
         const value = r(0.945, 1.048) * (1.02 - 0.072 * smooth(22, 25, d));
         // Neighbouring fans bend together. Break up the direction on
         // the smaller clumps beside the path and the forest.
         const lean = 2.34 + 2.96 * (noise(x * 0.79 + 13.1, z * 0.79 - 2.3) - 0.5) + 1.125 * (tufting - 0.5);
-        grass.put(r, x, land.ground(x, z), z, height, tint(tone, value), lean);
+        const y = d <= 25 && Math.abs(along) <= 25 ? 0 : land.ground(x, z);
+        for (let k = 0; k < 3; k++) shade[k] = (green[k] + (sun[k] - green[k]) * warmth) * value;
+        grass.put(r, x, y, z, height, shade, lean);
       }
     }
     for (let i = 0; i < (side === 0 ? 92 : 68); i++) {
@@ -306,13 +474,11 @@ export function meadow(group, pal, land, grass, options) {
         const [x, z] = position(across + r(-0.19, 0.19), along + r(-0.4, 0.4));
         const y = land.ground(x, z),
           height = r(0.147, 0.224) * options.height;
-        tuft(flowers, r, x, y, z, height * 0.92, rgb(0x88ae37));
-        bloom(flowers, r, x, y, z, height, c);
+        fans.put(r, x, y, z, height * 0.92, rgb(0x88ae37));
+        flower(x, y, z, height, c);
       }
     }
-    flowers.add(group, pal.plants, 'Meadow • buttercups and folded leaves');
   }
-  const flowers = new Shape();
   for (let i = 0; i < 192; i++) {
     const x = r(-33, -25.18),
       z = r(-18, 23);
@@ -323,10 +489,16 @@ export function meadow(group, pal, land, grass, options) {
       const px = x + r(-0.22, 0.22),
         pz = z + r(-0.23, 0.23),
         y = land.ground(px, pz);
-      tuft(flowers, r, px, y - 0.015, pz, r(0.091, 0.175), rgb(0x93b532));
-      if (flowering && j < 2) bloom(flowers, r, px, y, pz, r(0.115, 0.182), c);
+      fans.put(r, px, y - 0.015, pz, r(0.091, 0.175), rgb(0x93b532));
+      if (flowering && j < 2) flower(px, y, pz, r(0.115, 0.182), c);
     }
   }
-  flowers.add(group, pal.plants, 'Meadow • buttercups and folded leaves');
-  return visibleInstances(fringe.build());
+  for (const s of beds.values()) {
+    const m = s.add(group, pal.plants, name);
+    plantGeometry(s, m.geometry);
+    m.onBeforeRender = plantView;
+  }
+  const margin = fringe.build();
+  for (const m of margin) m.onBeforeRender = plantView;
+  return visibleInstances([...margin, ...fans.build()]);
 }

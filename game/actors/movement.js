@@ -79,10 +79,22 @@ export function performanceFor(who, mesh, limbs, goods) {
     glanceY = 0,
     closure = 0,
     lift = 0;
-  mesh.onBeforeRender = (_renderer, _scene, _camera, _geometry, pass) => {
-    if (!pass.uniforms?.expression) return;
-    pass.uniforms.expression.value.set(glanceX, glanceY, closure, lift);
-    pass.uniformsNeedUpdate = true;
+  mesh.onBeforeRender = (renderer, _scene, camera, geometry, pass) => {
+    const expression = pass.uniforms?.expression;
+    // The shadow cameras cover under 30 texels per cell. The color pass
+    // restores the original topology for a close follow or a large canvas.
+    if (geometry && camera) {
+      const { skyRange, villageRange, mapRange } = geometry.userData;
+      const pixels = (renderer?.domElement?.height || 1080) / (camera.top - camera.bottom);
+      let range = mapRange;
+      if (expression) {
+        if (camera.top <= 4 || pixels >= 105) range = skyRange;
+        else if (pixels >= 32) range = villageRange;
+      }
+      geometry.setDrawRange(range.start, range.count);
+    }
+    if (!expression) return;
+    expression.value.set(glanceX, glanceY, closure, lift);
   };
   return (
     t,
@@ -166,7 +178,8 @@ export function performanceFor(who, mesh, limbs, goods) {
       );
       if (ribbon) ribbon.rotation.set(0.041 + 0.223 * Math.cos(2 * stride) * walk, 0.052, 0.331 * pendulum);
     }
-    if (knot) knot.rotation.set(0.145 * breath + 0.424 * walk + 0.266 * sway, 0.193 * pendulum, 0.15 * breath);
+    if (knot)
+      knot.rotation.set(0.145 * breath + 0.424 * walk + 0.266 * sway, 0.193 * pendulum, 0.15 * breath);
     // The load lags the turn of the shoulders. Both straps keep the
     // top of the pack still while the scarf and waist pouch swing free.
     const trail = walk * Math.sin(2 * stride - 0.92);

@@ -1,7 +1,9 @@
+import { WebGLRenderer } from './engine.js';
 import * as THREE from 'three';
 import { sceneRenderer } from './scenery/render.js';
 import { buildScenery } from './scenery/index.js';
 
+import { portraitCanvas } from './game/portraits.js';
 import { buildTown } from './game/town.js';
 import { roofHeight } from './game/sight.js';
 import { company } from './game/company.js';
@@ -18,29 +20,32 @@ const arrival = document.querySelector('#arrival');
 await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 const business = company();
 const { state } = business;
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x122117);
-
-let renderer;
-try {
-  renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    alpha: false,
+const canvas = portraitCanvas();
+function graphics() {
+  const driver = new WebGLRenderer({
+    canvas,
+    antialias: false,
+    depth: false,
+    alpha: true,
     powerPreference: 'high-performance',
   });
+  driver.recover = recover;
+  return driver;
+}
+let renderer;
+try {
+  renderer = graphics();
 } catch (error) {
-  arrival.querySelector('.track').replaceWith('Enable WebGL and reload to play.');
+  arrival.classList.add('failed');
+  arrival.querySelector('.track').replaceWith('Enable WebGL 2 and reload to play.');
   throw error;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(root.clientWidth, root.clientHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.NoToneMapping;
-
-root.appendChild(renderer.domElement);
+root.appendChild(canvas);
 
 const pitch = THREE.MathUtils.degToRad(48.6);
 const yaw = THREE.MathUtils.degToRad(45);
+const scaleY = Math.sin(pitch) * Math.SQRT1_2;
+const safeHalfPlane = OUTER_SIZE / 2 - 0.25;
 const cameraDistance = 130;
 let orthoSize = 31.35;
 const camera = new THREE.OrthographicCamera(-32, 32, 24, -24, 0.1, 260);
@@ -54,25 +59,50 @@ camera.position.set(
 const target = new THREE.Vector3();
 const cameraTargetOffset = camera.position.clone().sub(target);
 
+let viewVersion = 0;
 function syncCameraToTarget() {
+  viewVersion++;
   camera.position.copy(target).add(cameraTargetOffset);
   camera.lookAt(target);
   camera.updateMatrixWorld();
 }
 syncCameraToTarget();
 
-const scenery = buildScenery(scene, renderer);
-const world = new THREE.Group();
-world.name = '44x44-world-grid';
-
 // The regular game loads only the installed village. A design preview URL
 // can play another mix with the same company and plot coordinates.
-const mix = new URLSearchParams(location.search).get('mix');
+const parameters = new URLSearchParams(location.search);
+const mix = parameters.get('mix');
 const buildings = mix ? (await import('./atelier/sets.js')).buildingsFor(mix) : undefined;
-const town = buildTown(scenery.light, buildings);
-const sheet = town.portraits(renderer);
-const highlight = placementLayer(world);
-const canvas = renderer.domElement;
+let scene, scenery, world, highlight, town, hoverCell, selectedCell;
+const staff = new Map();
+function assemble(first) {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x122117);
+  scenery = buildScenery(scene, renderer);
+  world = new THREE.Group();
+  world.name = '44x44-world-grid';
+  renderer.warm(scene);
+  town = buildTown(scenery.light, buildings, renderer);
+  // The UI already owns the finished portrait atlas on restoration.
+  const portraits = first ? town.portraits(renderer) : null;
+  renderer.seal(scene, scenery.water, town.scene);
+  highlight = placementLayer(world);
+  hoverCell = marker(0xe8fa98, 0.38, 0.14);
+  selectedCell = marker(0x9ff16b, 0.39, 0.135);
+  // Queue hover, selection and placement programs before the first pointer draw.
+  renderer.warm(world);
+  for (const resident of Object.values(town.residents)) {
+    const name = resident.root.name.toLowerCase();
+    const prior = staff.get(name);
+    if (prior) {
+      resident.delay = prior.delay;
+      resident.hello = prior.hello;
+    }
+    staff.set(name, resident);
+  }
+  return portraits;
+}
+const sheet = assemble(true);
 const clock = new THREE.Clock();
 
 function marker(color, opacity, y) {
@@ -91,8 +121,6 @@ function marker(color, opacity, y) {
   world.add(surface);
   return surface;
 }
-const hoverCell = marker(0xe8fa98, 0.38, 0.14);
-const selectedCell = marker(0x9ff16b, 0.39, 0.135);
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -101,6 +129,9 @@ const panWorldPerPixelX = new THREE.Vector3();
 const panWorldPerPixelY = new THREE.Vector3();
 const panVelocity = new THREE.Vector3();
 const PAN_FRICTION = 10.5;
+// Integrate the exponential decay so subdividing a frame cannot add travel.
+// Normalize to keep the existing distance at 60 Hz.
+const PAN_TRAVEL = 1 / (60 * (1 - Math.exp(-PAN_FRICTION / 60)));
 const PAN_MAX_SPEED = 72;
 const PAN_RELEASE_SCALE = 0.78;
 const pointers = new Map();
@@ -128,85 +159,49 @@ function pickPanPoint(event) {
   return groundHit.clone();
 }
 
-function groundPointAtNdc(ndcX, ndcY) {
-  raycaster.setFromCamera({ x: ndcX, y: ndcY }, camera);
-  const point = new THREE.Vector3();
-  if (!raycaster.ray.intersectPlane(groundPlane, point)) return null;
-  return point;
-}
-
+// At fixed 45° yaw, a screen-right move has opposite x and z components.
+// A screen-down move increases both, with pitch foreshortening undone.
 function updatePanWorldScale() {
-  const bounds = renderer.domElement.getBoundingClientRect();
-  const center = groundPointAtNdc(0, 0);
-  const right = groundPointAtNdc(2 / Math.max(bounds.width, 1), 0);
-  const down = groundPointAtNdc(0, -2 / Math.max(bounds.height, 1));
-  if (!center || !right || !down) return false;
-  panWorldPerPixelX.copy(right).sub(center);
-  panWorldPerPixelY.copy(down).sub(center);
-  return true;
+  const { width, height } = renderer.domElement.getBoundingClientRect();
+  const dx = (camera.right - camera.left) * Math.SQRT1_2 / Math.max(width, 1);
+  const dy = orthoSize / (scaleY * Math.max(height, 1));
+  panWorldPerPixelX.set(dx, 0, -dx);
+  panWorldPerPixelY.set(dy, 0, dy);
 }
 
-function viewportGroundBounds() {
-  const corners = [];
-  for (const x of [-1, 1]) {
-    for (const y of [-1, 1]) {
-      raycaster.setFromCamera({ x, y }, camera);
-      if (raycaster.ray.intersectPlane(groundPlane, groundHit)) corners.push(groundHit.clone());
-    }
-  }
-  return {
-    minX: Math.min(...corners.map((point) => point.x)),
-    maxX: Math.max(...corners.map((point) => point.x)),
-    minZ: Math.min(...corners.map((point) => point.z)),
-    maxZ: Math.max(...corners.map((point) => point.z)),
-  };
+// The two ground axes have equal half-extents per unit of camera size.
+// Add the projections of the screen's horizontal and vertical half-spans.
+function groundExtent() {
+  return camera.aspect * Math.SQRT1_2 + 0.5 / scaleY;
 }
 
 function maxOrthoSizeForAspect() {
-  const bounds = viewportGroundBounds();
-  const halfWidthPerUnit = (bounds.maxX - bounds.minX) / 2 / orthoSize;
-  const halfDepthPerUnit = (bounds.maxZ - bounds.minZ) / 2 / orthoSize;
-  const safeHalfPlane = OUTER_SIZE / 2 - 0.25;
-  const outerContainmentCap = Math.min(safeHalfPlane / halfWidthPerUnit, safeHalfPlane / halfDepthPerUnit);
-
-  return Math.min(48, outerContainmentCap);
+  return Math.min(48, safeHalfPlane / groundExtent());
 }
 
 function containViewportInsideOuterPlane() {
-  const safeHalfPlane = OUTER_SIZE / 2 - 0.25;
-  for (let iteration = 0; iteration < 3; iteration += 1) {
-    const bounds = viewportGroundBounds();
-    let shiftX = 0;
-    let shiftZ = 0;
-    if (bounds.minX < -safeHalfPlane) shiftX += -safeHalfPlane - bounds.minX;
-    if (bounds.maxX > safeHalfPlane) shiftX -= bounds.maxX - safeHalfPlane;
-    if (bounds.minZ < -safeHalfPlane) shiftZ += -safeHalfPlane - bounds.minZ;
-    if (bounds.maxZ > safeHalfPlane) shiftZ -= bounds.maxZ - safeHalfPlane;
-    if (shiftX === 0 && shiftZ === 0) break;
-    // Move only the target, then derive the camera from the fixed angle offset.
-    target.x += shiftX;
-    target.z += shiftZ;
-    syncCameraToTarget();
-  }
+  const limit = Math.max(0, safeHalfPlane - orthoSize * groundExtent());
+  target.x = THREE.MathUtils.clamp(target.x, -limit, limit);
+  target.z = THREE.MathUtils.clamp(target.z, -limit, limit);
+  syncCameraToTarget();
 }
 
 function changeZoom(multiplier, event) {
   stop();
   const tracking = staff.has(currentView) && orthoSize * multiplier <= 4.7;
-  const anchor = !tracking && event && pickPanPoint(event);
   if (!tracking) currentView = null;
-  const maxOrthoSize = maxOrthoSizeForAspect();
-  orthoSize = THREE.MathUtils.clamp(orthoSize * multiplier, NEAR_SIZE, maxOrthoSize);
+  const next = THREE.MathUtils.clamp(orthoSize * multiplier, NEAR_SIZE, maxOrthoSizeForAspect());
+  if (next === orthoSize) return;
+  const anchor = !tracking && event && pickPanPoint(event);
+  orthoSize = next;
   updateProjection();
-  if (anchor) {
-    target.add(anchor.sub(pickPanPoint(event)));
-    syncCameraToTarget();
-  }
+  if (anchor) target.add(anchor.sub(pickPanPoint(event)));
   containViewportInsideOuterPlane();
 }
 
 function updateProjection() {
-  const aspect = root.clientWidth / Math.max(root.clientHeight, 1);
+  viewVersion++;
+  const aspect = camera.aspect;
   camera.top = orthoSize;
   camera.bottom = -orthoSize;
   camera.left = -orthoSize * aspect;
@@ -238,10 +233,8 @@ const views = {
   treeline: [26.63, 4.75, 3.5],
 };
 
-const scaleY = Math.sin(pitch) * Math.SQRT1_2;
 const currentHash = () => location.hash.slice(1);
 const namedSites = { stand: 'press', mill: 'mine', farm: 'drill', bakery: 'works', hall: 'vault' };
-const staff = new Map(Object.values(town.residents).map((person) => [person.root.name.toLowerCase(), person]));
 let currentView = currentHash() || 'town';
 
 // Fit the plots in camera coordinates. Include a vacant spot for the first
@@ -272,15 +265,20 @@ function townView() {
 function frame(x, z, size) {
   stop();
   target.set(x, 0, z);
-  syncCameraToTarget();
   orthoSize = THREE.MathUtils.clamp(size, NEAR_SIZE, maxOrthoSizeForAspect());
   updateProjection();
   containViewportInsideOuterPlane();
+}
+function refreshResidents() {
+  business.tick();
+  town.update(clock.getElapsedTime(), state, preview, true);
 }
 function focusView(name) {
   currentView = name;
   const site = state.sites[Object.hasOwn(namedSites, name) ? namedSites[name] : name];
   const actor = staff.get(name)?.root;
+  // A hash link can reach a sleeping village before its next frame.
+  if (actor && lastFrameTime == null) refreshResidents();
   if (actor?.visible) {
     if (!reducedMotion.matches) staff.get(name).greet();
     const inset = 0.346 * actor.scale.x;
@@ -369,7 +367,10 @@ function start(id, direct = false, suggested = null) {
     location = freePlot(state, id, center);
   }
   preview = { id, plot: [...location], direct };
-  if (!direct && (!onscreen(location) || orthoSize > 16 || orthoSize < 5.1 || orthoSize * camera.aspect < 4)) {
+  if (
+    !direct &&
+    (!onscreen(location) || orthoSize > 16 || orthoSize < 5.1 || orthoSize * camera.aspect < 4)
+  ) {
     preview.camera = { view: currentView, point: [target.x, target.z, orthoSize] };
     currentView = null;
     frame(location[0] - 0.5, location[1] - 0.5, Math.max(6.5, 4.35 / camera.aspect));
@@ -503,10 +504,11 @@ canvas.addEventListener('pointerdown', (event) => {
     hit,
     lastX: x,
     lastY: y,
-    when: performance.now(),
+    when: event.timeStamp,
     moved: false,
   };
   canvas.style.cursor = id ? 'move' : panEnabled ? 'grabbing' : 'default';
+  if (panEnabled && !id && !preview) draw.prime();
 });
 
 function dragBuilding(event) {
@@ -517,7 +519,6 @@ function dragBuilding(event) {
 function panBy(dx, dy) {
   target.addScaledVector(panWorldPerPixelX, -dx);
   target.addScaledVector(panWorldPerPixelY, -dy);
-  syncCameraToTarget();
   containViewportInsideOuterPlane();
 }
 canvas.addEventListener('pointermove', (event) => {
@@ -529,7 +530,6 @@ canvas.addEventListener('pointermove', (event) => {
     changeZoom(pinch.distance / pair.distance, pair);
     if (panEnabled) {
       target.add(before.sub(pickPanPoint(pair)));
-      syncCameraToTarget();
       containViewportInsideOuterPlane();
     }
     pinch = pair;
@@ -557,7 +557,7 @@ canvas.addEventListener('pointermove', (event) => {
     const prevX = target.x,
       prevZ = target.z;
     panBy(x - gesture.lastX, y - gesture.lastY);
-    const now = performance.now();
+    const now = event.timeStamp;
     const dt = Math.max((now - gesture.when) * 0.001, 0.008);
     panVelocity.set((target.x - prevX) / dt, 0, (target.z - prevZ) / dt).clampLength(0, PAN_MAX_SPEED);
     gesture.lastX = x;
@@ -580,7 +580,7 @@ function release(event) {
     if (id && preview) {
       dragBuilding(event);
       if (preview.direct) confirm();
-    } else panVelocity.multiplyScalar(performance.now() - when > 90 ? 0 : PAN_RELEASE_SCALE);
+    } else panVelocity.multiplyScalar(event.timeStamp - when > 90 ? 0 : PAN_RELEASE_SCALE);
   } else if (preview) {
     if (!id) {
       const point = pickPanPoint(event);
@@ -596,7 +596,8 @@ function release(event) {
   else pointCell(pickPanPoint(event), selectedCell);
   gesture = null;
 }
-for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, release);
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+  canvas.addEventListener(type, release);
 canvas.addEventListener('pointerleave', () => (hoverCell.visible = false));
 function scrollCamera(e) {
   e.preventDefault();
@@ -629,7 +630,9 @@ window.addEventListener('keydown', (e) => {
   }
   if (gesture) return;
   if (preview) {
-    const direction = { ArrowUp: [-1, -1], ArrowDown: [1, 1], ArrowLeft: [-1, 1], ArrowRight: [1, -1] }[e.key];
+    const direction = { ArrowUp: [-1, -1], ArrowDown: [1, 1], ArrowLeft: [-1, 1], ArrowRight: [1, -1] }[
+      e.key
+    ];
     if (direction) {
       e.preventDefault();
       pointTo(preview.plot[0] + direction[0], preview.plot[1] + direction[1]);
@@ -653,42 +656,56 @@ window.addEventListener('blur', () => {
   stop();
 });
 
+function fitBuffer(width, height) {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(width, height);
+}
 function resize() {
   panVelocity.set(0, 0, 0);
   const width = root.clientWidth;
   const height = root.clientHeight;
-  renderer.setSize(width, height);
+  if (!width || !height) return;
+  fitBuffer(width, height);
   camera.aspect = width / height;
 
-  // Update the projection first so the 160x160 containment test uses the
-  // current viewport aspect ratio. This matters when switching to a wide
-  // desktop layout, where the horizontal footprint changes immediately.
-  updateProjection();
   if (currentView) return focusView(currentView);
-  const maxOrthoSize = maxOrthoSizeForAspect();
-  if (orthoSize > maxOrthoSize) {
-    orthoSize = maxOrthoSize;
-    updateProjection();
-  }
+  orthoSize = Math.min(orthoSize, maxOrthoSizeForAspect());
+  updateProjection();
   containViewportInsideOuterPlane();
 }
+let lastFrameTime = performance.now(),
+  frameSpan = 1 / 60;
 window.addEventListener('resize', resize);
 town.update(0, state, null);
 resize();
 
-const draw = sceneRenderer(renderer, scene, camera, scenery, world, town);
+let draw = sceneRenderer(renderer, scene, camera, scenery, world, town);
+let interrupted = false;
+// Keep the company, HUD, camera and pending placement alive, including
+// in a session with no browser storage. Only GPU-backed objects change.
+function recover() {
+  renderer = graphics();
+  assemble(false);
+  if (preview) showPreview();
+  fitBuffer(root.clientWidth, root.clientHeight);
+  draw = sceneRenderer(renderer, scene, camera, scenery, world, town);
+  if (interrupted) {
+    interrupted = false;
+    requestAnimationFrame(animate);
+  } else wake();
+}
 
-let lastFrameTime = performance.now();
-function applyPanMomentum(deltaSeconds) {
+function applyPanMomentum(deltaSeconds, waking) {
   if (gesture || panVelocity.lengthSq() < 0.0001) return;
 
   const previousTargetX = target.x;
   const previousTargetZ = target.z;
-  const desiredShiftX = panVelocity.x * deltaSeconds;
-  const desiredShiftZ = panVelocity.z * deltaSeconds;
+  const damping = Math.exp(-PAN_FRICTION * deltaSeconds);
+  const step = waking ? deltaSeconds : (1 - damping) * PAN_TRAVEL;
+  const desiredShiftX = panVelocity.x * step;
+  const desiredShiftZ = panVelocity.z * step;
   target.x += desiredShiftX;
   target.z += desiredShiftZ;
-  syncCameraToTarget();
   containViewportInsideOuterPlane();
 
   const actualShiftX = target.x - previousTargetX;
@@ -697,23 +714,47 @@ function applyPanMomentum(deltaSeconds) {
   if (Math.abs(actualShiftX - desiredShiftX) > 0.01) panVelocity.x = 0;
   if (Math.abs(actualShiftZ - desiredShiftZ) > 0.01) panVelocity.z = 0;
 
-  const damping = Math.exp(-PAN_FRICTION * deltaSeconds);
   panVelocity.multiplyScalar(damping);
-  syncCameraToTarget();
 }
 
-function animate() {
+// Dry scenery can remain in the compositor until input or a payout.
+// Every moving view, active interaction and receipt still runs every frame.
+let dormant;
+function wake(event) {
+  // Finish visible recovery before the browser suspends animation frames.
+  if (event?.type === 'visibilitychange' && document.hidden) {
+    if (lastFrameTime == null) refreshResidents();
+    draw.park();
+  }
+  if (dormant == null) return;
+  clearTimeout(dormant);
+  dormant = null;
   requestAnimationFrame(animate);
+}
+for (const event of 'pointerdown pointermove pointerup pointercancel wheel click keydown resize hashchange storage pageshow visibilitychange'.split(
+  ' ',
+))
+  window.addEventListener(event, wake, { capture: true, passive: true });
+
+function animate() {
+  if (renderer.lost) {
+    interrupted = true;
+    return;
+  }
+  // A final frame can arrive after visibilitychange. Keep the suspended
+  // resident clock separate from a visible, sleeping camera.
+  if (document.hidden) return requestAnimationFrame(animate);
+  const waking = lastFrameTime == null;
   const now = performance.now();
-  const deltaSeconds = Math.min((now - lastFrameTime) / 1000, 0.05);
+  const deltaSeconds = waking ? frameSpan : Math.min((now - lastFrameTime) / 1000, 0.05);
   lastFrameTime = now;
   const t = clock.getElapsedTime();
   business.tick();
   travel(now);
   edgePan(deltaSeconds);
-  applyPanMomentum(deltaSeconds);
+  applyPanMomentum(deltaSeconds, waking);
   scenery.update(t, orthoSize);
-  town.update(t, state, preview);
+  town.update(t, state, preview, true);
   const worker = staff.get(currentView)?.root;
   if (worker && !gesture && !preview && !ui.busy() && !reducedMotion.matches) {
     if (!worker?.visible) currentView = null;
@@ -726,9 +767,34 @@ function animate() {
       if (!flight) syncCameraToTarget();
     }
   }
-  draw(!preview && worker);
-  ui.sync(t, bubblePosition, orthoSize, !!preview || !!worker);
+  const quiet = draw(!preview && worker, panEnabled && gesture?.moved && !gesture.id && !preview && now - gesture.when < 45, !!pinch);
+  ui.sync(t, bubblePosition, orthoSize, !!preview || !!worker, viewVersion);
+  if (
+    quiet &&
+    !preview &&
+    !gesture &&
+    !flight &&
+    panVelocity.lengthSq() < 0.0001 &&
+    ui.quiet() &&
+    town.sleep()
+  ) {
+    let next = 15000;
+    for (const id of ids) {
+      const site = state.sites[id],
+        period = catalog[id].cycle;
+      if (site.plot && period) next = Math.min(next, period * 1000 - site.elapsed);
+    }
+    // A flick can begin and end before the first frame back. Integrate
+    // inertia for one frame, never for the entire sleeping interval.
+    if (deltaSeconds > 0 && deltaSeconds < 0.05) frameSpan = deltaSeconds;
+    lastFrameTime = null;
+    draw.park();
+    dormant = setTimeout(wake, next);
+    return;
+  }
+  requestAnimationFrame(animate);
 }
 animate();
+await ui.ready;
 arrival.classList.add('ready');
 arrival.addEventListener('transitionend', () => arrival.remove(), { once: true });

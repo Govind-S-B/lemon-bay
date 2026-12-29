@@ -1,7 +1,6 @@
 import * as T from 'three';
 import { vec, TAU } from '../../scenery/core.js';
 
-const plane = new T.PlaneGeometry(1, 1);
 const spriteVertex = `
   varying vec2 st;
   void main(){
@@ -52,7 +51,10 @@ function sprite(node, frag, color) {
     transparent: true,
     depthWrite: false,
   });
-  const p = new T.Mesh(plane, m);
+  // A restored village owns fresh arrays after the last upload released them.
+  let scene = node;
+  while (scene.parent) scene = scene.parent;
+  const p = new T.Mesh((scene.spritePlane ??= new T.PlaneGeometry(1, 1)), m);
   p.renderOrder = 5;
   p.userData.decor = true;
   node.add(p);

@@ -1,5 +1,16 @@
 import * as T from 'three';
-import { Scatter, visibleInstances, random, rgb, blend, rad, TAU, smooth, noise } from './core.js';
+import {
+  Scatter,
+  brightness,
+  visibleInstances,
+  random,
+  rgb,
+  blend,
+  rad,
+  TAU,
+  smooth,
+  noise,
+} from './core.js';
 import { canopyModels } from './canopy.js';
 import { barkPaint } from './bark.js';
 import { understory } from './understory.js';
@@ -75,6 +86,7 @@ void main(){
 function foliageMaterial(pal, biome, relief) {
   // The painted shell is stationary. Ease the leaves into it only after
   // the matching marks have taken over most of their colour.
+  // Both the shell and the blades store brightness in a single channel.
   const tuck = relief
     ? `
     float inset=1.-detail;
@@ -84,7 +96,7 @@ function foliageMaterial(pal, biome, relief) {
   const material = pal.paint(
     canopyLighting,
     { ...biome, detail: relief || { value: 0 } },
-    'leafMark=mark;' + tuck,
+    'leafMark=mark;C=pigment.rrr*instanceColor;' + tuck,
   );
   material.vertexShader =
     `
@@ -92,24 +104,22 @@ function foliageMaterial(pal, biome, relief) {
     varying vec3 leafMark;
     uniform float detail;
   ` + material.vertexShader;
+  if (!relief) material.side = T.FrontSide;
   return material;
 }
 
-export function forest(group, pal, land, falls, o, stone, grass, buried) {
-  const { trees, shrubs, atlas } = canopyModels(o.leaves, o.trunkSeed);
+export function forest(group, pal, land, falls, o, stone, grass, buried, renderer) {
+  const { trees, shrubs, atlas } = canopyModels(o.leaves, o.trunkSeed, renderer);
   const relief = { value: 1 };
   const biome = {
     headwater: { value: new T.Vector2(...falls.world(0, falls.source)) },
     runoff: { value: new T.Vector2(...falls.world(0, 0)) },
     leafAtlas: { value: atlas },
   };
-  const tipGroup = new T.Group();
-  tipGroup.name = 'Grove • leaf relief';
-  group.add(tipGroup);
   const crowns = new Scatter(group, foliageMaterial(pal, biome), 'Grove • broad crowns');
   const wood = new Scatter(group, barkPaint(pal), 'Grove • branching trunks');
   const shoots = new Scatter(group, pal.plants, 'Grove • opening buds');
-  const sprays = new Scatter(tipGroup, foliageMaterial(pal, biome, relief), 'Grove • folded leaves');
+  const leafMaterial = foliageMaterial(pal, biome, relief);
 
   // Separate the stem sequence from canopy placement. Avoid repeating a
   // silhouette in the same patch, including across different crown models.
@@ -135,6 +145,8 @@ export function forest(group, pal, land, falls, o, stone, grass, buried) {
     return stems[id];
   }
 
+  const cool = rgb(0x90ac21),
+    warm = rgb(0xb6cf2e);
   function tree(
     x,
     y,
@@ -147,7 +159,7 @@ export function forest(group, pal, land, falls, o, stone, grass, buried) {
     const type = types[kind ?? Math.floor(rng(0, types.length))],
       angle = (turn ?? rng(0, TAU)) + rad(o.rotation);
     const t = noise(x * 0.16, z * 0.16);
-    const tone = blend(rgb(0x90ac21), rgb(0xb6cf2e), t * 0.92 + rng(-0.206, 0.35));
+    const tone = blend(cool, warm, t * 0.92 + rng(-0.206, 0.35));
     tone[0] += o.hue * 0.01 + warmth;
     tone[1] -= shade;
     if (shrub && !bank) {
@@ -174,9 +186,10 @@ export function forest(group, pal, land, falls, o, stone, grass, buried) {
       tone[0] += 0.161 * sunlit;
     }
     size *= shrub ? 0.944 : 0.955;
-    const args = [x, y, z, size * rng(0.85, 1.15), height, size * rng(0.86, 1.14), angle];
+    const sx = size * rng(0.85, 1.15),
+      sz = size * rng(0.86, 1.14);
     if (shrub && y + height * 3.123 < land.ground(x, z)) return;
-    crowns.put(type.body, ...args, tone);
+    crowns.put(type.body, x, y, z, sx, height, sz, angle, tone);
     // The lower rings of the trunk follow the ground tangent. They
     // share the meadow height function even on the steeper shoulders.
     let slope = [0, 0, 0];
@@ -188,9 +201,8 @@ export function forest(group, pal, land, falls, o, stone, grass, buried) {
       slope = [dx, dz, sink];
     }
     const stem = stemFor(type, x, z);
-    wood.put(stem.wood, ...args, slope);
-    if (stem.buds) shoots.put(stem.buds, ...args, [1.16, 1.204, 1.077]);
-    if (type.tips) sprays.put(type.tips, ...args, tone);
+    wood.put(stem.wood, x, y, z, sx, height, sz, angle, slope);
+    if (stem.buds) shoots.put(stem.buds, x, y, z, sx, height, sz, angle, [1.16, 1.204, 1.077]);
   }
 
   const { stems, thickets } = woodland(o, land, falls, tree, buried, trees.length);
@@ -213,19 +225,58 @@ export function forest(group, pal, land, falls, o, stone, grass, buried) {
     tree(x, y - 0.057, z, scale, height, { rng: young, kind, turn: bearing, warmth: -1.36 * shade, shade });
     land.shade(x, z, 1.09 * scale, 0.49);
   }
-  const treesInView = visibleInstances([...wood.build(), ...shoots.build(), ...crowns.build(), ...herbs]);
-  const tipsInView = visibleInstances(sprays.build());
-  // Bake only broad crowns into the overhead and directional shadows.
-  tipGroup.visible = false;
+  // A crown and its folds share placement, colour and one culling pass.
+  // The combined bounds include tips projecting beyond the painted shell.
+  const models = trees.concat(shrubs),
+    tops = crowns.build(),
+    leaves = [];
+  for (const top of tops) {
+    brightness(top.geometry);
+    const { tips } = models.find((model) => model.body === top.geometry);
+    if (!tips) continue;
+    top.geometry.boundingSphere.union(tips.boundingSphere);
+    const mesh = new T.Mesh(tips, leafMaterial);
+    mesh.name = 'Grove • folded leaves';
+    mesh.userData.instances = top.userData.instances;
+    mesh.count = top.count;
+    mesh.frustumCulled = false;
+    mesh.visible = false; // Bake only the shell into the light maps.
+    top.add(mesh);
+    leaves.push(mesh);
+  }
+  // Discard terrain and stem placement scratch before the long-lived
+  // visibility callbacks take over, including in inlined releases.
+  land = falls = null;
+  nearby.clear();
+  return forestView([...wood.build(), ...shoots.build(), ...tops, ...herbs], leaves, relief);
+}
+
+// Keep only the finished meshes in the view callbacks.
+function forestView(layered, leaves, relief) {
+  const treesInView = visibleInstances(layered);
+  let last;
   function update(zoom) {
+    if (last === zoom) return;
+    last = zoom;
     relief.value = smooth(13.25, 6.25, zoom);
-    tipGroup.visible = relief.value > 0;
+    // By this point the folded blades have sunk beneath their painted marks.
+    const flat = zoom > 9.75;
+    for (const tip of leaves) {
+      tip.visible = zoom < 11.65;
+      const g = tip.geometry;
+      g.setDrawRange(flat ? g.userData.flat : 0, (g.attributes.position.count / 25) * (flat ? 30 : 96));
+    }
+    const far = zoom >= 13.25;
+    for (const { geometry: g } of layered) {
+      const near = g.userData.near;
+      if (near) g.setDrawRange(far ? near : 0, far ? g.index.count - near : near);
+    }
   }
   return {
     update,
     cull(frustum) {
       treesInView(frustum);
-      if (tipGroup.visible) tipsInView(frustum);
+      for (const tip of leaves) tip.count = tip.parent.count;
     },
   };
 }

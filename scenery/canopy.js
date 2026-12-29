@@ -1,6 +1,8 @@
+import { raster } from './raster.js';
+import { rings, woodlandMesh } from './grove.js';
 import * as T from 'three';
 import { hardwood } from './bark.js';
-import { Shape, random, rgb, tint, TAU, smooth, mix, noise, vec } from './core.js';
+import { pack, Shape, random, rgb, tint, TAU, smooth, mix, noise, vec } from './core.js';
 
 // A tree is a broad cap and, on some trees, one or two offset boughs.
 // Each row sets the centre, three radii, squareness of the footprint,
@@ -65,7 +67,7 @@ const polar = (a, b) => vec(Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) 
 
 // Use the same continuous surface to lay out the broad planes, the turned
 // edges and each individual leaf. Leaves can lie flush even over a corner.
-function makeCap(profile, r, slot) {
+function makeCap(profile, r, slot, density) {
   const [x, y, z, rx, ry, rz, p, q, lean, tone] = profile;
   const phase = r(-Math.PI, Math.PI),
     phi = r(-Math.PI, Math.PI);
@@ -73,13 +75,16 @@ function makeCap(profile, r, slot) {
     oz = r(-15, 15);
   const scale = Math.sqrt(rx * rz);
   const center = vec(x, y, z);
-  function sample(d) {
+  function sample(d, point = vec(), n = vec()) {
     const a = Math.atan2(d.z, d.x),
-      w = Math.hypot(d.x, d.z),
+      w = Math.sqrt(d.x * d.x + d.z * d.z),
       u = d.y;
-    const base = absPow(d.x, p) + absPow(d.z, p);
-    const h = Math.pow(base, 1 / p);
-    const t = Math.pow(absPow(h, q) + absPow(u, q), -1 / q);
+    const px = absPow(d.x, p),
+      pz = absPow(d.z, p),
+      py = absPow(u, q);
+    const base = px + pz;
+    const ridge = Math.pow(base, q / p);
+    const t = Math.pow(ridge + py, -1 / q);
     // A few broad turns lift the crown and pinch it above the trunk.
     const turn =
       0.053 * Math.cos(3 * a + phase + u) +
@@ -94,15 +99,17 @@ function makeCap(profile, r, slot) {
       0.052 * Math.cos(5.6 * d.x + phase) +
       0.029 * Math.sin(8.9 * d.z + phase) +
       0.016 * Math.sin(11 * d.x + 3.67 * d.z - phi);
-    const point = vec(
+    point.set(
       x + rx * t * (d.x * edge + lean * u),
       y + ry * (u * t + lift - 0.052 * d.x),
       z + rz * t * (d.z * edge - 0.067 * lean * u),
     );
-    const m = Math.pow(Math.max(1e-5, h), q - p);
-    const dx = m * Math.sign(d.x) * absPow(d.x, p - 1),
-      dz = m * Math.sign(d.z) * absPow(d.z, p - 1);
-    const n = vec(dx / rx, (Math.sign(u) * absPow(u, q - 1) - lean * dx) / ry, dz / rz).normalize();
+    // Reuse the powers above for the analytic normal. At a pole, the
+    // transverse gradients vanish even when q is slightly smaller than p.
+    const m = base ? ridge / base : 0;
+    const dx = d.x ? (m * px) / d.x : 0,
+      dz = d.z ? (m * pz) / d.z : 0;
+    n.set(dx / rx, ((u ? py / u : 0) - lean * dx) / ry, dz / rz).normalize();
     n.lerp(d, 0.168).normalize();
     return { point, n };
   }
@@ -120,7 +127,12 @@ function makeCap(profile, r, slot) {
     const b = noise(oz + d.y * 3.61 - d.z * 2.932, ox + d.x * 3.47 - d.z * 1.5);
     return 0.692 * k + 0.308 * b;
   }
-  return { sample, contains, center, patch, scale, ry, tone, slot, marks: [] };
+  // Cap blade size on sparse trees. Below that density, thin out the
+  // accents without making them wider.
+  const step = (0.252 * Math.sqrt(scale / 1.54)) / Math.sqrt(Math.max(0.4, density));
+  const area = TAU * scale * ry * 1.5;
+  const count = Math.ceil(area / (step * step));
+  return { sample, contains, center, patch, scale, step, count, tone, slot, marks: [] };
 }
 
 // Each cap gets a disc in a generated atlas. A polar projection puts the
@@ -128,97 +140,39 @@ function makeCap(profile, r, slot) {
 // the same directions as the model, including the hem of every leaf.
 const columns = 5;
 const tileRows = Math.ceil((trees.flat().length + shrubs.flat().length) / columns);
-function project(d, slot) {
+function project(d, slot, uv = []) {
   const b = Math.min(2.32, Math.acos(Math.max(-1, Math.min(1, d.y))));
-  const r = (0.204 * b) / Math.max(0.00001, Math.hypot(d.x, d.z));
-  return [
-    ((slot % columns) + 0.5 + d.x * r) / columns,
-    (Math.floor(slot / columns) + 0.5 + d.z * r) / tileRows,
-  ];
+  const r = (0.204 * b) / Math.max(0.00001, Math.sqrt(d.x * d.x + d.z * d.z));
+  uv[0] = ((slot % columns) + 0.5 + d.x * r) / columns;
+  uv[1] = (Math.floor(slot / columns) + 0.5 + d.z * r) / tileRows;
+  return uv;
 }
 
-function leafAtlas(tiles) {
-  const tile = 384;
-  const canvas = document.createElement('canvas');
-  canvas.width = columns * tile;
-  canvas.height = tileRows * tile;
-  const ctx = canvas.getContext('2d');
-  const ink = (t) => `rgb(${t},${t},${t})`;
-  ctx.fillStyle = ink(120);
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  // A few broken brush marks soften the clear areas between the raised
-  // leaves. Keep their contrast well below that of the upper lip.
-  for (const [slot, marks] of tiles.entries()) {
-    const r = random(6103 + slot * 431);
-    ctx.save();
-    ctx.translate((slot % columns) * tile, Math.floor(slot / columns) * tile);
-    ctx.beginPath();
-    ctx.rect(0, 0, tile, tile);
-    ctx.clip();
-    for (let i = 0; i < 338; i++) {
-      const a = r(0, TAU),
-        dist = Math.sqrt(r()) * tile * 0.447;
-      const x = tile * 0.5 + Math.cos(a) * dist,
-        y = tile * 0.5 + Math.sin(a) * dist;
-      const color = r(100, 144);
-      for (let j = 0; j < 6; j++) {
-        const xx = x + r(-18, 18),
-          yy = y + r(-18, 18);
-        const heading = a + r(-1.5, 1.5),
-          cos = Math.cos(heading),
-          sin = Math.sin(heading);
-        const w = r(1.7, 4.43),
-          length = r(5, 15);
-        ctx.beginPath();
-        for (const [side, t] of outline) {
-          const vx = xx + cos * t * length + sin * side * w,
-            vy = yy + sin * t * length - cos * side * w;
-          ctx.lineTo(vx, vy);
-        }
-        ctx.closePath();
-        ctx.fillStyle = ink(color + r(-14, 14));
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-    // Overlapping tips point away from the flattened summit. Lay the
-    // outer leaves first, then draw a thin contact shade and a lighter
-    // upper plane for each successive blade.
+function leafAtlas(tiles, renderer) {
+  const tile = 192,
+    size = columns * tile;
+  const { mark, texture } = raster(
+    renderer,
+    size,
+    tiles.reduce((sum, list) => sum + 3 * list.length, 0),
+  );
+  for (const marks of tiles) {
     marks.sort((a, b) => a.order - b.order);
     for (const { contour, amount, tint } of marks) {
-      const path = new Path2D();
-      for (const [x, y] of contour) path.lineTo(x * canvas.width, y * canvas.height);
-      path.closePath();
-      const x = contour[0][0] * canvas.width,
-        y = contour[0][1] * canvas.height;
-      const dx = contour[7][0] * canvas.width - x,
-        dy = contour[7][1] * canvas.height - y;
-      ctx.save();
-      ctx.translate(dx * 0.16, dy * 0.16);
-      ctx.globalAlpha = 0.331 * amount;
-      ctx.fillStyle = ink(34);
-      ctx.fill(path);
-      ctx.translate(-dx * 0.076, -dy * 0.076);
-      ctx.globalAlpha = 0.859 * amount;
-      ctx.fill(path);
-      ctx.restore();
-      const wash = ctx.createLinearGradient(x, y, x + dx, y + dy);
-      const value = 121 + 214 * tint;
-      wash.addColorStop(0, ink(value - 27));
-      wash.addColorStop(0.54, ink(value + 12));
-      wash.addColorStop(0.884, ink(value + 13));
-      wash.addColorStop(1, ink(value - 14));
-      ctx.save();
-      ctx.globalAlpha = Math.min(0.98, amount * 1.43);
-      ctx.fillStyle = wash;
-      ctx.fill(path);
-      ctx.restore();
+      const dx = (contour[4] - contour[0]) * size,
+        dy = (contour[5] - contour[1]) * size;
+      const u = ((contour[2] - contour[6]) * size + 0.044 * dx) / 1.982;
+      const v = ((contour[3] - contour[7]) * size + 0.044 * dy) / 1.982;
+      const a = (dx - 0.064 * u) / 1.062,
+        b = (dy - 0.064 * v) / 1.062;
+      const x = contour[0] * size + 0.51 * a,
+        y = contour[1] * size + 0.51 * b;
+      mark(x + dx * 0.16, y + dy * 0.16, a, b, u, v, 34, amount * 0.331);
+      mark(x + dx * 0.084, y + dy * 0.084, a, b, u, v, 34, amount * 0.859);
+      mark(x, y, a, b, u, v, Math.round(121 + 214 * tint), -Math.min(0.98, amount * 1.43));
     }
   }
-  const texture = new T.CanvasTexture(canvas);
-  texture.flipY = false;
-  return texture;
+  return texture();
 }
 
 function shell(s, cap) {
@@ -228,7 +182,7 @@ function shell(s, cap) {
   function vertex(d) {
     const { point: p, n } = sample(d);
     s.normals.push(n.x, n.y, n.z);
-    s.marks.push(...project(d, cap.slot), 0);
+    s.marks.push(...project(d, cap.slot));
     return s.point(p.x, p.y, p.z, [tone, tone, tone], patch(d), d.y);
   }
   const pole = vertex(vec(0, 1, 0));
@@ -242,6 +196,12 @@ function shell(s, cap) {
     }
   }
   const foot = vertex(vec(0, -1, 0));
+  // Keep every turn of the outline. Only the flatter top and the hidden
+  // underside can span wider intervals without shading the upper shoulders.
+  const bands = rows === 16 ? [0, 2, 4, 5, 6, 7, 8, 9, 10, 12, 16] : [0, 2, 3, 4, 5, 6, 7, 8, 9, 12];
+  rings(s, cols, bands.length, (i, j) =>
+    !j ? pole : bands[j] === rows ? foot : pole + 1 + (bands[j] - 1) * cols + i,
+  );
   for (let i = 0; i < cols; i++) s.tri(foot, foot - cols + i, foot - cols + ((i + 1) % cols));
 }
 
@@ -263,66 +223,103 @@ const outline = [
   [-0.871, -0.246],
   [-0.511, -0.41],
 ];
-function leaf(s, r, cap, d, along, across, len, wid, depth, strength) {
+function leaf(s, r, cap, d, along, across, len, wid, depth, strength, bunch) {
   const { sample, tone } = cap;
-  const base = s.p.length / 3;
   const phase = r(-0.123, 0.123),
-    twist = r(-0.236, 0.236),
-    bunch = cap.patch(d);
+    twist = r(-0.236, 0.236);
   const foldTint = r(-0.078, 0.078);
   const pigment = r(-0.047, 0.072);
   const mark = { contour: [], amount: strength, tint: pigment, order: d.y + r(-0.09, 0.09) };
   cap.marks.push(mark);
+  const p = vec(),
+    n = vec(),
+    point = vec(),
+    uv = [];
   function vertex(u, v, roll, shade) {
     const x = u + twist * (v + 0.302) * (v + 0.302),
       y = v + u * phase;
-    const point = d
-      .clone()
+    point
+      .copy(d)
       .addScaledVector(along, y * len)
       .addScaledVector(across, x * wid)
       .normalize();
-    const { point: p, n } = sample(point);
+    sample(point, p, n);
     const t = smooth(-0.453, 0.409, v);
     const height = (mix(-0.014, depth, t) + 0.014 * (1 - Math.abs(u)) - roll) * cap.scale;
     p.addScaledVector(n, height);
-    s.point(p.x, p.y, p.z, [tone, tone, tone], bunch, point.y);
-    const uv = project(point, cap.slot);
+    const i = s.count++,
+      k = i * 3;
+    p.toArray(s.position, k);
+    s.color[i] = tone;
+    s.uv[2 * i] = bunch;
+    s.uv[2 * i + 1] = point.y;
+    project(point, cap.slot, uv);
     n.addScaledVector(across, u * 0.19)
       .addScaledVector(along, (t - 0.52) * 0.168)
       .normalize();
-    s.normals.push(n.x, n.y, n.z);
-    s.marks.push(...uv, (pigment - 0.031 * (1 - t) + foldTint * Math.sign(u) + shade) * strength);
+    n.toArray(s.normal, k);
+    s.mark[k] = uv[0];
+    s.mark[k + 1] = uv[1];
+    s.mark[k + 2] = (pigment - 0.031 * (1 - t) + foldTint * Math.sign(u) + shade) * strength;
     return uv;
   }
   // A short central fold splits the blade, tapering into the last edge.
   vertex(-0.017, -0.183, 0, 0.024);
   vertex(0.018, 0.241, 0, 0.039);
-  for (const [u, v] of outline) mark.contour.push(vertex(u, v, 0, 0.009 - 0.023 * Math.abs(u)));
+  for (let j = 0; j < outline.length; j++) {
+    const [u, v] = outline[j],
+      uv = vertex(u, v, 0, 0.009 - 0.023 * Math.abs(u));
+    // Only the root, shoulders and tip define the texture axes.
+    if (!j || j % 4 === 3) mark.contour.push(uv[0], uv[1]);
+  }
   // Only the exposed nine vertices turn under. The root sits in the shell.
   for (let i = 3; i <= 11; i++) {
     const [u, v] = outline[i];
     vertex(u * 1.026, v * 1.049, 0.033, -0.276 * smooth(-0.346, 0.127, v));
   }
-  for (let i = 0; i < outline.length; i++) {
-    const a = base + 2 + i,
-      b = base + 2 + ((i + 1) % outline.length);
-    const mid = i >= 4 && i < 10 ? base + 1 : base;
-    s.tri(mid, a, b);
-    if (i >= 3 && i < 11) s.quad(a, a + outline.length - 3, b + outline.length - 3, b);
+}
+
+// The same 25-vertex fold repeats on every cap. A single shared index
+// buffer covers the largest specimen, each mesh drawing only its own prefix.
+function folds(models) {
+  const leaves = models.map((model) => model.tips).filter(Boolean);
+  if (!leaves.length) return;
+  const count = Math.max(...leaves.map((g) => g.attributes.position.count));
+  const s = new Shape();
+  for (let base = 0; base < count; base += 25) {
+    for (let i = 0; i < outline.length; i++) {
+      const a = base + 2 + i,
+        b = base + 2 + ((i + 1) % outline.length);
+      const mid = i >= 4 && i < 10 ? base + 1 : base;
+      s.tri(mid, a, b);
+      if (i >= 3 && i < 11) s.quad(a, a + outline.length - 3, b + outline.length - 3, b);
+    }
+    s.tri(base, base + 6, base + 1);
+    s.tri(base, base + 1, base + 12);
   }
-  s.tri(base, base + 6, base + 1);
-  s.tri(base, base + 1, base + 12);
+  const full = s.index.length;
+  const edge = [2, 4, 6, 8, 9, 10, 12, 14];
+  for (let base = 0; base < count; base += 25) {
+    for (let i = 0; i < edge.length; i++) {
+      const mid = i >= 2 && i < 6 ? base + 1 : base;
+      s.tri(mid, base + edge[i], base + edge[(i + 1) % edge.length]);
+    }
+    s.tri(base, base + 6, base + 1);
+    s.tri(base, base + 1, base + 12);
+  }
+  leaves[0].setIndex(s.index);
+  const index = leaves[0].index;
+  for (const g of leaves) {
+    g.setIndex(index);
+    g.userData.flat = full;
+    g.setDrawRange(0, (g.attributes.position.count / 25) * 96);
+  }
 }
 
 // Distribute the accents over the ledges in the canopy. The off-centre
 // direction agrees within a patch, then turns downhill at the sides.
 function mantle(s, caps, cap, r, density) {
-  const { scale, ry, sample } = cap;
-  // Cap blade size on sparse trees. Below that density, thin out the
-  // accents without making them wider.
-  const step = (0.252 * Math.sqrt(scale / 1.54)) / Math.sqrt(Math.max(0.4, density));
-  const area = TAU * scale * ry * 1.5;
-  const count = Math.ceil(area / (step * step));
+  const { scale, step, count, sample } = cap;
   const phase = r(-Math.PI, Math.PI),
     drift = r(-Math.PI, Math.PI);
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
@@ -339,7 +336,8 @@ function mantle(s, caps, cap, r, density) {
     const { point, n } = sample(d);
     if (caps.some((other) => other !== cap && other.contains(point))) continue;
     const top = smooth(-0.42, 0.738, n.y);
-    const accent = smooth(0.262, 0.718, cap.patch(d));
+    const bunch = cap.patch(d),
+      accent = smooth(0.262, 0.718, bunch);
     const chance = 0.108 + 0.691 * top + 0.341 * accent - 0.176 * (1 - accent);
     if (r() > chance * Math.min(1, density / 0.4)) continue;
     const wind =
@@ -357,7 +355,7 @@ function mantle(s, caps, cap, r, density) {
     const len = step * r(1.054, 1.57);
     const width = len * r(0.334, 0.506);
     const strength = (0.327 + 0.716 * accent) * (0.251 + 0.749 * top);
-    leaf(s, r, cap, d, axis, across, len, width, r(0.021, 0.054) * (0.62 + 0.38 * accent), strength);
+    leaf(s, r, cap, d, axis, across, len, width, r(0.021, 0.054) * (0.62 + 0.38 * accent), strength, bunch);
   }
 }
 
@@ -369,6 +367,9 @@ function bough(s, from, to, w0, w1, tone) {
     .normalize();
   const up = dir.clone().cross(side);
   const start = s.p.length / 3;
+  // Each four-ring shrub twig is flat-shaded, with 18 vertices per face.
+  const offset = s.index.length;
+  rings(s, 5, 2, (i, j) => offset + 36 * i + 14 * j);
   for (let i = 0; i < 9; i++) {
     const angle = (i * TAU) / 9 + 0.13;
     const norm = side.clone().multiplyScalar(Math.cos(angle)).addScaledVector(up, Math.sin(angle));
@@ -387,16 +388,21 @@ function bough(s, from, to, w0, w1, tone) {
   }
 }
 
-function specimen(profile, index, density, tiles, trunkSeed) {
+const leafChannels = Object.entries({ position: 3, normal: 3, color: 1, uv: 2, mark: 3 });
+
+function specimen(profile, index, density, tiles, trunkSeed, tips) {
   const r = random(1469 + (index >= trees.length ? index - 2 : index) * 745);
-  const caps = profile.map((p, i) => makeCap(p, r, tiles.length + i));
+  const caps = profile.map((p, i) => makeCap(p, r, tiles.length + i, density));
   const body = new Shape(),
-    tips = new Shape(),
     wood = new Shape();
   body.normals = [];
   body.marks = [];
-  tips.normals = [];
-  tips.marks = [];
+  // Reuse the scratch arrays across species. Packing copies the active
+  // prefixes into their final form before the next crown is generated.
+  const limit = density > 0 ? 25 * caps.reduce((n, cap) => n + cap.count, 0) : 0;
+  tips.count = 0;
+  if (limit > (tips.color?.length ?? 0))
+    for (const [name, width] of leafChannels) tips[name] = new Float32Array(width * limit);
   const bark = rgb(0x96512a);
   const shrub = index >= trees.length;
   const lower = 0.36;
@@ -414,8 +420,8 @@ function specimen(profile, index, density, tiles, trunkSeed) {
     bough(wood, fork.clone().add(vec(0, -0.102, 0)), part.center, 0.193, 0.139, bark);
   }
   // Balance the broad analytic normal with the actual sculpted surface.
-  const volume = body.geometry();
-  volume.setAttribute('mark', new T.Float32BufferAttribute(body.marks, 3));
+  const volume = woodlandMesh(body);
+  volume.setAttribute('mark', new T.Float32BufferAttribute(body.marks, 2));
   const normal = volume.getAttribute('normal');
   for (let i = 0; i < normal.count; i++) {
     const n = vec()
@@ -424,26 +430,33 @@ function specimen(profile, index, density, tiles, trunkSeed) {
       .normalize();
     normal.setXYZ(i, n.x, n.y, n.z);
   }
-  const relief = tips.index.length ? tips.geometry() : null;
+  const relief = tips.count ? new T.BufferGeometry() : null;
   if (relief) {
-    relief.attributes.normal.array.set(tips.normals);
-    relief.setAttribute('mark', new T.Float32BufferAttribute(tips.marks, 3));
+    for (const [name, width] of leafChannels) {
+      const data = tips[name].subarray(0, tips.count * width);
+      relief.setAttribute(name, new T.BufferAttribute(data, width));
+    }
+    pack(relief);
   }
   return {
     body: volume,
     tips: relief,
-    stems: shrub ? [{ wood: wood.geometry(true) }] : hardwood(caps, index, trunkSeed),
+    stems: shrub ? [{ wood: woodlandMesh(wood, true) }] : hardwood(caps, index, trunkSeed),
   };
 }
 
 // Paint the leaf contours once and retain only the shared texture and
 // meshes. The placement seed never affects their geometry or tile order.
-export function canopyModels(density = 1, trunkSeed = 8367) {
-  const tiles = [];
-  const models = trees.concat(shrubs).map((profile, i) => specimen(profile, i, density, tiles, trunkSeed));
+export function canopyModels(density = 1, trunkSeed = 8367, renderer) {
+  const tiles = [],
+    tips = {};
+  const models = trees
+    .concat(shrubs)
+    .map((profile, i) => specimen(profile, i, density, tiles, trunkSeed, tips));
+  folds(models);
   return {
     trees: models.slice(0, trees.length),
     shrubs: models.slice(trees.length),
-    atlas: leafAtlas(tiles),
+    atlas: leafAtlas(tiles, renderer),
   };
 }

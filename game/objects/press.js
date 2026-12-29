@@ -3,7 +3,7 @@ import { group, joint, box, rod, drum, GOLD, CANVAS } from './kit.js';
 import { lemon, lemonade, basket } from './produce.js';
 import { surface, sweep, tone, bead } from './sculpt.js';
 import { WHITEWASH, WOODGRAIN, FOLDED } from './timberline.js';
-import { slab, ware, step, milk, teal, cedar, ink, ease } from './courtyard.js';
+import { slab, ware, step, milk, teal, cedar, ink, ease } from './plaster.js';
 
 // The open stand uses the same timber and paint as the workshops.
 // Only the courtyard version sits in the dappled light of a lemon tree.

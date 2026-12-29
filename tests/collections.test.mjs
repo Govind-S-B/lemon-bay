@@ -1,20 +1,11 @@
-import assert from 'node:assert/strict';
+import { test, assert, mapThree } from './fixtures.mjs';
 import { streets } from '../game/routes.js';
-import { registerHooks } from 'node:module';
-import { test } from 'node:test';
 import { catalog, ids, newCompany, shops, obstruction } from '../game/economy.js';
 
-const three = new URL('../vendor/three.module.js', import.meta.url).href;
-const hooks = registerHooks({
-  resolve(name, context, next) {
-    if (name === 'three') return { url: three, shortCircuit: true };
-    return next(name, context);
-  },
-});
+const hooks = mapThree();
 const T = await import('three');
-const { collections, letters, selected, trades, checkpoint, buildingsFor, galleryCompany } = await import(
-  '../atelier/sets.js'
-);
+const { collections, letters, selected, trades, checkpoint, buildingsFor, galleryCompany } =
+  await import('../atelier/sets.js');
 const { village, workshopState } = await import('../game/town.js');
 const { batch, piece, CANVAS } = await import('../game/objects/kit.js');
 const { ROOF } = await import('../game/objects/timberline.js');
@@ -266,11 +257,10 @@ for (const { name, buildings } of collections) {
       const update = buildings[id](root);
       batch(root, material);
       light.remember(root, false, id);
-      const staticPart = root.children.find((o) => o.geometry?.attributes.rest);
+      const staticPart = root.children.find((o) => o.geometry?.userData.skySlot);
       assert.ok(staticPart, id);
       staticPart.userData.site = id;
-      const { rest } = staticPart.geometry.attributes;
-      assert.equal(rest.getW(0), i + 1);
+      assert.equal(staticPart.geometry.userData.skySlot, i + 1);
       root.scale.setScalar(catalog[id].size / 4);
       const height = roofHeight(root);
       assert.ok(Number.isFinite(height) && height > 1, id);
@@ -278,9 +268,9 @@ for (const { name, buildings } of collections) {
       let radius = 0,
         top = 0;
       const slope = Math.tan((48.6 * Math.PI) / 180) * Math.SQRT1_2;
-      for (let j = 0; j < rest.count; j++) {
-        radius = Math.max(radius, position.fromBufferAttribute(rest, j).length());
+      for (let j = 0; j < vertices.count; j++) {
         const { x, y, z } = position.fromBufferAttribute(vertices, j);
+        radius = Math.max(radius, Math.hypot(x, y - 1.464, z) / 6.574);
         top = Math.max(top, (y - (x + z) * slope) * root.scale.x);
       }
       assert.ok(radius < 0.5, id + ' overflows light atlas');
@@ -336,12 +326,14 @@ test('switching styles keeps the same sky slot for the plot and the same pose fo
   }
   const shop = make(false, 'press');
   const walker = make(true, 'pip');
-  const bind = walker.geometry.attributes.rest;
+  const bind = walker.geometry.attributes.position;
+  const original = bind.array.slice();
   walker.position.set(5, 2, 1);
   for (let j = 0; j < 16; j++) {
     const next = make(false, 'press');
-    assert.equal(next.geometry.attributes.rest.getW(0), shop.geometry.attributes.rest.getW(0));
-    assert.equal(walker.geometry.attributes.rest, bind);
-    assert.equal(bind.getW(0), 2);
+    assert.equal(next.geometry.userData.skySlot, shop.geometry.userData.skySlot);
+    assert.equal(walker.geometry.attributes.position, bind);
+    assert.deepEqual(bind.array, original);
+    assert.equal(walker.geometry.userData.skySlot, 2);
   }
 });

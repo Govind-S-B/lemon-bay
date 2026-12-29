@@ -1,3 +1,4 @@
+import { animateRigs } from './actors/pose.js';
 import { TAU, smooth, mix } from '../scenery/core.js';
 import { catalog } from './economy.js';
 import { people, person } from './objects/person.js';
@@ -33,10 +34,8 @@ export function delivery(state, id, line, t, delay = 0) {
   const wait = half - walkTime - 0.313;
   const { distance, speed } = ramp(age - wait, walkTime);
   const at = line.length * (out ? distance : 1 - distance);
-  const p = line.sample(at);
   const [x, z] = line.points[0];
   const to = Math.atan2(state.sites[id].plot[0] - x, state.sites[id].plot[1] - z);
-  const hall = Math.atan2(state.sites.vault.plot[0] - p.x, state.sites.vault.plot[1] - p.z);
   if (!site.auto)
     return {
       ...line.sample(0),
@@ -44,6 +43,8 @@ export function delivery(state, id, line, t, delay = 0) {
       bow: 0.31 * (0.5 + 0.5 * Math.sin(2.2 * t)),
       look: 0.26 * Math.sin(1.533 * t),
     };
+  const p = line.sample(at);
+  const hall = Math.atan2(state.sites.vault.plot[0] - p.x, state.sites.vault.plot[1] - p.z);
   const heading = out ? p.yaw : p.yaw + Math.PI;
   const depart = out ? to : hall,
     arrive = out ? hall : to;
@@ -60,7 +61,8 @@ export function delivery(state, id, line, t, delay = 0) {
   // In particular, the hand used for waving changes when carrying flour.
   const freeIn = age > half - 0.41 ? half - age + 0.111 : Math.max(0, 0.111 - age);
   return {
-    ...p,
+    x: p.x,
+    z: p.z,
     yaw,
     walk: speed,
     carry: load,
@@ -93,7 +95,8 @@ function stroll(trips, t, index) {
   const rest = smooth(0.186, 0.449, stop) * (1 - smooth(pause - 0.42, pause, stop));
   const nod = gesture === 'nod' ? 0.216 * (0.5 - 0.5 * Math.cos(7.67 * stop)) * rest : 0;
   return {
-    ...p,
+    x: p.x,
+    z: p.z,
     yaw,
     walk: speed,
     bow: nod,
@@ -121,7 +124,7 @@ function separate(walkers, plan, dt) {
   // the path mesh or the grid of valid construction sites.
   for (const a of walkers) {
     const side = (a.walk || 0) * 0.156;
-    sidestep(a, side * Math.cos(a.yaw), -side * Math.sin(a.yaw), plan);
+    if (side) sidestep(a, side * Math.cos(a.yaw), -side * Math.sin(a.yaw), plan);
     // Start at the last safe footfall. If two routes cross, separating the
     // ideal points each frame can flip the passing side halfway through.
     a.goalX = a.x;
@@ -139,15 +142,17 @@ function separate(walkers, plan, dt) {
     }
   }
   for (let pass = 0; pass < 3; pass++) {
+    let overlap = false;
     for (let i = 0; i < walkers.length; i++)
       for (let j = i + 1; j < walkers.length; j++) {
         const a = walkers[i],
           b = walkers[j];
         const dx = b.x - a.x,
           dz = b.z - a.z;
-        const gap = Math.hypot(dx, dz);
         const space = a.radius + b.radius;
-        if (gap > space) continue;
+        if (dx * dx + dz * dz > space * space) continue;
+        overlap = true;
+        const gap = Math.hypot(dx, dz);
         const strength = (space - gap) * 0.985;
         const share = 0.5 + 0.235 * ((a.walk || 0) - (b.walk || 0));
         const angle = gap < 0.001 ? a.yaw + Math.PI * 0.5 : Math.atan2(dx, dz);
@@ -168,6 +173,7 @@ function separate(walkers, plan, dt) {
           sidestep(b, -tx * share, -tz * share, plan);
         }
       }
+    if (!overlap) break;
   }
 }
 
@@ -234,8 +240,8 @@ function glance(a, walkers, dt) {
       if (b === a) continue;
       const dx = b.x - x,
         dz = b.z - z;
+      if (dx * dx + dz * dz > 1.925 * 1.925) continue;
       const d = Math.hypot(dx, dz);
-      if (d > 1.925) continue;
       const toward = Math.atan2(dx, dz) - yaw;
       const strength = smooth(1.925, 0.56, d) * smooth(-0.25, 0.45, Math.cos(toward));
       if (strength > best) {
@@ -264,12 +270,25 @@ export function residents(parent, light) {
       },
     };
   }
-  let previous, last;
-  function update(t, state, plan) {
+  const actors = Object.entries(cast);
+  animateRigs(Object.values(cast));
+  let previous, last, sleeping;
+  // A greeting and a return to work need their short frame steps.
+  // After that only the linear recovery of a route delay remains.
+  function sleep() {
+    for (const [, actor] of actors)
+      if (actor.root.visible && (actor.rejoining || last - actor.hello < 2.41)) return false;
+    sleeping = true;
+    return true;
+  }
+  function update(t, state, plan, defer) {
     const dt = t - last;
     const cut = previous !== plan || !(dt >= 0 && dt < 0.26);
+    const elapsed = !cut || (sleeping && previous === plan) ? dt : 0;
+    sleeping = false;
     const walkers = [];
-    for (const [id, actor] of Object.entries(cast)) {
+    for (let k = 0; k < actors.length; k++) {
+      const [id, actor] = actors[k];
       const site = state.sites[id],
         i = localTrips.indexOf(id);
       const line = site ? site.manager && plan.routes[id] : plan.visits[i];
@@ -277,7 +296,7 @@ export function residents(parent, light) {
         actor.root.visible = false;
         continue;
       }
-      const amount = attention(actor, t, cut ? 0 : dt);
+      const amount = attention(actor, t, elapsed);
       const pose = site ? delivery(state, id, line, t, actor.delay) : stroll(line, t - actor.delay, i);
       if (site) changeShift(actor, site, pose, plan, cut ? 0 : dt, id, amount);
       actor.freeIn = pose.freeIn ?? 0;
@@ -287,11 +306,15 @@ export function residents(parent, light) {
       }
       const who = people[id];
       const radius = who.scale * (0.212 + 0.139 * who.weight + 0.057 * (pose.carry || 0));
-      walkers.push({ ...pose, id, actor, radius });
+      pose.actor = actor;
+      pose.radius = radius;
+      pose.offset = k * 0.608;
+      walkers.push(pose);
     }
     separate(walkers, plan, cut ? 0 : dt);
     for (const walker of walkers) glance(walker, walkers, cut ? 1 : dt);
-    for (const { x, z, yaw, id, actor, ...gesture } of walkers) {
+    for (const pose of walkers) {
+      const { x, z, yaw, actor } = pose;
       const { root } = actor;
       const snapped = cut || !root.visible;
       const damp = snapped ? 1 : 1 - Math.exp(-19 * dt);
@@ -301,10 +324,16 @@ export function residents(parent, light) {
       p.set(mix(p.x, x, stride), 0.034, mix(p.z, z, stride));
       root.rotation.y = turn(root.rotation.y, yaw, damp);
       root.visible = true;
-      actor.pose(t + Object.keys(people).indexOf(id) * 0.608, gesture);
     }
     previous = plan;
     last = t;
+    // Navigation, collisions and attention advance even out of view.
+    // Each pose is absolute, so only the current frame ever needs a rig.
+    function poseAll() {
+      for (const pose of walkers) pose.actor.pose(t + pose.offset, pose);
+    }
+    if (defer) return poseAll;
+    poseAll();
   }
-  return { update, cast };
+  return { update, cast, sleep };
 }

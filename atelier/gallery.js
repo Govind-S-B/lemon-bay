@@ -1,5 +1,8 @@
+import { WebGLRenderer } from '../engine.js';
 import { collections, trades, headings, letters, selected, checkpoint, galleryCompany } from './sets.js';
 import * as T from 'three';
+import { settings } from '../scenery/settings.js';
+import { palette } from '../scenery/materials.js';
 import { buildScenery } from '../scenery/index.js';
 import { sceneRenderer } from '../scenery/render.js';
 import { catalog, advance, capacity, output } from '../game/economy.js';
@@ -22,7 +25,7 @@ const cells = collections.map(({ name, note }, i) => {
   const choice = headings
     .map((title, k) => {
       const active = checkpoint[k] === letters[i] ? ' aria-description="In AEBCC"' : '';
-      return `<a class="cell" href="#${code}/${k + 1}" aria-label="${name} ${title}"${active}><span class="thumb" style="--x:${k * 25}%;--y:${(i * 100) / (collections.length - 1)}%"></span></a>`;
+      return `<a class="cell" href="#${code}/${k + 1}" aria-label="${name} ${title}"${active}><canvas class="thumb" width="452" height="397"></canvas></a>`;
     })
     .join('');
   return `<div class="row" style="--tint:${tint[i]}"><a href="#${code}" aria-label="Preview ${name} village" class="set"><strong>${letters[i]}</strong>${name}<small>${note}</small></a>${choice}</div>`;
@@ -44,6 +47,7 @@ let board,
   slot = -1,
   paused = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const stage = $('stage');
+$('choices').setAttribute('aria-busy', 'true');
 // A browser pinch can leave the gallery wider than the visible screen.
 // Reflow the lineup and keep both rows of controls within reach.
 const view = window.visualViewport;
@@ -89,12 +93,13 @@ $('pause').onclick = () => {
   paused = !paused;
   play();
 };
+const noGL = 'Enable WebGL 2 and reload to preview the village.';
 async function read() {
   const parts = route.exec(location.hash);
   board = !parts;
   $('board').hidden = !board;
   $('study').hidden = board;
-  if (board) return;
+  if (board) return lineup();
   code = parts[1];
   slot = Number(parts[2] || 0) - 1;
   // Replacing the mix leaves the current focus, zoom and simulation intact.
@@ -122,10 +127,15 @@ async function read() {
   if (!app && !booting) {
     booting = true;
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    if (board) {
+      booting = false;
+      return;
+    }
     try {
+      prepare();
       app = workbench();
     } catch (e) {
-      $('stage').querySelector('output').textContent = 'Enable WebGL and reload to preview the village.';
+      stage.querySelector('output').textContent = noGL;
       throw e;
     }
   }
@@ -139,17 +149,138 @@ addEventListener('keydown', (e) => {
     setStyle(letters.indexOf(e.key.toUpperCase()));
   else if (/^[0-5]$/.test(e.key)) change(code, Number(e.key) - 1);
 });
+// The lineup and the live study share one renderer, one set of light maps
+// and the same five slots. The forest and the company are study-only.
+const plots = Object.keys(village);
+let renderer,
+  pal,
+  light,
+  row = 0,
+  printing = false,
+  borrowed = false;
+function prepare() {
+  renderer ??= new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  pal ??= palette(settings.light);
+  light ??= workshopLight(pal.uniforms);
+}
+function discard(node) {
+  node.traverse((o) => {
+    if (!o.isMesh) return;
+    // Decorative smoke and glows share a plane across all five plots.
+    if (!o.userData.decor) o.geometry.dispose();
+    if (o.material !== light.material) o.material.dispose();
+  });
+  node.removeFromParent();
+}
+
+// Project the posed vertices, excluding smoke and glows. Keep feet on the
+// ground while centering each silhouette in its 452 × 397 cell.
+function frameCard(node, camera, k, span, pitch) {
+  const p = new T.Vector3(),
+    m = new T.Matrix4();
+  let left = Infinity,
+    bottom = Infinity,
+    right = -Infinity,
+    top = -Infinity;
+  node.updateMatrixWorld(true);
+  node.traverseVisible((o) => {
+    if (o.userData.decor) o.visible = false;
+    if (!o.visible || !o.isMesh) return;
+    const { position } = o.geometry.attributes;
+    m.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld);
+    for (let i = 0; i < position.count; ++i) {
+      p.fromBufferAttribute(position, i).applyMatrix4(m);
+      left = Math.min(left, p.x);
+      bottom = Math.min(bottom, p.y);
+      right = Math.max(right, p.x);
+      top = Math.max(top, p.y);
+    }
+  });
+  const scale = (span * 359) / (452 * (top - bottom));
+  const across = span * (k - 2) - ((left + right) * scale) / 2,
+    back = ((top + bottom) * scale) / (2 * Math.sin(pitch));
+  node.scale.setScalar(scale);
+  node.position.set((across + back) * Math.SQRT1_2, 0, (back - across) * Math.SQRT1_2);
+}
+
+async function idle() {
+  await new Promise((resolve) =>
+    window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 180 }) : setTimeout(resolve, 0),
+  );
+  return board && !document.hidden && !renderer?.lost;
+}
+async function lineup() {
+  if (!board || document.hidden || printing || row === collections.length) return;
+  printing = true;
+  const n = trades.length,
+    span = 6.462,
+    half = (n * span) / 2,
+    h = (span * 397) / 904;
+  const camera = new T.OrthographicCamera(-half, half, h, -h, 0.1, 150);
+  const pitch = (48 * Math.PI) / 180;
+  camera.position.set(31, 31 * Math.SQRT2 * Math.tan(pitch), 31);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  const cards = document.querySelectorAll('.thumb');
+  try {
+    if (!(await idle())) return;
+    prepare();
+    for (; row < collections.length; ++row) {
+      const strip = new T.Scene();
+      try {
+        for (const id of plots) {
+          if (!(await idle())) return;
+          const k = trades.indexOf(id),
+            node = group(strip);
+          const pose = collections[row].buildings[id](node);
+          if (!(await idle())) return;
+          batch(node, light.material);
+          pose(1.5, { phase: [0.327, 0.395, 0.164, 0.79, 0][k], stock: 0.87, level: 1, portrait: true });
+          frameCard(node, camera, k, span, pitch);
+        }
+        if (!(await idle())) return;
+        // Borrow the light atlas and canvas only for this synchronous draw.
+        // A click or a hidden tab can interrupt assembly at either yield.
+        borrowed = true;
+        renderer.setPixelRatio(1);
+        renderer.setSize(n * 452, 397, false);
+        renderer.setClearColor(0, 0);
+        plots.forEach((id, i) => light.remember(strip.children[i], false, id));
+        pal.uniforms.time.value = 1.5;
+        light.material.uniforms.portrait.value = true;
+        light.shadows(renderer, strip, true);
+        renderer.render(strip, camera);
+        const source = renderer.domElement,
+          cell = source.width / n;
+        for (let i = 0; i < n; i++) {
+          const card = cards[row * n + i];
+          card.getContext('2d').drawImage(source, i * cell, 0, cell, source.height, 0, 0, 452, 397);
+        }
+      } finally {
+        light.material.uniforms.portrait.value = false;
+        discard(strip);
+      }
+    }
+  } catch (e) {
+    $('choices').removeAttribute('aria-busy');
+    $('board').querySelector('header div').textContent = noGL;
+    console.error(e);
+  } finally {
+    printing = false;
+    if (row === collections.length) $('choices').removeAttribute('aria-busy');
+    // Drop the large multisampled drawing buffer while browsing the board.
+    if (borrowed) renderer.setSize(1, 1, false);
+  }
+}
+document.addEventListener('visibilitychange', lineup);
 read();
 
 // The cast and paths stay put for comparisons. Use a temporary company here
 // so no choice or trade in this study can affect the player's save.
 function workbench() {
-  const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const env = new T.Scene(),
     scene = new T.Scene();
-  const world = buildScenery(env, renderer),
-    light = workshopLight(world.light);
+  const world = buildScenery(env, renderer, settings, pal);
   const camera = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 260);
   const pitch = (48.6 * Math.PI) / 180,
     off = (130 * Math.cos(pitch)) / Math.sqrt(2);
@@ -157,7 +288,6 @@ function workbench() {
   // light atlas and the lawn seeds follow the game's plot order, even when
   // the gallery columns have been rearranged.
   const demo = galleryCompany();
-  const plots = Object.keys(village);
   const models = [],
     land = [];
   let dirty = true,
@@ -189,15 +319,7 @@ function workbench() {
   const crew = residents(scene, light);
   function switchTo(k, index) {
     const old = models[k];
-    if (old) {
-      old.node.traverse((o) => {
-        if (!o.isMesh) return;
-        // Decorative smoke and glows share a plane across all five plots.
-        if (!o.userData.decor) o.geometry.dispose();
-        if (o.material !== light.material) o.material.dispose();
-      });
-      old.node.removeFromParent();
-    }
+    if (old) discard(old.node);
     const node = group(land[k]);
     const update = collections[index].buildings[trades[k]](node);
     batch(node, light.material);
@@ -245,7 +367,7 @@ function workbench() {
   }
   function frame(now) {
     queued = false;
-    if (board || document.hidden || !drawn) return;
+    if (board || document.hidden || !drawn || renderer.lost) return;
     if (!paused) t += Math.min(0.062, (now - (last ?? now)) / 1000);
     last = now;
     world.update(t, camera.top);
@@ -261,10 +383,16 @@ function workbench() {
     for (const id of plots) {
       const i = trades.indexOf(id);
       if (drawn[i] !== code[i]) switchTo(i, letters.indexOf(code[i]));
+      else if (borrowed) light.remember(models[i].node, false, id);
     }
     if (!drawn) for (const { root } of Object.values(crew.cast)) light.remember(root, true);
     drawn = code;
-    if (currentSlot !== slot) recenter();
+    if (currentSlot !== slot || borrowed) {
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      recenter();
+    }
+    if (borrowed) dirty = true;
+    borrowed = false;
     currentSlot = slot;
     wake();
   }

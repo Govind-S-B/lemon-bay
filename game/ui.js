@@ -1,4 +1,4 @@
-import { catalog, ids, capacity, shops, output, totals } from './economy.js';
+import { catalog, ids, capacity, output, totals } from './economy.js';
 import { icon } from './art.js';
 import { interfaceMarkup, panelMarkup, amount } from './panels.js';
 
@@ -7,42 +7,87 @@ function write(el, value) {
 }
 const fraction = (f) => `scaleX(${f.toFixed(4)})`;
 const coin = icon('coin');
+function label(el, text) {
+  el.title = text;
+  el.setAttribute('aria-label', text);
+}
 
 export function villageUI(company, sheet, actions) {
   const { state } = company;
-  const hud = document.querySelector('#hud'),
-    panel = document.querySelector('#panel');
-  const toast = document.querySelector('#notice');
+  const getDoc = (sel) => document.querySelector(sel),
+    create = (tag) => document.createElement(tag);
+  const hud = getDoc('#hud'),
+    panel = getDoc('#panel');
+  const toast = getDoc('#notice');
   hud.innerHTML = interfaceMarkup();
-  const style = document.createElement('style');
-  style.textContent = `.sprite{background-image:url(${sheet});background-size:${100 * ids.length}% 300%}`;
-  document.head.append(style);
+  const ready = sheet.then((url) => {
+    const style = create('style');
+    style.textContent = `.sprite{background-image:url(${url});background-size:${100 * ids.length}% 300%}`;
+    document.head.append(style);
+  });
   const get = (selector) => hud.querySelector(selector);
-  const wallet = get('.wallet'),
-    rate = get('#rate'),
-    money = get('.money'),
-    limit = get('.limit'),
-    bar = get('.meter i');
-  const shopBadge = get('.badge'),
-    pan = get('[data-do="pan"]'),
-    map = get('[data-do="map"]');
-  const guide = get('#placement'),
-    hint = get('.hint');
-  const confirm = get('[data-do="confirm"]'),
-    cancel = get('[data-do="cancel"]');
-  const bubbles = new Map(ids.map((id) => [id, get(`.bubble[data-id="${id}"]`)]));
+  const find = (selector) => panel.querySelector(selector);
+  const [wallet, rate, money, limit, bar, shopBadge, guide, hint] = [
+    '.wallet',
+    '#rate',
+    '.money',
+    '.limit',
+    '.meter i',
+    '.badge',
+    '#placement',
+    '.hint',
+  ].map(get);
+  const [pan, map, confirm, cancel] = ['pan', 'map', 'confirm', 'cancel'].map((id) =>
+    get(`[data-do="${id}"]`),
+  );
+  const bubbles = ids.map((id) => ({ id, el: get(`.bubble[data-id="${id}"]`), shown: false }));
+  const amountText = get('.wallet .money span');
+  const columns = Array.from({ length: 7 }, () => {
+    const col = create('i');
+    col.setAttribute('aria-hidden', 'true');
+    money.append(col);
+    return col;
+  });
+  function showBalance(value, ceiling) {
+    const title = `${value} of ${ceiling} coins · Open Town Hall`;
+    if (wallet.title === title) return;
+    wallet.title = title;
+    wallet.setAttribute('aria-label', `Open treasury, ${value} of ${ceiling} coins`);
+    write(amountText, value);
+    // Bay Display advances in thousandths of an em, in the same order as the CSS strip.
+    const glyphs = '0123456789.,MB';
+    const widths = [639, 406, 525, 528, 598, 524, 575, 500, 570, 565, 229, 305, 907, 594];
+    let x = 0;
+    for (const [i, col] of columns.entries()) {
+      const j = glyphs.indexOf(value[i]);
+      col.style.transform = j < 0 ? 'scale(0)' : `translate(${x / 1000}em,${-2 * j}em)`;
+      if (j >= 0) x += widths[j];
+    }
+    // The desktop counter has 122 px for both labels after padding and gap.
+    // When the rail needs to expand, use the regular typeset amount.
+    let y = 761; // slash and space
+    for (const c of ceiling) y += widths[glyphs.indexOf(c)];
+    // Keep the real label if a saved balance includes a sign or an unfamiliar suffix.
+    money.classList.toggle('compact', value.length <= columns.length && /^[0-9.,MB]+$/.test(value) && 23 * x + 15 * y <= 122000);
+  }
   let page = null,
     back = null,
     count = 1,
     noticeTimer,
     lastSync = -1,
-    shownCost = -1,
+    placing,
     zoomedOut = false;
-  let shownEarnings = null,
-    oldBalance = state.coins;
-  let lastBank = state.coins;
-  const cycle = new Map();
-  const incomeTags = new Map();
+  let oldBalance = state.coins;
+  let lastBank = oldBalance,
+    lastTick = state.time,
+    numbersDue = true,
+    lastView,
+    fill,
+    seconds;
+  // After browser suspension only a visible phase wrap signals a receipt.
+  document.addEventListener('visibilitychange', () => {
+    lastTick = null;
+  });
   let undo = null;
   function notify(message, reverse) {
     clearTimeout(noticeTimer);
@@ -50,68 +95,70 @@ export function villageUI(company, sheet, actions) {
     (panel.open ? panel : document.body).append(toast);
     toast.textContent = message;
     if (reverse) {
-      const b = document.createElement('button');
+      const b = create('button');
       b.dataset.do = 'undo';
       b.textContent = 'Undo';
       toast.append(b);
     }
     toast.hidden = false;
-    toast.animate(
-      [
-        { opacity: 0, transform: 'translate(-50%, 5px)' },
-        { opacity: 1, transform: 'translate(-50%, 0)' },
-      ],
-      { duration: 170 },
-    );
-    noticeTimer = setTimeout(
-      () => {
-        toast.hidden = true;
-        undo = null;
-      },
-      reverse ? 4500 : 2300,
-    );
+    toast.animate({ opacity: [0, 1], transform: ['translate(-50%, 5px)', 'translate(-50%, 0)'] }, 170);
+    noticeTimer = setTimeout(hideToast, reverse ? 4500 : 2300);
   }
   function hideToast() {
     toast.hidden = true;
     undo = null;
   }
-  function fly(source) {
-    const to = (panel.open ? panel.querySelector('.budget') : wallet).getBoundingClientRect();
+  function span(parent, css, html) {
+    const el = create('span');
+    el.className = css;
+    el.innerHTML = html;
+    parent.append(el);
+    return el;
+  }
+  // Keep one real, noninteractive label per automated site. Its usual
+  // payment stays typeset between cycles, including while offscreen.
+  function receipt(b, value) {
+    if (b.value === value) return;
+    const text = '+' + amount(value) + ' ' + coin;
+    if (b.tag) b.tag.innerHTML = text;
+    else {
+      b.tag = span(hud, 'receipt', text);
+      b.tag.setAttribute('aria-hidden', 'true');
+    }
+    b.value = value;
+  }
+  function fly(button) {
+    const source = button.getBoundingClientRect(),
+      to = find('.budget').getBoundingClientRect();
+    const x = source.left + source.width / 2 - 15,
+      y = source.top + source.height / 2 - 15;
     for (let i = 0; i < 4; i++) {
-      const e = document.createElement('span');
-      e.className = 'flying';
-      e.innerHTML = coin;
-      const x = source.left + source.width / 2 - 15,
-        y = source.top + source.height / 2 - 15;
+      const e = span(panel, 'flying', coin);
       e.style.left = x + 'px';
       e.style.top = y + 'px';
-      (panel.open ? panel : document.body).append(e);
       e.animate(
-        [
-          { opacity: 0, transform: 'scale(.35)' },
-          {
-            opacity: 1,
-            transform: `translate(${Math.sin(i * 7) * 43}px,${-38 - 14 * (i % 3)}px) scale(1.2)`,
-            offset: 0.36,
-          },
-          {
-            opacity: 1,
-            transform: `translate(${to.x + to.width * 0.5 - x - 14}px,${to.y + to.height * 0.5 - y - 14}px) scale(.54)`,
-          },
-        ],
+        {
+          offset: [0, 0.36, 1],
+          opacity: [0, 1, 1],
+          transform: [
+            'scale(.35)',
+            `translate(${Math.sin(i * 7) * 43}px,${-38 - 14 * (i % 3)}px) scale(1.2)`,
+            `translate(${to.x + to.width * 0.5 - x - 14}px,${to.y + to.height * 0.5 - y - 14}px) scale(.54)`,
+          ],
+        },
         { delay: i * 59, duration: 640, easing: 'ease-in', fill: 'both' },
       ).onfinish = () => e.remove();
     }
   }
   function refreshPanel() {
     if (!page) return;
-    const scroll = panel.querySelector('.pages')?.scrollTop || 0;
+    const scroll = find('.pages')?.scrollTop || 0;
     const focus = document.activeElement?.dataset;
-    const previous = panel.querySelector('.board');
-    if (previous) previous.remove();
+    find('.board')?.remove();
     panel.insertAdjacentHTML('afterbegin', panelMarkup(state, page, back, count));
-    panel.querySelector('.pages').scrollTop = scroll;
-    shownEarnings = null;
+    find('.pages').scrollTop = scroll;
+    fill = find('.progress i');
+    seconds = find('.progress span');
     if (focus?.do) {
       const matching = [...panel.querySelectorAll('button')].find(
         ({ dataset: d }) => d.do === focus.do && d.id === focus.id && d.n === focus.n,
@@ -126,7 +173,7 @@ export function villageUI(company, sheet, actions) {
     panel.close();
     document.body.append(toast);
     panel.replaceChildren();
-    page = null;
+    page = fill = seconds = null;
     lastSync = -1;
   }
   function open(id, from = null) {
@@ -138,66 +185,63 @@ export function villageUI(company, sheet, actions) {
     hideToast();
     refreshPanel();
     if (!panel.open) {
-      panel.querySelector('.board').classList.add('enter');
+      find('.board').classList.add('enter');
       panel.showModal();
     }
-    panel.querySelector('.pages').scrollTop = 0;
-    panel.querySelector('[data-do="close"]').focus({ preventScroll: true });
+    find('.pages').scrollTop = 0;
+    find('[data-do="close"]').focus({ preventScroll: true });
   }
 
-  function updateNumbers() {
+  function updateNumbers(changed = true) {
+    const site = state.sites[page];
+    if (seconds) {
+      const period = catalog[page].cycle * 1000;
+      fill.style.transform = fraction(site.elapsed / period);
+      write(seconds, ((period - site.elapsed) / 1000).toFixed(1) + 's');
+    }
+    if (!changed) return;
+    numbersDue = false;
     const total = totals(state),
       max = capacity(state),
       cash = state.coins,
+      balance = amount(cash),
+      ceiling = amount(max),
       full = cash >= max;
-    write(money, amount(cash));
-    write(limit, full ? 'Full' : '/ ' + amount(max));
+    showBalance(balance, ceiling);
+    write(limit, full ? 'Full' : '/ ' + ceiling);
     write(rate, '+' + amount(total.rate) + '/s');
-    const description = `${amount(cash)} of ${amount(max)} coins · Open Town Hall`;
-    if (wallet.title !== description) wallet.title = description;
     bar.style.transform = fraction(cash / max);
     wallet.classList.toggle('full', full);
     if (cash > oldBalance) {
       wallet
         .querySelector('.coin')
-        .animate(
-          [{ transform: 'scale(1)' }, { transform: 'scale(1.18) rotate(-14deg)' }, { transform: 'scale(1)' }],
-          { duration: 360 },
-        );
+        .animate({ transform: ['scale(1)', 'scale(1.18) rotate(-14deg)', 'scale(1)'] }, 360);
     }
     oldBalance = cash;
     const available = ids.filter((id) => !state.sites[id].plot).length;
     shopBadge.hidden = available === 0;
     write(shopBadge, String(available));
     if (!page) return;
-    write(panel.querySelector('.money'), amount(cash));
+    write(find('.money'), balance);
     for (const el of panel.querySelectorAll('[data-price]')) {
-      el.classList.toggle('short', Number(el.dataset.price) > cash);
-      el.title = Number(el.dataset.price) > cash ? `Need ${amount(el.dataset.price - cash)} more coins` : '';
+      const short = el.dataset.price - cash;
+      el.classList.toggle('short', short > 0);
+      el.title = short > 0 ? `Need ${amount(short)} more coins` : '';
     }
-    const site = state.sites[page];
     if (!site) return;
     const isVault = page === 'vault';
-    const meter = panel.querySelector('.progress');
     if (isVault) {
-      write(panel.querySelector('#stored'), amount(cash));
-      meter.querySelector('i').style.transform = fraction(cash / max);
-      const line = panel.querySelector('.auto-value');
+      write(find('#stored'), balance);
+      fill.style.transform = fraction(cash / max);
+      const line = find('.auto-value');
       const stateText = full
         ? `${amount(total.ready)} coins waiting`
         : `${amount(total.bankedRate)} / sec auto-collected`;
-      if (line.dataset.value !== stateText) {
-        line.dataset.value = stateText;
-        line.innerHTML = icon(full ? 'clock' : 'trend') + stateText;
-      }
-    } else {
-      const period = catalog[page].cycle * 1000;
-      meter.querySelector('i').style.transform = fraction(site.elapsed / period);
-      write(meter.querySelector('span'), ((period - site.elapsed) / 1000).toFixed(1) + 's');
+      if (line.textContent !== stateText) line.innerHTML = icon(full ? 'clock' : 'trend') + stateText;
     }
     const pending = isVault ? total.ready : site.till;
-    const take = panel.querySelector('[data-do="collect"]');
-    const text = full
+    const take = find('[data-do="collect"]');
+    take.innerHTML = full
       ? isVault
         ? 'Treasury full'
         : 'Expand treasury'
@@ -208,29 +252,16 @@ export function villageUI(company, sheet, actions) {
           : isVault
             ? 'All collected'
             : 'Producing…';
-    if (shownEarnings !== text) {
-      take.innerHTML = text;
-      take.disabled = full ? isVault : !pending;
-      shownEarnings = text;
-    }
+    take.disabled = full ? isVault : !pending;
     take.title = pending ? `${amount(pending)} coins waiting` : '';
   }
   function change(action, id, data, source) {
     const site = state.sites[id],
       spec = catalog[id];
-    const box = source?.getBoundingClientRect();
     const result = company.purchase(action, id, data);
-    if (result === null) {
-      otherWindow();
-      return;
-    }
+    if (result === null) return otherWindow();
     if (!result) {
       if (action === 'name') return notify('Give your building a name');
-      const price = Number(source?.dataset.price);
-      if (price > state.coins) {
-        if (price > capacity(state)) return notify('Expand your treasury first');
-        return notify(`You need ${amount(price - state.coins)} more coins`);
-      }
       if (action === 'collect') return notify('Check your treasury capacity');
       return notify('That action is unavailable');
     }
@@ -241,7 +272,8 @@ export function villageUI(company, sheet, actions) {
     }
     if (action === 'invest') actions.land(id);
     if (action === 'collect') {
-      fly(box);
+      fly(source);
+      updateNumbers();
       notify(`+${amount(result)} coins`);
     } else {
       refreshPanel();
@@ -253,8 +285,7 @@ export function villageUI(company, sheet, actions) {
       };
       notify(success[action]);
     }
-    updateNumbers();
-    if (!company.canSave()) notify('Progress is temporary in this browser');
+    checkSave();
   }
   function otherWindow() {
     close();
@@ -264,19 +295,18 @@ export function villageUI(company, sheet, actions) {
   company.onUpdate(otherWindow);
 
   function interact(event) {
-    if (event.target === panel) {
-      close();
-      return;
-    }
+    if (event.target === panel) return close();
     const button =
       event.target.closest('button[data-do]') || event.target.closest('.product')?.querySelector('button');
     if (!button) return;
     const { do: cmd, id, n } = button.dataset;
-    const price = Number(button.dataset.price);
-    if (price > state.coins) {
-      if (price > capacity(state)) return notify('Expand your treasury first');
-      return notify(`You need ${amount(price - state.coins)} more coins`);
-    }
+    const price = button.dataset.price;
+    if (price > state.coins)
+      return notify(
+        price > capacity(state)
+          ? 'Expand your treasury first'
+          : `You need ${amount(price - state.coins)} more coins`,
+      );
     switch (cmd) {
       case 'tab':
         return open(id);
@@ -287,33 +317,29 @@ export function villageUI(company, sheet, actions) {
       case 'back':
         return open(back);
       case 'edit': {
-        panel.querySelector('#name-line').hidden = true;
-        panel.querySelector('form').hidden = false;
-        panel.querySelector('input').select();
+        find('#name-line').hidden = true;
+        find('form').hidden = false;
+        find('input').select();
         return;
       }
       case 'count':
         count = Number(n);
         return refreshPanel();
       case 'invest':
-        return change(cmd, id, count, button);
       case 'collect':
-        if (state.coins === capacity(state)) return open('vault', page);
-        return change(cmd, id, null, button);
       case 'hire':
       case 'toggle':
       case 'pack':
-        return change(cmd, id, null, button);
+        if (cmd === 'collect' && state.coins === capacity(state)) return open('vault', page);
+        return change(cmd, id, cmd === 'invest' ? count : null, button);
       case 'move':
       case 'build':
         close();
         return actions.start(id);
       case 'follow':
-        close();
-        return actions.view(catalog[id].manager.toLowerCase());
       case 'locate':
         close();
-        return actions.view(id);
+        return actions.view(cmd === 'follow' ? catalog[id].manager.toLowerCase() : id);
       case 'undo': {
         const reverse = undo;
         hideToast();
@@ -326,119 +352,155 @@ export function villageUI(company, sheet, actions) {
   document.addEventListener('click', interact);
   panel.addEventListener('submit', (e) => {
     e.preventDefault();
-    change('name', page, panel.querySelector('input').value);
+    change('name', page, find('input').value);
   });
   panel.addEventListener('cancel', (e) => {
     e.preventDefault();
-    if (panel.querySelector('form:not([hidden])')) return refreshPanel();
+    if (find('form:not([hidden])')) return refreshPanel();
     close();
   });
   function placement(preview, issue, direct) {
-    const active = !!preview;
-    hud.classList.toggle('placing', active);
-    guide.hidden = !active;
-    if (!active) {
-      shownCost = -1;
-      return;
+    if (placing !== preview) {
+      placing = preview;
+      hud.classList.toggle('placing', !!preview);
+      guide.hidden = !preview;
+      if (preview) {
+        const { id } = preview,
+          site = state.sites[id],
+          { size, price } = catalog[id];
+        guide.classList.toggle('direct', direct);
+        write(guide.querySelector('b'), site.name);
+        write(hint, `${size} × ${size} tiles`);
+        confirm.innerHTML = site.owned ? `${icon('check')} Place` : `Build ${amount(price)} ${coin}`;
+      }
     }
-    const { id } = preview,
-      site = state.sites[id],
-      spec = catalog[id];
-    const cost = site.owned ? 0 : spec.price;
-    guide.classList.toggle('direct', direct);
+    if (!preview) return;
     guide.classList.toggle('blocked', !!issue);
     write(
       guide.querySelector('.instructions'),
       issue || (direct ? 'Release to place' : 'Tap a plot or drag the building'),
     );
-    write(guide.querySelector('b'), site.name);
-    write(hint, `${spec.size} × ${spec.size} tiles`);
     confirm.disabled = !!issue;
-    if (cost !== shownCost)
-      confirm.innerHTML = cost ? `Build ${amount(cost)} ${coin}` : `${icon('check')} Place`;
-    shownCost = cost;
-    cancel.setAttribute('aria-label', 'Cancel placement');
   }
-  // A short receipt follows the producing building even as the camera moves.
-  function receipts(t, project, hidden) {
-    let paid = state.coins - lastBank;
+  cancel.setAttribute('aria-label', 'Cancel placement');
+  // Plot arrays are replaced on moves and on a save arriving from another tab.
+  // Only receipts and the open production meter advance between payouts.
+  function sync(t, project, zoom, hideBubbles, view = t) {
+    const hidden = hideBubbles || !!page,
+      hideReceipts = hidden || zoom > 19;
+    let paid = state.coins - lastBank,
+      changed = paid !== 0;
     lastBank = state.coins;
-    for (const id of shops) {
-      const site = state.sites[id];
-      if (!hidden && paid > 0 && site.plot && site.auto && site.elapsed < cycle.get(id)) {
+    for (const b of bubbles) {
+      const { id } = b,
+        site = state.sites[id];
+      if (site.auto && site.plot && b.level !== site.level) {
+        b.level = site.level;
+        receipt(b, output(id, site.level));
+      }
+      const moved = b.plot !== site.plot;
+      if (moved || b.till !== site.till || b.name !== site.name) {
+        b.plot = site.plot;
+        b.till = site.till;
+        b.name = site.name;
+        changed = true;
+        if (b.till || id === 'vault')
+          label(
+            b.el,
+            b.till ? `${b.name} · Collect ${amount(b.till)} coins` : 'Treasury full · Open Town Hall',
+          );
+      }
+      // A dry view can skip a whole batch. For a moved or restored plot
+      // the previous clock no longer measures this site's production.
+      if (
+        !hideReceipts &&
+        paid > 0 &&
+        site.plot &&
+        site.auto &&
+        site.elapsed < b.elapsed + (moved || lastTick == null ? 0 : state.time - lastTick)
+      ) {
         const value = Math.min(paid, output(id, site.level));
         paid -= value;
-        const el = document.createElement('span');
-        el.className = 'receipt';
-        el.setAttribute('aria-hidden', 'true');
-        el.innerHTML = '+' + amount(value) + ' ' + coin;
-        hud.append(el);
-        incomeTags.set(id, { el, t });
+        receipt(b, value);
+        if (b.start != null)
+          for (const animation of b.tag.getAnimations()) animation.currentTime = 0;
+        b.tag.dataset.live = '';
+        b.start = t;
       }
-      cycle.set(id, site.elapsed);
-    }
-    for (const [id, tag] of incomeTags) {
-      const elapsed = t - tag.t;
-      if (elapsed > 1.24 || hidden || !state.sites[id].plot) {
-        tag.el.remove();
-        incomeTags.delete(id);
-        continue;
+      b.elapsed = site.elapsed;
+      if (b.start != null) {
+        const age = t - b.start;
+        if (age > 1.24 || hideReceipts || !site.plot) {
+          delete b.tag.dataset.live;
+          b.start = null;
+        } else {
+          if (changed || lastView !== view) {
+            const [x, y] = project(id);
+            // A quick pan can reveal a receipt before its fade finishes.
+            b.away = x < -120 || y < -100 || x > innerWidth + 120 || y > innerHeight + 135;
+            b.left = Math.round(x);
+            b.top = y;
+            b.row = null;
+          }
+          const row = Math.round(b.top - 22 * age);
+          if (row !== b.row) {
+            b.tag.style.transform = `translate(${b.left}px,${row}px)`;
+            b.row = row;
+          }
+        }
       }
-      const [x, y] = project(id);
-      tag.el.style.transform = `translate(${Math.round(x)}px,${Math.round(y - 22 * elapsed)}px)`;
     }
-  }
-  function sync(t, project, zoom, hideBubbles) {
-    receipts(t, project, hideBubbles || page || zoom > 19);
+    lastTick = state.time;
+    if (changed) numbersDue = true;
     if (t - lastSync > 0.078) {
-      updateNumbers();
+      updateNumbers(numbersDue);
       lastSync = t;
     }
     if (zoomedOut !== zoom >= 23) {
       zoomedOut = zoom >= 23;
-      map.innerHTML = icon(zoomedOut ? 'home' : 'map');
       map.dataset.do = zoomedOut ? 'town' : 'map';
-      map.title = zoomedOut ? 'Center on village (H)' : 'Map overview (1)';
-      map.setAttribute('aria-label', map.title);
+      label(map, zoomedOut ? 'Center on village (H)' : 'Map overview (1)');
     }
-    const used = [];
-    const narrow = innerWidth <= 620 || innerHeight <= 540;
-    const topSafe = narrow ? 62 : 87;
-    const bottomSafe = narrow ? 92 : 119;
-    for (const [id, el] of bubbles) {
-      const site = state.sites[id],
-        vault = id === 'vault',
-        full = state.coins === capacity(state);
-      let show = !hideBubbles && !page && site.plot && (vault ? full : site.till > 0 && !full);
+    if (hidden) view = null;
+    if (!changed && view === lastView) return;
+    lastView = view;
+    const w = innerWidth,
+      h = innerHeight,
+      narrow = w <= 620 || h <= 540,
+      scale = Math.min(1, Math.max(0.63, 12 / zoom)),
+      full = state.coins === capacity(state);
+    for (const b of bubbles) {
+      const { id, el } = b,
+        vault = id === 'vault';
+      let show = !hidden && !!b.plot && (vault ? full : b.till > 0 && !full);
       if (show) {
         const [x, y] = project(id);
-        const scale = Math.min(1, Math.max(0.63, 12 / zoom));
         show =
           x >= 31 * scale &&
-          x <= innerWidth - 31 * scale &&
+          x <= w - 31 * scale &&
           y > 60 * scale &&
-          y < innerHeight - 6 &&
-          (y > topSafe + 56 * scale || (x > (narrow ? 168 : 218) && x < innerWidth - (narrow ? 176 : 224))) &&
-          (y < innerHeight - bottomSafe || (x > (narrow ? 95 : 126) && x < innerWidth - (narrow ? 95 : 126))) &&
-          (y < innerHeight - 77 || Math.abs(x - innerWidth / 2) > 122) &&
-          !used.some(([u, v]) => Math.abs(x - u) < 59 * scale && Math.abs(y - v) < 63 * scale);
+          y < h - 6 &&
+          (y > (narrow ? 62 : 87) + 56 * scale ||
+            (x > (narrow ? 168 : 218) && x < w - (narrow ? 176 : 224))) &&
+          (y < h - (narrow ? 92 : 119) || (x > (narrow ? 95 : 126) && x < w - (narrow ? 95 : 126))) &&
+          (y < h - 77 || Math.abs(x - w / 2) > 122);
+        for (const other of bubbles) {
+          if (other === b || !show) break;
+          if (other.shown && Math.abs(x - other.x) < 59 * scale && Math.abs(y - other.y) < 63 * scale)
+            show = false;
+        }
         if (show) {
-          used.push([x, y]);
-          const transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0) scale(${scale})`;
-          if (el.dataset.position !== transform) {
-            el.dataset.position = transform;
-            el.style.transform = transform;
+          const px = Math.round(x),
+            py = Math.round(y);
+          if (px !== Math.round(b.x) || py !== Math.round(b.y) || b.scale !== scale) {
+            el.style.transform = `translate3d(${px}px,${py}px,0) scale(${scale})`;
+            b.scale = scale;
           }
-          const title = vault
-            ? 'Treasury full · Open Town Hall'
-            : `${site.name} · Collect ${amount(site.till)} coins`;
-          if (el.title !== title) {
-            el.title = title;
-            el.setAttribute('aria-label', title);
-          }
+          b.x = x;
+          b.y = y;
         }
       }
-      if (el.hidden === !!show) el.hidden = !show;
+      if (b.shown !== show) el.hidden = !(b.shown = show);
     }
   }
   function panState(enabled) {
@@ -446,6 +508,10 @@ export function villageUI(company, sheet, actions) {
     pan.title = enabled ? 'Lock camera panning' : 'Enable camera panning';
   }
   panState(true);
-  if (!company.canSave()) notify('Progress is temporary in this browser');
-  return { open, close, notify, sync, placement, panState, busy: () => panel.open };
+  function checkSave() {
+    if (!company.canSave()) notify('Progress is temporary in this browser');
+  }
+  checkSave();
+  const quiet = () => !numbersDue && !panel.open && !bubbles.some((b) => b.start != null && !b.away);
+  return { ready, open, close, notify, sync, placement, panState, quiet, busy: () => panel.open };
 }

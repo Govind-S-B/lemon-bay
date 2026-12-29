@@ -1,36 +1,27 @@
 import * as T from 'three';
 import { ids, shops } from './economy.js';
 import { group, batch } from './objects/kit.js';
-import { parcel, lemon, crown } from './objects/produce.js';
+import { parcel, lemon } from './objects/produce.js';
 
 // Render the actual models with the same light and materials. Use one small
 // multisampled target for three rows, then release the GPU allocation.
 const side = 256;
 const width = ids.length * side;
-function readRow(renderer, target, ink, index) {
-  const pixels = new Uint8Array(width * side * 4);
-  renderer.readRenderTargetPixels(target, 0, 0, width, side, pixels);
-  const sheet = ink.createImageData(width, side);
-  // WebGL resolves against transparent black and reads bottom row first.
-  for (let y = 0; y < side; y++) {
-    const line = (side - y - 1) * width * 4;
-    for (let i = 0; i < width * 4; i += 4) {
-      const a = pixels[line + i + 3],
-        k = y * width * 4 + i;
-      if (!a) continue;
-      for (let j = 0; j < 3; j++) sheet.data[k + j] = (pixels[line + i + j] * 255) / a;
-      sheet.data[k + 3] = a;
-    }
-  }
-  ink.putImageData(sheet, 0, index * side);
+// Set the small startup dimensions before creating the WebGL context.
+// The first game resize replaces them after all three passes.
+export function portraitCanvas(rows = 1) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = rows * side;
+  return canvas;
 }
 
 export function portraits(renderer, scene, models, light, cast) {
   const row = new T.WebGLRenderTarget(width, side, { samples: 4 });
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = 3 * side;
+  row.resolveToCanvas = true;
+  const canvas = portraitCanvas(3);
   const ink = canvas.getContext('2d');
+  const source = renderer.domElement;
   const alpha = renderer.getClearAlpha(),
     bg = renderer.getClearColor(new T.Color());
   const target = renderer.getRenderTarget(),
@@ -43,7 +34,9 @@ export function portraits(renderer, scene, models, light, cast) {
     light.shadows(renderer, stage, true);
     renderer.setRenderTarget(row);
     renderer.render(stage, lens);
-    readRow(renderer, row, ink, index);
+    renderer.setRenderTarget(null);
+    const pixels = index ? side * shops.length : width;
+    ink.drawImage(source, 0, 0, pixels, side, 0, index * side, pixels, side);
   }
   const hidden = [],
     saved = [],
@@ -107,13 +100,8 @@ export function portraits(renderer, scene, models, light, cast) {
       actor.scale.setScalar(scale);
       stage.add(actor);
     }
-    const badge = group(stage, 2 * 1.173, 1.54, 0, 0.422);
-    const coin = crown(badge, 0, 0, 0, 1.075);
-    coin.rotation.x = -0.307;
-    coin.rotation.z = -0.155;
-    batch(badge, light.material);
+    // Coin and crest use independent vector art. Leave both last cells empty.
     capture(stage, 1, 1.173 * 0.5, 1.54, 0, 11.9, 38);
-    badge.traverse((o) => o.geometry?.dispose());
 
     const size = [2.721, 2.396, 2.604, 2.274];
     for (const [i, id] of shops.entries()) {
@@ -123,11 +111,16 @@ export function portraits(renderer, scene, models, light, cast) {
       parcel(p, id);
       p.position.y = [0.041, 0.079, 0.103, 0.192][i];
     }
+    // Keep the original goods bounds and shadow grid for consistent shading.
     const fruit = lemon(goods, 2 * 1.888, 0.753, 0, 1.315);
     fruit.rotation.z = -0.33;
     batch(goods, light.material);
     capture(goods, 2, 0.944, 0.792, 0, 15.9, 39);
-    return canvas.toDataURL('image/png');
+    // Keep this one URL live for the document, including back/forward cache.
+    // A failed encoder can still read the detached sheet after game resize.
+    return new Promise((resolve) => canvas.toBlob(resolve))
+      .catch(() => null)
+      .then((blob) => (blob ? URL.createObjectURL(blob) : canvas.toDataURL()));
   } finally {
     for (const skeleton of rigs) skeleton.dispose();
     goods.traverse((o) => o.geometry?.dispose());

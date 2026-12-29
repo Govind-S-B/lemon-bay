@@ -1,12 +1,24 @@
 import * as T from 'three';
-import { TAU, Shape, Scatter, visibleInstances, tint, rgb, blend, random, rad, cylinder, vec } from './core.js';
-import { tuft } from './plants.js';
+import {
+  TAU,
+  Shape,
+  Scatter,
+  brightness,
+  visibleInstances,
+  tint,
+  rgb,
+  blend,
+  random,
+  rad,
+  cylinder,
+  vec,
+} from './core.js';
+import { tuftFamily } from './plants.js';
 
 // Intersect a set of hand-positioned cutting planes. Each surviving patch is
 // one authored face with a consistent normal, even across its fan triangles.
-export function carve(seed, block = false, small = false, ledge = false) {
+export function carve(seed, block = false, small = false, ledge = false, distant = false) {
   const r = random(seed),
-    s = new Shape(),
     planes = [];
   function plane(x, y, z, d, tone = 1) {
     const n = vec(x, y, z);
@@ -50,11 +62,53 @@ export function carve(seed, block = false, small = false, ledge = false) {
     plane(u, t + 0.81, v, c + r(0.42, 0.83), r(0.95, 1.07));
     if (!small) plane(u + 0.23 * v, t + 0.6, v - 0.23 * u, c + r(0.435, 0.78), r(0.9, 1.065));
   }
+  // Repeated planting queries read all four plane coefficients together.
+  const cuts = new Float64Array(4 * planes.length);
+  for (let i = 0; i < planes.length; i++) {
+    const { n, d } = planes[i];
+    n.toArray(cuts, 4 * i);
+    cuts[4 * i + 3] = d;
+  }
   const rotation = r(0, TAU),
-    cr = Math.cos(rotation),
-    sr = Math.sin(rotation);
-  const shift = r(-0.17, 0.17);
-  const seam = small || r() < 0.39 ? 2 : 0;
+    shift = r(-0.17, 0.17),
+    seam = small || r() < 0.39 ? 2 : 0;
+  // Paving and shore chips each need only one finish. Reuse a cut when
+  // the same family occurs on both the shore and the cliff.
+  let sharp, round;
+  return {
+    planes,
+    cuts,
+    get geometry() {
+      return (sharp ??= chipped(planes, block, rotation, shift, seam, distant));
+    },
+    get rounded() {
+      return (round ??= weathered(planes, block ? 0.037 : 0.046, rotation, shift + seam, distant));
+    },
+  };
+}
+
+// Nearby and distant indices share positions, tones and normals. Keep
+// the full cut while baking shadows and inspecting a shelf up close.
+function finishCut(s, far, normals) {
+  const g = s.geometry(false, normals);
+  if (far) {
+    g.userData.near = s.index.length;
+    g.setIndex(s.index.concat(far));
+    g.setDrawRange(0, s.index.length);
+  }
+  return g;
+}
+function stoneView(renderer, scene, camera, g) {
+  const near = g.userData.near;
+  if (!scene.overrideMaterial && camera.top >= 12) g.setDrawRange(near, g.index.count - near);
+  else g.setDrawRange(0, near);
+}
+
+function chipped(planes, block, rotation, shift, seam, distant) {
+  const far = distant ? [] : null;
+  const cr = Math.cos(rotation),
+    sr = Math.sin(rotation),
+    s = new Shape();
   for (const face of planes) {
     const { tone } = face;
     const points = facet(face, planes);
@@ -84,22 +138,26 @@ export function carve(seed, block = false, small = false, ledge = false) {
       const k = start + 2 * i,
         j = start + 2 * ((i + 1) % points.length);
       s.quad(k, j, j + 1, k + 1);
-      if (i > 0 && i < points.length - 1) s.tri(start + 1, k + 1, j + 1);
+      if (i > 0 && i < points.length - 1) {
+        s.tri(start + 1, k + 1, j + 1);
+        far?.push(start, k, j);
+      }
     }
   }
-  const g = s.geometry();
+  const g = finishCut(s, far);
   const nn = g.attributes.normal,
     p = g.attributes.position;
   // A touch of roundness on the lower faces keeps the cut planes readable.
+  const mass = vec(),
+    n = vec();
   for (let i = 0; i < p.count; i++) {
-    const mass = vec(p.getX(i), p.getY(i) - 0.37, p.getZ(i)).normalize();
-    const n = vec()
-      .fromBufferAttribute(nn, i)
+    mass.set(p.getX(i), p.getY(i) - 0.37, p.getZ(i)).normalize();
+    n.fromBufferAttribute(nn, i)
       .lerp(mass, block ? 0.088 : 0.171)
       .normalize();
     nn.setXYZ(i, n.x, n.y, n.z);
   }
-  return { geometry: g, planes, rounded: weathered(planes, block ? 0.037 : 0.046, rotation, shift + seam) };
+  return g;
 }
 
 function facet(face, planes) {
@@ -120,18 +178,23 @@ function facet(face, planes) {
       .addScaledVector(a, 3 * u)
       .addScaledVector(b, 3 * v),
   );
+  let trimmed = [];
   for (const other of planes) {
     if (face === other) continue;
-    const trimmed = [];
-    for (let i = 0; i < points.length; i++) {
-      const p = points[i],
-        q = points[(i + 1) % points.length];
-      const dp = p.dot(other.n) - other.d,
-        dq = q.dot(other.n) - other.d;
-      if (dp <= 0) trimmed.push(p);
-      if (dp <= 0 !== dq <= 0) trimmed.push(p.clone().lerp(q, dp / (dp - dq)));
+    let p = points[0], count = 0;
+    let dp = p.dot(other.n) - other.d;
+    for (let i = 1; i <= points.length; i++) {
+      const q = points[i === points.length ? 0 : i];
+      const dq = q.dot(other.n) - other.d;
+      if (dp <= 0) trimmed[count++] = p;
+      if (dp <= 0 !== dq <= 0) trimmed[count++] = p.clone().lerp(q, dp / (dp - dq));
+      p = q;
+      dp = dq;
     }
+    trimmed.length = count;
+    const old = points;
     points = trimmed;
+    trimmed = old;
     if (!points.length) break;
   }
   return points;
@@ -140,66 +203,69 @@ function facet(face, planes) {
 // Round the edges of a convex cut without smoothing away any of the broad
 // facets. Inset the intersecting planes and sweep a radius around each edge.
 // Shared corner rings close the gaps where three or more cuts meet.
-function weathered(planes, radius, bearing, shift) {
+function weathered(planes, radius, bearing, shift, distant) {
+  const far = distant ? [] : null;
   const hull = planes.map(({ n, d, tone }) => ({ n, d: d - radius, tone }));
   const s = new Shape(),
     normals = [];
   const corners = new Map(),
     edges = new Map();
-  const vertex = (corner, n, tone, bevel) => {
-    const p = corner.p.clone().addScaledVector(n, radius);
+  const p = vec(),
+    normal = vec(),
+    mass = vec(),
+    cr = Math.cos(bearing),
+    sr = Math.sin(bearing);
+  const vertex = (corner, n, tone, boundary) => {
+    p.copy(corner.p).addScaledVector(n, radius);
     const fade = (0.78 + 0.22 * p.y) * tone;
-    const k = s.point(
-      p.x,
-      p.y,
-      p.z,
-      [fade, fade, fade],
-      p.x * Math.cos(bearing) + p.z * Math.sin(bearing) + shift,
-      p.z * Math.cos(bearing) - p.x * Math.sin(bearing),
-    );
-    const normal = n
-      .clone()
-      .lerp(vec(p.x, p.y - 0.36, p.z).normalize(), 0.156)
+    const k = s.point(p.x, p.y, p.z, [fade, fade, fade], p.x * cr + p.z * sr + shift, p.z * cr - p.x * sr);
+    normal
+      .copy(n)
+      .lerp(mass.set(p.x, p.y - 0.36, p.z).normalize(), 0.156)
       .normalize();
     normals.push(normal.x, normal.y, normal.z);
-    if (bevel) corner.arc.push({ n, k, tone });
+    if (boundary !== undefined) corner.arc.push({ n, k, tone, boundary });
     return k;
   };
   for (const face of hull) {
     const polygon = facet(face, hull);
     if (polygon.length < 3) continue;
     const cornersOnFace = polygon.map((p) => {
-      const key = p
-        .toArray()
-        .map((v) => Math.round(v * 1e6))
-        .join('/');
+      const key = Math.round(p.x * 1e6) + '/' + Math.round(p.y * 1e6) + '/' + Math.round(p.z * 1e6);
       if (!corners.has(key)) corners.set(key, { p, id: corners.size, arc: [] });
       return corners.get(key);
     });
     const idx = cornersOnFace.map((c) => vertex(c, face.n, face.tone, true));
     for (let i = 0; i < idx.length; i++) {
-      if (i > 0 && i < idx.length - 1) s.tri(idx[0], idx[i], idx[i + 1]);
+      if (i > 0 && i < idx.length - 1) {
+        s.tri(idx[0], idx[i], idx[i + 1]);
+        far?.push(idx[0], idx[i], idx[i + 1]);
+      }
       const a = cornersOnFace[i],
         b = cornersOnFace[(i + 1) % idx.length];
       if (a === b) continue;
-      const key = a.id < b.id ? a.id + ':' + b.id : b.id + ':' + a.id;
-      if (!edges.has(key)) {
-        edges.set(key, face);
+      // Adjacent convex faces traverse the same edge in opposite
+      // directions. Only the three interior slices need new vertices.
+      const key = Math.min(a.id, b.id) * 1024 + Math.max(a.id, b.id);
+      const other = edges.get(key);
+      let left = idx[i],
+        right = idx[(i + 1) % idx.length];
+      if (!other) {
+        edges.set(key, { n: face.n, tone: face.tone, left: right, right: left });
         continue;
       }
-      const other = edges.get(key);
-      let left, right;
-      for (let j = 0; j <= 4; j++) {
+      far?.push(left, other.left, right, right, other.left, other.right);
+      for (let j = 1; j < 4; j++) {
         const t = j / 4,
           n = face.n.clone().lerp(other.n, t).normalize();
         const c = (face.tone * (1 - t) + other.tone * t) * (1 + 0.024 * Math.sin(Math.PI * t));
-        const inside = j !== 0 && j !== 4;
-        const nextLeft = vertex(a, n, c, inside),
-          nextRight = vertex(b, n, c, inside);
-        if (j) s.quad(left, right, nextRight, nextLeft);
+        const nextLeft = vertex(a, n, c, false),
+          nextRight = vertex(b, n, c, false);
+        s.quad(left, right, nextRight, nextLeft);
         left = nextLeft;
         right = nextRight;
       }
+      s.quad(left, right, other.right, other.left);
     }
   }
   for (const corner of corners.values()) {
@@ -210,14 +276,16 @@ function weathered(planes, radius, bearing, shift) {
       .cross(axis)
       .normalize();
     const v = axis.clone().cross(u);
-    const angle = (n) => Math.atan2(n.dot(v), n.dot(u));
-    arc.sort((a, b) => angle(a.n) - angle(b.n));
-    const k = vertex(corner, axis, arc.reduce((sum, a) => sum + a.tone, 0) / arc.length, false);
+    for (const row of arc) row.angle = Math.atan2(row.n.dot(v), row.n.dot(u));
+    arc.sort((a, b) => a.angle - b.angle);
+    const k = vertex(corner, axis, arc.reduce((sum, a) => sum + a.tone, 0) / arc.length);
     for (let i = 0; i < arc.length; i++) s.tri(k, arc[i].k, arc[(i + 1) % arc.length].k);
+    if (far) {
+      const ring = arc.filter((r) => r.boundary);
+      for (let j = 2; j < ring.length; j++) far.push(ring[0].k, ring[j - 1].k, ring[j].k);
+    }
   }
-  const g = s.geometry();
-  g.attributes.normal.array.set(normals);
-  return g;
+  return finishCut(s, far, normals);
 }
 
 const veins = `
@@ -252,7 +320,7 @@ const granitePaint =
   if(n.y>.53) {
     vec2 u=U+vec2(f.b,g.g)*.095;
     float intensity=smoothstep(.53,.875,n.y)*(1.-smoothstep(.008,.071,fwidth(U.x)));
-    color*=1.+intensity*(fracture(u+.014)*.121-fracture(u)*.205);
+    if(intensity>0.)color*=1.+intensity*(fracture(u+.014)*.121-fracture(u)*.205);
   }
   float top=smoothstep(.37,.96,n.y);
   float warm=smoothstep(-.81,.66,dot(n,vec3(.92,0.,-.67)));
@@ -315,9 +383,7 @@ void main(){
   side=mat2(.889,.458,-.458,.889)*side;
   float joint=smoothstep(.48,.91,strata.w)*smoothstep(.31,.58,strata.z)
              *(1.-smoothstep(.33,.67,abs(n.y)))*(1.-smoothstep(.01,.065,fwidth(side.x)));
-  float split=fracture(side);
-  float ridge=fracture(side+vec2(.019,-.01));
-  rgb*=1.+joint*(.174*ridge-.271*split);
+  if(joint>0.)rgb*=1.+joint*(.174*fracture(side+vec2(.019,-.01))-.271*fracture(side));
   // Water on the base leaves a soft dark tide mark. Light scattered
   // back up by the water gently tints the shaded side of the granite.
   vec2 p2=P.xz-mouth;
@@ -341,15 +407,22 @@ void main(){
 }`;
 
 export function masonry(group, pal, river) {
-  const assets = Array.from({ length: 14 }, (_, i) => carve(1781 + i * 3157, i >= 10));
-  const chips = Array.from({ length: 10 }, (_, i) => carve(1781 + i * 3157, false, true));
-  const ledges = Array.from({ length: 10 }, (_, i) => carve(1781 + i * 3157, false, false, true));
-  const stones = new Scatter(group, pal.paint(stone), 'Stone • split granite');
+  const family = (length, small = false, ledge = false) =>
+    Array.from({ length }, (_, i) => carve(1781 + i * 3157, i >= 10, small, ledge, true));
+  const assets = family(14),
+    chips = family(10, true),
+    ledges = family(10, false, true);
+  const stones = new Scatter(
+    group,
+    pal.paint(stone, {}, 'C=pigment.rrr*instanceColor;'),
+    'Stone • split granite',
+  );
   const rock = pal.paint(
     cliff,
     waterline(river),
     `
     #ifdef USE_INSTANCING
+      C=pigment.rrr*instanceColor;
       vec3 shift=P-instanceMatrix[3].xyz;
       strata=vec4(dot(shift.xz,transverse),shift.y-.631*length(instanceMatrix[1].xyz),
          fract(dot(instanceMatrix[3].xz,vec2(.731,1.013))),length(instanceMatrix[0].xyz));
@@ -375,12 +448,19 @@ export function masonry(group, pal, river) {
       sn = Math.sin(a);
     const localX = (dx, dz) => (cs * dx - sn * dz) / rx,
       localZ = (dx, dz) => (sn * dx + cs * dz) / rz;
+    const cuts = shape.cuts;
     function exit(u, w, v, du, dw, dv) {
+      // For m=max(|u|,|v|), the foot bounds m to 1.055 below y=0.
+      // Above it, m<=1.035+.167y and y<=1+.1764m, so m<1.24.
+      if (dw && (Math.abs(u) > 1.25 || Math.abs(v) > 1.25)) return null;
       let top = Infinity,
         bottom = -Infinity;
-      for (const { n, d } of shape.planes) {
-        const distance = d - n.x * u - n.y * w - n.z * v;
-        const slope = n.x * du + n.y * dw + n.z * dv;
+      for (let i = 0; i < cuts.length; i += 4) {
+        const x = cuts[i],
+          y = cuts[i + 1],
+          z = cuts[i + 2];
+        const distance = cuts[i + 3] - x * u - y * w - z * v;
+        const slope = dw ? y : x * du + z * dv;
         if (slope > 0) top = Math.min(top, distance / slope);
         else if (slope < 0) bottom = Math.max(bottom, distance / slope);
         else if (distance < 0) return null;
@@ -410,7 +490,12 @@ export function masonry(group, pal, river) {
     finish() {
       // Reuse the forest's visibility pass. Only the exposed portion of
       // each rock family needs to be drawn when looking into the channel.
-      return visibleInstances([...stones.build(), ...outcrops.build()]);
+      const meshes = [...stones.build(), ...outcrops.build()];
+      for (const m of meshes) {
+        brightness(m.geometry);
+        m.onBeforeRender = stoneView;
+      }
+      return visibleInstances(meshes);
     },
   };
 }
@@ -459,7 +544,7 @@ const landmarks = [
 
 export function beach(group, pal, land, stone, o) {
   const r = random(o.seed),
-    sedges = new Map();
+    sedges = tuftFamily(group, pal, 'Dune sedges');
   const groups = [...landmarks];
   for (let x = -84; x < 84; x += r(1, 3.2)) {
     if (x < -41 || x > 38) groups.push([x, r(1, 3), r(0.6, 1.5), r(0.52, 1.24), r(0.66, 2), r(0, 180)]);
@@ -467,9 +552,6 @@ export function beach(group, pal, land, stone, o) {
   const grass = random(3141);
   const granite = () => graniteTone(r());
   for (const [x, d, rx, rz, height, a] of groups) {
-    const bin = Math.floor(x / 9);
-    if (!sedges.has(bin)) sedges.set(bin, new Shape());
-    const s = sedges.get(bin);
     const z = 25 + d * o.width;
     const y = land.ground(x, z) - 0.08;
     stone.put(
@@ -489,14 +571,14 @@ export function beach(group, pal, land, stone, o) {
       const px = x + Math.cos(t) * rx * k,
         pz = z + Math.sin(t) * rz * k;
       if (pz > 27.1 || pz < 24.91) continue;
-      tuft(
-        s,
+      sedges.put(
         grass,
         px,
         land.ground(px, pz) - 0.032,
         pz,
         grass(0.104, 0.26),
         tint(rgb(0x709627), grass(0.75, 1.26)),
+        Math.floor(px / 12),
       );
     }
     for (let i = 0; i < 15; i++) {
@@ -511,7 +593,15 @@ export function beach(group, pal, land, stone, o) {
       if (pz < 27.54) {
         // Seat the sedge in the gap just uphill, clear of the pebble.
         const bank = pz - w * 1.08 - 0.044;
-        tuft(s, r, px, land.ground(px, bank) - 0.023, bank, r(0.12, 0.3), rgb(0x97b332));
+        sedges.put(
+          r,
+          px,
+          land.ground(px, bank) - 0.023,
+          bank,
+          r(0.12, 0.3),
+          rgb(0x97b332),
+          Math.floor(px / 12),
+        );
       }
     }
   }
@@ -519,9 +609,19 @@ export function beach(group, pal, land, stone, o) {
     const x = r(-42, 36),
       z = 25 + r(0.13, 4.27) * o.width,
       w = 0.053 + 0.51 * r() ** 3;
-    stone.put(r, x, land.ground(x, z) - 0.04, z, w, w * r(0.72, 1.53), w * r(0.54, 1.22), r(0, TAU), granite());
+    stone.put(
+      r,
+      x,
+      land.ground(x, z) - 0.04,
+      z,
+      w,
+      w * r(0.72, 1.53),
+      w * r(0.54, 1.22),
+      r(0, TAU),
+      granite(),
+    );
   }
-  for (const s of sedges.values()) s.add(group, pal.plants, 'Dune sedges');
+  sedges.build();
 }
 
 export function trail(group, pal, land, stone, o) {
@@ -535,7 +635,8 @@ export function trail(group, pal, land, stone, o) {
       y = land.ground(x, z);
     const p = vec(x, y, z);
     if (!i) stone.put(r, x, y, z, 0.51, 0.92, 0.49, 0.05, rgb(0xa59992), true);
-    else cylinder(s, p.clone().add(vec(0, -0.13, 0)), p.clone().add(vec(0.042, 0.77, 0.02)), 0.11, 0.09, bark);
+    else
+      cylinder(s, p.clone().add(vec(0, -0.13, 0)), p.clone().add(vec(0.042, 0.77, 0.02)), 0.11, 0.09, bark);
     if (prev)
       for (const dy of [0.22, 0.56]) {
         cylinder(

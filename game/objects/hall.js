@@ -2,7 +2,7 @@ import { box, group, joint, drum, rod, lathe, GOLD, STONE } from './kit.js';
 import { boardWidth as pitch, workshop, reveal, panel, flagstone } from './cladding.js';
 import { glow } from './effects.js';
 import { crown } from './produce.js';
-import { slab } from './courtyard.js';
+import { slab } from './plaster.js';
 import { roofColors, iron, pine, spruce, bark, dusk, sun, WOODGRAIN, LIT, FOLDED } from './timberline.js';
 
 // A broad, pale gable carries the two counters. The door opens on

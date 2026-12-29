@@ -29,36 +29,55 @@ const bends = [
 export function uplands(river, o) {
   const steps = river.steps.slice().reverse();
   const slope = [2.12, 2.31, 2.07, 3.62];
-  function ledge(i, u) {
+  // Above the highest possible crest each terrace has its full height.
+  // Include the widest shoulder and the combined 0.65 cell noise range.
+  const crest = steps.map((s, i) => s.v + Math.min(...bends.map((row) => row[i + 1])) - 1.648 * slope[i]);
+  const plateau = Math.min(-25.8, ...crest) - 0.66;
+  const peak = steps.reduce((sum, s, i) => sum + (s.drop + (i === 3 ? 1.264 : 0)), 0);
+  function section(u) {
     let left = 0;
     while (left < bends.length - 2 && u > bends[left + 1][0]) left++;
-    const a = bends[left],
+    return left;
+  }
+  function ledge(i, u) {
+    const left = section(u),
+      a = bends[left],
       b = bends[left + 1];
     const turn = mix(a[i + 1], b[i + 1], smooth(a[0], b[0], u));
     return steps[i].v + turn;
   }
   function relief(x, z) {
-    const [u, v] = river.local(x, z);
-    if (u <= -38 || u >= 41 || v > 10 || v < -65) return 0;
+    const u = river.across(x, z);
+    if (u <= -38 || u >= 41) return 0;
+    const v = river.downstream(x, z);
+    if (v > 10 || v < -65) return 0;
     const edge = Math.max(-z, Math.abs(x));
     const apron =
       smooth(25.76, 35.43, edge) * smooth(-38, -15.8, u) * smooth(41, 16.5, u) * smooth(-65, -36, v);
     if (!apron) return 0;
+    const moss = 0.92 * (noise(x * 0.13, z * 0.119) - 0.49);
+    if (v < plateau) return Math.max(0, (peak + moss) * (o.height * apron));
     const turn = (noise(x * 0.24 + 1.9, z * 0.24 + 13) - 0.5) * 0.93 + (noise(x * 0.51, z * 0.51) - 0.5) * 0.37;
     const spread = 1 + 0.648 * smooth(14, 32, Math.abs(u));
+    // Every terrace follows the same breakpoints along the ridge.
+    const left = section(u),
+      a = bends[left],
+      b = bends[left + 1],
+      slide = smooth(a[0], b[0], u);
     let y = 0;
     for (let i = 0; i < steps.length; i++) {
-      const d = ledge(i, u) - v + turn;
+      const d = steps[i].v + mix(a[i + 1], b[i + 1], slide) - v + turn;
       const radius = slope[i] * spread;
       y += (steps[i].drop + (i === 3 ? 1.264 : 0)) * smooth(-radius, radius, d);
     }
-    y += 0.92 * (noise(x * 0.13, z * 0.119) - 0.49) * smooth(6, 0, v);
+    y += moss * smooth(6, 0, v);
     y *= o.height * apron;
     // The channel is cut into the ridgeline. Keep a layer below the
     // stone floor even at the lip, where the water moves out into space.
     if (v > -25.8 && v < 4.6 && Math.abs(u) < 12) {
       const off = Math.abs(u - river.center(v));
-      const bank = smooth(river.width(v) + 1.51, river.width(v) + 4.36, off);
+      const width = river.width(v);
+      const bank = smooth(width + 1.51, width + 4.36, off);
       const under = Math.max(0, river.level(v + 1.43) - 1.48);
       y = mix(y, Math.min(y, under), (1 - bank) * smooth(-25.8, -23.8, v));
     }

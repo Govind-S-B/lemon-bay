@@ -1,0 +1,4 @@
+/dist/
+/node_modules/
+/ship/node_modules/
+__pycache__/

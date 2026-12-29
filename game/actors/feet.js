@@ -2,7 +2,6 @@ import * as T from 'three';
 
 // The long sun shadow follows the light. This smaller penumbra follows
 // the soles, even when a foot passes beneath a hanging apron.
-const plane = new T.PlaneGeometry(1.26, 1.26);
 const vertexShader = `
   varying vec2 floorPoint;
   void main(){
@@ -26,8 +25,10 @@ const fragmentShader = `
   }`;
 export function groundContact(root, who, limbs) {
   const [lhs, rhs] = limbs.map((part) => (part.sole = new T.Vector3()));
+  // All seven residents share a parent, including after context restoration.
+  const troupe = root.parent || root;
   const shadow = new T.Mesh(
-    plane,
+    (troupe.footfallPlane ??= new T.PlaneGeometry(1.26, 1.26)),
     new T.ShaderMaterial({
       uniforms: { lhs: { value: lhs }, rhs: { value: rhs }, spread: { value: 0.187 + 0.044 * who.weight } },
       transparent: true,

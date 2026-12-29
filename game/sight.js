@@ -93,6 +93,8 @@ export function villageView(scene, models, lot, light) {
       }
     }
     try {
+      // Following a walker can temporarily hide the whole workshop.
+      if (faded.length) scene.drawn = null;
       renderer.render(scene, camera);
       for (const plot of faded) paintRoof(renderer, camera, plot);
     } finally {

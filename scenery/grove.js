@@ -18,33 +18,38 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
   if (!(o.density > 0 && o.size > 0 && o.height > 0)) return grove;
   const r = random(o.seed),
     growth = random(o.seed + 43371);
-  const rootGrid = new Map(),
-    crownGrid = new Map(),
-    low = new Map();
+  // Index the five-cell bins directly. Centre the original 512-stride
+  // keys so the rows for this basin fit in a dense array.
+  const rootGrid = new Array(32768),
+    crownGrid = new Array(32768),
+    low = new Array(32768);
   // The camera is fixed. Account for the position of the crown in the
   // view, as well as the space that its trunk occupies on the ground.
   const up = Math.cos(rad(48.6)),
     depth = Math.sin(rad(48.6));
-  const key = (i, j) => i * 512 + j;
+  const key = (i, j) => (i + 32) * 512 + j;
   function visit(grid, x, z, fn) {
     const i = Math.floor(x / 5),
       j = Math.floor(z / 5);
     for (let b = j - 1; b <= j + 1; b++)
       for (let a = i - 1; a <= i + 1; a++) {
-        const near = grid.get(key(a, b));
-        if (near) for (const t of near) if (fn(t)) return true;
+        const near = grid[key(a, b)];
+        if (near) for (let k = 0; k < near.length; k++) if (fn(near[k])) return true;
       }
     return false;
   }
   function put(grid, x, z, t) {
     const mark = key(Math.floor(x / 5), Math.floor(z / 5));
-    if (!grid.has(mark)) grid.set(mark, []);
-    grid.get(mark).push(t);
+    (grid[mark] ??= []).push(t);
   }
   const water = [];
   for (let v = -24.5; v < 2.24; v += 0.22) {
     const [x, z] = falls.world(falls.center(v), v);
-    water.push([(x - z) * Math.SQRT1_2, depth * (x + z) * Math.SQRT1_2 - up * falls.level(v), falls.width(v)]);
+    water.push([
+      (x - z) * Math.SQRT1_2,
+      depth * (x + z) * Math.SQRT1_2 - up * falls.level(v),
+      falls.width(v),
+    ]);
   }
   function clear(x, z) {
     if (z > 24.41) return false;
@@ -67,13 +72,27 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
   const density = Math.sqrt(o.density);
   function plantTree(x, z, size, { mature = false, form, bearing, vigor, young = false } = {}) {
     if (!clear(x, z)) return;
+    const glade = noise(x * 0.128 + 27.1, z * 0.138 - 19.3);
+    const scale = Math.min(size * o.size, (27.48 - z) / 2.78);
+    // Keep the original random draw even for rejected trees. Roots only
+    // need the footprint, so defer the expensive terrain query.
+    vigor ??= mature ? r(0.968, 1.104) : r(0.839, 1.081);
+    // Young trees can grow closer together, but protect the visible
+    // space under mature forks at every density.
+    const clearance = ((1.389 + 0.234 * glade) / density) * (young ? 0.713 : 1);
+    if (
+      visit(
+        rootGrid,
+        x,
+        z,
+        (t) => (t.x - x) ** 2 + (t.z - z) ** 2 < (clearance * (t.scale + scale) * 0.762) ** 2,
+      )
+    )
+      return;
     const y = land.ground(x, z);
     const [u, v] = falls.local(x, z);
     const stand = noise(x * 0.087 + 9.04, z * 0.104 - 7.21);
-    const glade = noise(x * 0.128 + 27.1, z * 0.138 - 19.3);
-    const scale = Math.min(size * o.size, (27.48 - z) / 2.78);
     const radius = 1.52 * scale;
-    vigor ??= mature ? r(0.968, 1.104) : r(0.839, 1.081);
     const height = scale * o.height * vigor * (1 + 0.232 * (stand - 0.49));
     const a = (x - z) * Math.SQRT1_2;
     const b = (x + z) * depth * Math.SQRT1_2 - (y + height * 3.56) * up;
@@ -91,18 +110,6 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
             (0.416 * rock.w + 0.54 * radius) ** 2
         );
       })
-    )
-      return;
-    // Young trees can grow closer together, but protect the visible
-    // space under mature forks at every density.
-    const clearance = ((1.389 + 0.234 * glade) / density) * (young ? 0.713 : 1);
-    if (
-      visit(
-        rootGrid,
-        x,
-        z,
-        (t) => (t.x - x) ** 2 + (t.z - z) ** 2 < (clearance * (t.scale + scale) * 0.762) ** 2,
-      )
     )
       return;
     const extent = (0.583 + 0.102 * glade + 0.041 * stand) * (young ? 0.81 : 1);
@@ -322,4 +329,33 @@ function fillGaps(o, trees, modelCount, plantTree) {
       }
     }
   }
+}
+
+// The distant silhouette reuses the full model's normals, colours and UVs.
+// Join fewer sections of the same whorl. Repeated pole indices close a cap.
+export function rings(s, sides, rows, vertex) {
+  const index = (s.far ??= []);
+  for (let i = 0; i < sides; i++) {
+    const k = (i + 1) % sides;
+    for (let j = 1; j < rows; j++) {
+      const a = vertex(i, j - 1),
+        b = vertex(k, j - 1);
+      const c = vertex(k, j),
+        d = vertex(i, j);
+      if (a !== b) index.push(a, b, d);
+      if (c !== d) index.push(b, c, d);
+    }
+  }
+}
+
+// Keep the detailed range active for the overhead and directional light bakes.
+export function woodlandMesh(s, flat = false) {
+  const g = s.geometry(flat);
+  if (s.far?.length) {
+    const near = g.index ? s.index : Array.from({ length: g.attributes.position.count }, (_, i) => i);
+    g.setIndex(near.concat(s.far));
+    g.userData.near = near.length;
+    g.setDrawRange(0, near.length);
+  }
+  return g;
 }

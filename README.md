@@ -1,6 +1,6 @@
 # Lemon Bay
 
-Run `python3 serve.py` or `npm start` and open [the village](http://127.0.0.1:4175/#town). The server binds to loopback. The game includes Three.js r160 and its fonts, so it can run without an internet connection. Use HTTP so the browser can load the modules.
+Run `python3 serve.py` or `npm start` and open [the village](http://127.0.0.1:4175/#town). The server binds to loopback. The game includes its rendering code and fonts. It can run offline. Use HTTP so the browser can load the modules.
 
 ## Meet the residents
 
@@ -73,6 +73,18 @@ These views start at a vertical half-span of 3.5 cells. Scroll or pinch to zoom 
 [game/actors/cast.js](game/actors/cast.js) sets proportions, palette and gait for each resident. [surface.js](game/actors/surface.js) builds a skinned mesh from cross sections in thousandths of a cell. [faces.js](game/actors/faces.js) shapes the head and places the eye marks on its curved surface. The `jaw` and `eyeSpan` settings adjust each face. [hair.js](game/actors/hair.js) builds the hair and headwear. [clothes.js](game/actors/clothes.js) fits the tunics and aprons to the shoulders and moving knees. [gear.js](game/actors/gear.js) builds the packs, pouches and their contents. [limbs.js](game/actors/limbs.js) shapes the rolled sleeves, articulated gloves and boots. [movement.js](game/actors/movement.js) coordinates glances, blinks and greetings with the walking cycle, while [carry.js](game/objects/carry.js) positions the hands for each load. [routes.js](game/routes.js) finds clear paths when the layout changes. [residents.js](game/residents.js) handles deliveries, greetings and passing traffic.
 
 Run `npm test` with Node.js 24 or newer to check placement, production, persistence, animation and the generated meshes. No package installation is needed.
+
+## Rendering and release
+
+The [WebGL 2 renderer](engine.js) draws only the passes used by Lemon Bay. The [vendor module](vendor/three.module.js) retains the Three.js r160 scene graph, math, geometry and picking subset under its [MIT license](vendor/three.LICENSE). The browser generates the models locally. The local WOFF2 fonts ship with the [Bay Display](vendor/fonts/lilitaone-OFL.txt) and [Nunito](vendor/fonts/nunito-OFL.txt) notices.
+
+The [scene pass](scenery/render.js) reuses one multisample buffer across three overlapping bands. During a pan, most of the previous landscape stays in the same texture. On forest drags the renderer prepares short strips ahead of the camera, including a margin for the soft edges. It fills exposed edges and returns to the full scene for zoom changes. When the camera settles, fixed building surfaces can join the background. The mill wheel, production goods, water and residents keep animating in separate passes. A close-up still uses the full models. A dry view with no visible animation waits for input or the next production event. The [town upload code](game/pack.js) packs paint, skin and collision data separately so an uploaded mesh can release its source arrays. After a lost graphics context the game rebuilds the world on the same canvas, keeping the company and camera in memory.
+
+The [grain kernel](kernels/grain.wat) runs once for the landscape. Its bytecode is embedded in [raster.js](scenery/raster.js), which uses a [JavaScript fallback](scenery/fallback.js) if WebAssembly is unavailable. After editing the kernel run `node kernels/rebuild.mjs` with WABT 1.0.39 on the path or set `WAT2WASM` to the compiler. Add `--check` to verify the embedded bytes.
+
+The [visibility pass](scenery/core.js) tests a 16 × 16 occupancy map before scanning large groups of instances. Each map takes 32 bytes and lets the renderer skip empty areas.
+
+For a compressed web bundle see [the optional release compiler](ship/README.md). The default village and gallery share modules. Only the gallery and alternate mixes fetch the additional workshop designs. Keep the compiler dependencies and generated bundles out of Git.
 
 ## Editing the scenery
 

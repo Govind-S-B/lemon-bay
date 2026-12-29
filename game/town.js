@@ -47,9 +47,10 @@ export function workshopState(state, id, cast) {
   };
 }
 
-export function buildTown(palette, factories = village) {
+export function buildTown(palette, factories = village, renderer) {
   const scene = new T.Scene();
   const light = workshopLight(palette);
+  renderer?.warmPaint(light.material);
   // Keep an invalid preview visually distinct even when its roof passes
   // through another building. Only its camera depth changes, never its plot.
   const invalid = new T.ShaderMaterial({
@@ -100,21 +101,96 @@ export function buildTown(palette, factories = village) {
     });
     models[id] = { root, update, parts, dust, blocked: false, placedAt: -1 };
   }
-  for (const { root } of Object.values(models)) light.remember(root);
-  for (const { root } of Object.values(walkers.cast)) light.remember(root, true);
+  const buildings = Object.entries(models);
+  const crew = Object.values(walkers.cast);
+  for (const [, { root }] of buildings) light.remember(root);
+  for (const { root } of crew) light.remember(root, true);
   const lot = group(scene);
   lot.position.set(catalog.works.plot[0], 0, catalog.works.plot[1]);
   lot.name = 'Workshop sign';
   lot.visible = false;
-  const sway = signpost(lot);
-  batch(lot, light.material);
-  lot.traverse((mesh) => {
-    if (!mesh.isMesh || mesh.userData.decor) return;
-    mesh.userData.site = 'lot';
-    pickable.push(mesh);
-  });
-  const bounds = [lot, ...Object.values(models).map(({ root }) => root)];
-  function prepare(renderer, frustum) {
+  // A restored workshop never needs its vacant-lot sign. A storage
+  // refresh may make it vacant again, so build on first appearance.
+  let sway, newLot;
+  function openLot() {
+    sway = signpost(lot);
+    batch(lot, light.material);
+    lot.traverse((mesh) => {
+      if (!mesh.isMesh || mesh.userData.decor) return;
+      mesh.userData.site = 'lot';
+      pickable.push(mesh);
+    });
+    newLot = true;
+  }
+  const bounds = [lot, ...buildings.map(([, { root }]) => root)];
+  // Pose the visible village once for both shadow maps and the camera.
+  // A resident already has a linear bone walk, including the delivery prop.
+  const loads = new Map(crew.map(({ root, delivery }) => [root, delivery]));
+  // Collect a fresh list during the existing walk. The delivery prop
+  // is the only mesh subtree attached beneath a resident's skeleton.
+  let items;
+  const drawn = [];
+  function collect(node) {
+    if (node.isMesh) drawn[items++] = node;
+  }
+  function updateVisible(node) {
+    if (!node.visible) return;
+    if (node.isSkinnedMesh) {
+      node.updateMatrixWorld();
+      const load = loads.get(node.parent);
+      if (load) {
+        collect(node);
+        load.traverseVisible(collect);
+      } else node.traverseVisible(collect);
+    } else {
+      collect(node);
+      node.updateWorldMatrix(false, false);
+      for (const child of node.children) updateVisible(child);
+    }
+  }
+  // A resident could enter a seemingly empty view on the next bend.
+  // Bound all stops and routes, including the lanes between buildings.
+  const villageBounds = new T.Sphere(new T.Vector3(), 0);
+  function measureVillage() {
+    const [x, z] = plan.plots.vault.center;
+    villageBounds.center.set(x, 1, z);
+    let radius = 0;
+    const include = ([a, b]) => {
+      radius = Math.max(radius, Math.hypot(a - x, b - z));
+    };
+    for (const box of Object.values(plan.plots)) include(box.center);
+    for (const { line } of plan.trails) line.points.forEach(include);
+    for (const trip of plan.visits) for (const { line } of trip) line.points.forEach(include);
+    villageBounds.radius = radius + 5;
+  }
+  const reach = new T.Sphere();
+  // The broad view test includes all possible bends, loads and handoffs.
+  // At a distant edge it can overlap only the transparent shadow receiver.
+  // Reject that receiver only when no actual surface or projected caster can
+  // touch it. The two kernels reach 0.416 cells, plus both linear filters.
+  function inFrame(frustum) {
+    const sun = palette.sun.value;
+    const scale = Math.hypot(sun.x, sun.y, 1);
+    for (const mesh of drawn) {
+      if (mesh === light.lawn) continue;
+      const g = mesh.isSkinnedMesh ? mesh : mesh.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      reach.copy(g.boundingSphere).applyMatrix4(mesh.matrixWorld);
+      if (!mesh.frustumCulled || frustum.intersectsSphere(reach)) return true;
+      if (!mesh.layers.isEnabled(1)) continue;
+      const c = reach.center, y = c.y, r = reach.radius;
+      c.y = .014;
+      reach.radius = r + .67;
+      if (frustum.intersectsSphere(reach)) return true;
+      c.x -= sun.x * (y - c.y);
+      c.z -= sun.y * (y - c.y);
+      reach.radius = r * scale + .67;
+      if (frustum.intersectsSphere(reach)) return true;
+    }
+    return false;
+  }
+  let pending, newLanes;
+  function prepare(renderer, frustum, lens) {
     // A walker can cross an open meadow well away from the permanent
     // lanes. Always consider visible residents in the dynamic drawing pass.
     function inView(x, y, z) {
@@ -124,33 +200,48 @@ export function buildTown(palette, factories = village) {
     const visible =
       bounds.some((root) => root.visible && inView(root.position.x, 1.95, root.position.z)) ||
       (community.visible &&
-        (Object.values(walkers.cast).some(
-          ({ root }) => root.visible && inView(root.position.x, 0.6, root.position.z),
-        ) ||
+        (crew.some(({ root }) => root.visible && inView(root.position.x, 0.6, root.position.z)) ||
           plan.trails.some(({ line }) => line.points.some(([x, z]) => inView(x, 0.8, z)))));
     if (visible) {
-      light.shadows(renderer, scene, dirty);
+      // Path stones arrive after the first seal and are rebuilt on every move.
+      if (newLanes) renderer.seal?.(newLanes);
+      if (newLot) renderer.seal?.(lot);
+      newLanes = newLot = null;
+      pending?.();
+      pending = null;
+      items = 0;
+      updateVisible(scene);
+      drawn.length = items;
+      scene.drawn = drawn;
+      scene.matrixWorldAutoUpdate = false;
+      const hidden = lens && !scene.userData.moving && !inFrame(frustum);
+      if (light.shadows(renderer, scene, dirty, lens, hidden)) return false;
       dirty = false;
     }
     return visible;
   }
 
-  function update(t, state, preview) {
+  function update(t, state, preview, defer) {
+    scene.drawn = null;
+    scene.userData.moving = !!preview;
+    scene.matrixWorldAutoUpdate = true;
+    const showLot = !preview && !state.sites.works.owned && !obstruction(state, 'works', catalog.works.plot);
+    if (showLot && !sway) openLot();
     const layout = layoutKey(state);
     if (layout !== lastLayout) {
       plan = streets(state);
-      markLanes(plan);
+      measureVillage();
+      newLanes = markLanes(plan);
       lastLayout = layout;
       dirty = true;
     }
     if (community.visible === !!preview) dirty = true;
     community.visible = !preview;
-    if (!preview) walkers.update(t, state, plan);
-    const showLot = !preview && !state.sites.works.owned && !obstruction(state, 'works', catalog.works.plot);
+    const pose = preview ? null : walkers.update(t, state, plan, true);
     if (lot.visible !== showLot) dirty = true;
     lot.visible = showLot;
     if (showLot) sway(t);
-    for (const [id, model] of Object.entries(models)) {
+    for (const [id, model] of buildings) {
       const site = state.sites[id];
       const moving = preview?.id === id;
       const point = moving ? preview.plot : site.plot;
@@ -167,11 +258,24 @@ export function buildTown(palette, factories = village) {
       if (root.position.x !== x || root.position.z !== z) dirty = true;
       const elapsed = t - model.placedAt;
       model.dust(elapsed);
+      if (elapsed < 0.47) scene.userData.moving = true;
       const bounce =
-        elapsed >= 0 && elapsed < 0.46 ? Math.max(0, 1 - elapsed / 0.46) * Math.abs(Math.sin(elapsed * 13)) : 0;
+        elapsed >= 0 && elapsed < 0.46
+          ? Math.max(0, 1 - elapsed / 0.46) * Math.abs(Math.sin(elapsed * 13))
+          : 0;
       root.position.set(x, moving ? 0.24 : 0.18 * bounce, z);
-      model.update(t, workshopState(state, id, preview ? null : walkers.cast));
+      // The town bell remembers when the balance rose, even offscreen.
+      if (id === 'vault') model.update(t, workshopState(state, id, preview ? null : walkers.cast));
     }
+    function animate() {
+      pose?.();
+      // The farm needs Viola's posed hand before placing the basket.
+      for (const [id, model] of buildings)
+        if (id !== 'vault' && model.root.visible)
+          model.update(t, workshopState(state, id, preview ? null : walkers.cast));
+    }
+    pending = defer ? animate : null;
+    if (!defer) animate();
   }
 
   function buildingHit(raycaster, forResident = false) {
@@ -194,7 +298,7 @@ export function buildTown(palette, factories = village) {
     const ray = raycaster.ray;
     let selected,
       distance = Infinity;
-    for (const { root } of Object.values(walkers.cast)) {
+    for (const { root } of crew) {
       if (!root.visible) continue;
       const size = root.scale.x;
       ankle.copy(root.position);
@@ -214,13 +318,16 @@ export function buildTown(palette, factories = village) {
     scene,
     models,
     residents: walkers.cast,
+    sleep: walkers.sleep,
     prepare,
+    villageBounds,
     drawFollowing: villageView(scene, models, lot, light),
     update,
     hit,
     personAt,
     lot,
     portraits(renderer) {
+      scene.matrixWorldAutoUpdate = true;
       const showing = community.visible;
       community.visible = false;
       try {

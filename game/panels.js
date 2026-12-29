@@ -1,18 +1,25 @@
 import { catalog, ids, shops, investment, output, capacity, totals } from './economy.js';
 import { icon } from './art.js';
 
-const digits = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
-export const amount = (value) => (Math.abs(value) >= 1e6 ? compact.format(value) : digits.format(value));
+// All prices and balances are integers. Production rates have denominator
+// 55 or a divisor of it, so they never sit on a half-tenth rounding tie.
+// Compact suffixes roll over when rounding 999.95 of the previous unit.
+export function amount(value) {
+  if (value < 0 || Object.is(value, -0)) return '-' + amount(-value);
+  if (value >= 999950000000) return Math.round(value / 1e11) / 10 + 'T';
+  if (value >= 999950000) return Math.round(value / 1e8) / 10 + 'B';
+  if (value >= 1e6) return Math.round(value / 1e5) / 10 + 'M';
+  const n = Math.round(value * 10) / 10;
+  return n < 1000 ? String(n) : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
 const quote = (text) =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const coin = icon('coin');
 const cost = (value) => `<span class="cost">${amount(value)} ${coin}</span>`;
-const picture = (id) => icon(id);
 const button = (action, id, css, inside, price = 0) =>
   `<button type="button" class="key ${css}" data-do="${action}" data-id="${id}" ${price ? `data-price="${price}"` : ''}>${inside}</button>`;
 const tool = (action, id, glyph, label) =>
-  `<button type="button" class="tool" data-do="${action}" data-id="${id}" title="${label}" aria-label="${label}">${icon(glyph)}</button>`;
+  `<button type="button" class="tool" data-do="${action}" data-id="${id}" title="${label}" aria-label="${label}">${icon(glyph)}${action === 'map' ? icon('home') : ''}</button>`;
 
 export function interfaceMarkup() {
   const controls = [
@@ -38,7 +45,7 @@ export function interfaceMarkup() {
   </button>
   <button class="wallet corner" data-do="open" data-id="vault" aria-label="Open treasury">
     ${coin}
-    <span class="balance"><span class="total"><b class="money"></b><span class="limit"></span></span>
+    <span class="balance"><span class="total"><b class="money"><span></span></b><span class="limit"></span></span>
     <span class="meter"><i></i></span></span>
   </button>
   <button id="crew" class="launch corner" data-do="open" data-id="crew" title="Meet your crew">
@@ -51,7 +58,7 @@ export function interfaceMarkup() {
   <div id="placement" hidden>
     <div class="instructions"></div>
     <div class="drop-actions">${button('cancel', '', 'ivory', icon('x'))}
-      <div><b></b><span class="hint"></span></div> ${button('confirm', '', 'green', icon('check'))}
+      <div><b></b><span class="hint"></span></div> ${button('confirm', '', 'green', '')}
     </div>
   </div>`;
 }
@@ -62,41 +69,44 @@ function store(state) {
       spec = catalog[id];
     const buy = !site.owned;
     const subtitle = buy ? 'New' : site.plot ? 'Level ' + site.level : 'In storage';
-    const label = buy ? 'Build' : !site.plot ? 'Place' : 'Manage';
+    const label = buy ? `Build ${cost(spec.price)}` : site.plot ? 'Manage' : 'Place';
     const info =
       id === 'vault'
         ? `Holds ${cost(capacity(state))}`
         : `${cost(output(id, site.level))} every ${spec.cycle}s`;
     return `<article class="product ${spec.color}">
-      <div class="artboard"><span class="tag ${buy ? 'new' : ''}">${subtitle}</span>${picture(id)}
+      <div class="artboard"><span class="tag ${buy ? 'new' : ''}">${subtitle}</span>${icon(id)}
         <span class="tiles">${spec.size}×${spec.size}</span></div>
       <h3>${quote(site.name)}</h3>
       <div class="card-value">${info}</div>
-      ${button(site.plot ? 'open' : 'build', id, site.plot ? 'ivory' : 'green', buy ? `${label} ${cost(spec.price)}` : label, buy ? spec.price : 0)}
+      ${button(site.plot ? 'open' : 'build', id, site.plot ? 'ivory' : 'green', label, buy ? spec.price : 0)}
     </article>`;
   });
   return `<div class="storefront">${cards.join('')}</div>`;
 }
-function managerAction(state, id) {
-  const site = state.sites[id],
-    def = catalog[id];
+function managerAction(site, id, spec) {
   if (!site.plot) return button('open', 'shop', 'ivory', site.owned ? 'Place first' : 'Shop');
-  if (!site.manager) return button('hire', id, 'green', `Hire ${cost(def.hire)}`, def.hire);
+  if (!site.manager) return button('hire', id, 'green', `Hire ${cost(spec.hire)}`, spec.hire);
   return button('toggle', id, site.auto ? 'ivory' : 'green', site.auto ? 'Pause' : 'Resume');
 }
 function managerRow(state, id, small = false) {
   const site = state.sites[id],
     spec = catalog[id];
-  const name = quote(site.name);
-  const status = !site.plot ? 'Off map' : site.auto ? 'Auto-collecting' : site.manager ? 'Paused' : 'Available';
+  const status = !site.plot
+    ? 'Off map'
+    : site.auto
+      ? 'Auto-collecting'
+      : site.manager
+        ? 'Paused'
+        : 'Available';
   return `<div class="employee ${spec.color}">
     <div class="portrait">${icon('crew-' + id)}</div>
     <div class="employee-name"><b>${spec.manager}</b>
-      ${small ? `<small>${site.manager ? status : 'Auto-collect'}</small>` : `<small>${name}</small>`}
+      <small>${small ? (site.manager ? status : 'Auto-collect') : quote(site.name)}</small>
     </div>
     ${small ? '' : `<span class="status ${site.auto ? 'working' : ''}">${status}</span>`}
     ${site.manager && site.plot && !small ? tool('follow', id, 'focus', 'Follow ' + spec.manager) : ''}
-    ${managerAction(state, id)}
+    ${managerAction(site, id, spec)}
   </div>`;
 }
 function roster(state) {
@@ -140,7 +150,7 @@ function management(state, id, count) {
   return `<div class="management ${spec.color} ${vault ? 'vault' : ''}">
     <div class="site-view">
       <div class="artboard"><span class="tag">Level ${site.level}</span>
-      ${picture(id)}
+      ${icon(id)}
       ${tool('locate', id, 'focus', 'Find on map')}</div>
       <div class="site-actions">${button('move', id, 'ivory', icon('move') + ' Move')}
         ${vault ? '' : button('pack', id, 'ivory', icon('pack') + ' Pack')}</div>

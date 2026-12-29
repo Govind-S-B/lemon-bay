@@ -277,36 +277,6 @@ export function loaf(parent, x, y, z, size = 1, detail = false) {
   );
   return bread;
 }
-export function pretzel(parent, x, y, z, size = 1) {
-  const knot = group(parent, x, y, z);
-  knot.scale.setScalar(size);
-  const points = [
-    [-0.368, -0.275, 0.081],
-    [-0.231, -0.06, 0.164],
-    [0.118, 0.264, 0.011],
-    [0.302, 0.359, 0],
-    [0.491, 0.295, 0],
-    [0.602, 0.115, 0.012],
-    [0.557, -0.112, 0.04],
-    [0.305, -0.285, 0.016],
-    [0, -0.328, 0],
-    [-0.305, -0.285, -0.023],
-    [-0.562, -0.11, 0],
-    [-0.603, 0.121, 0],
-    [-0.508, 0.293, 0],
-    [-0.345, 0.366, 0],
-    [-0.128, 0.304, 0.038],
-    [0.172, 0.028, 0.15],
-    [0.372, -0.297, 0.095],
-  ];
-  pipe(knot, 0xe78a2f, points, 0.121, 0, 64);
-  for (const s of [1, -1]) ball(knot, 0xe78a2f, s * 0.373, -0.287, 0.09, 0.116, 0.114, 0.118, 0, 1);
-  for (let j = 0; j < 8; j++) {
-    const p = points[2 * j + 1];
-    box(knot, milk, p[0], p[1], p[2] + 0.119, 0.055, 0.042, 0.024, 0.012).rotation.z = 0.68 * j;
-  }
-  return knot;
-}
 export function basket(parent, x, y, z, size = 1, turn = 0, handle = false) {
   const b = group(parent, x, y, z, turn);
   b.scale.setScalar(size);

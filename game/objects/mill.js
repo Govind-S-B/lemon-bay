@@ -3,7 +3,7 @@ import { group, joint, box, beam, rod, drum, STONE } from './kit.js';
 import { surface, sweep } from './sculpt.js';
 import { sack } from './produce.js';
 import { workshop, reveal, slot, panel } from './cladding.js';
-import { slab } from './courtyard.js';
+import { slab } from './plaster.js';
 import {
   roofColors,
   ash,

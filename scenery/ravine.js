@@ -1,5 +1,5 @@
 import { Shape, random, rgb, blend, tint, smooth, mix, rad, noise, TAU, vec, cylinder } from './core.js';
-import { tuft, bloom, fern } from './plants.js';
+import { tuft, bloom, fern, plantFamily, plantGeometry } from './plants.js';
 import { graniteTone } from './stone.js';
 import { escarpments } from './uplands.js';
 
@@ -10,7 +10,9 @@ export function cascade(o) {
     a = Math.cos(angle),
     b = Math.sin(angle);
   const world = (u, v) => [o.x + a * u + b * v, o.z - b * u + a * v];
-  const local = (x, z) => [a * (x - o.x) - b * (z - o.z), b * (x - o.x) + a * (z - o.z)];
+  const across = (x, z) => a * (x - o.x) - b * (z - o.z);
+  const downstream = (x, z) => b * (x - o.x) + a * (z - o.z);
+  const local = (x, z) => [across(x, z), downstream(x, z)];
   // A short, skewed feeder winds out between the boulders at the head.
   // Each shelf has its own crest length and height. Their total rise
   // leaves the spring in the same clearing above the third drop.
@@ -35,7 +37,11 @@ export function cascade(o) {
     const t = Math.max(0, Math.min(1, (v - s.v + s.run) / (2 * s.run)));
     return t * t;
   };
-  const level = (v) => 0.54 + o.height * steps.reduce((y, s) => y + s.drop * (1 - descent(s, v)), 0);
+  const level = (v) => {
+    let y = 0;
+    for (const s of steps) y += s.drop * (1 - descent(s, v));
+    return 0.54 + o.height * y;
+  };
   const width = (v) => {
     let w = 1.033 + 0.05 * Math.sin(v * 1.17) + 0.035 * Math.sin(v * 2.65);
     w += 0.715 * Math.exp(-((v + 19.96) ** 2) * 0.55);
@@ -45,12 +51,58 @@ export function cascade(o) {
     if (v > 0.22) w *= Math.sqrt(Math.max(0.0003, 1 - ((v - 0.22) / 2.08) ** 2));
     return o.width * w;
   };
-  return { local, world, center, extent, level, width, falls, source, steps, descent, trees: [], saplings: [] };
+  return {
+    local,
+    across,
+    downstream,
+    world,
+    center,
+    extent,
+    level,
+    width,
+    falls,
+    source,
+    steps,
+    descent,
+    trees: [],
+    saplings: [],
+  };
+}
+
+// Keep complete runners and turf mats together in local batches so that
+// their packed coordinates retain fine detail and each index fits in 16 bits.
+function patch(chunks, x, z) {
+  const key = Math.floor(x / 8) * 256 + Math.floor(z / 8);
+  if (!chunks.has(key)) chunks.set(key, new Shape(1024));
+  return chunks.get(key);
+}
+
+// The middle vein and two curled edges move linearly with the tilt.
+// Share the fold, and let the shader restore each runner's exact tilt.
+function ivyLeaf(sign, open) {
+  const s = new Shape();
+  const tilt = 0.81 + 0.92 * open;
+  for (let j = 0; j < 7; j++) {
+    const a = [0, 0.104, 0.284, 0.48, 0.703, 0.87, 1][j],
+      side = [0.04, 0.749, 1, 0.979, 0.674, 0.345, 0.037][j];
+    for (const k of [-1, 0, 1]) {
+      const light = 0.621 + 0.434 * smooth(0.09, 0.61, a) + 0.117 * k + (k === 0 ? 0.156 : 0);
+      const idx = s.point(
+        sign * (a * tilt + k * side * 0.83),
+        -a * 2.13 + k * side * 0.68,
+        a + 0.59 * Math.sin(2.74 * a) + side * (k === 0 ? 0.39 : 0.11 * k),
+        [light, light, light],
+      );
+      if (j && k > -1) s.quad(idx - 4, idx - 3, idx, idx - 1);
+    }
+  }
+  s.far = [1, 5, 3, 3, 5, 9, 5, 11, 9, 9, 11, 19];
+  return plantGeometry(s);
 }
 
 // Follow the front of the stone until gravity takes over. A runner can
 // drape outward over the lip, but cannot turn back under an overhang.
-function ivy(s, r, river, surface, u, y, length) {
+function ivy({ plants, leaves, river, angle }, r, surface, u, y, length) {
   const count = Math.ceil(length / 0.097);
   let xx = u,
     zz = surface.front(u, y);
@@ -59,12 +111,14 @@ function ivy(s, r, river, surface, u, y, length) {
     zz = surface.front(u, y);
   }
   const c = blend(rgb(0x578e1f), rgb(0x9dc73d), r());
-  const curl = r(-0.22, 0.22);
+  const stem = tint(c, 0.64),
+    curl = r(-0.22, 0.22);
   const hang = length * (0.88 + 0.183 * Math.sin(1.53 * u + 2.1 * y) + 0.089 * Math.cos(6.09 * u));
-  let previous;
+  let previous, s;
   if (zz !== null) {
     const [rx, rz] = river.world(u, zz - 0.095);
     previous = vec(rx, y - 0.023, rz);
+    s = patch(plants, rx, rz);
   }
   for (let i = 0; i < count; i++) {
     const t = i / count,
@@ -77,24 +131,11 @@ function ivy(s, r, river, surface, u, y, length) {
     const trail = zz + 0.022 + 0.072 * Math.sin(Math.PI * t);
     const [cx, cz] = river.world(xx, trail);
     const node = vec(cx, dy, cz);
-    cylinder(s, previous, node, 0.007, 0.006, tint(c, 0.64), 4);
+    cylinder(s, previous, node, 0.007, 0.006, stem, 4);
     previous = node;
-    const sign = i % 2 === 0 ? 1 : -1;
-    const tilt = 1.27 + 0.46 * Math.sin(i * 1.93 + u * 4.61);
-    for (let j = 0; j < 7; j++) {
-      const a = [0, 0.104, 0.284, 0.48, 0.703, 0.87, 1][j],
-        side = [0.04, 0.749, 1, 0.979, 0.674, 0.345, 0.037][j] * w;
-      for (const k of [-1, 0, 1]) {
-        const [x, z] = river.world(
-          xx + sign * (a * w * tilt + k * side * 0.83),
-          trail + w * (a + 0.59 * Math.sin(2.74 * a)) + side * (k === 0 ? 0.39 : 0.11 * k),
-        );
-        const light =
-          (0.621 + 0.434 * smooth(0.09, 0.61, a) + 0.117 * k + (k === 0 ? 0.156 : 0)) * (1 - 0.115 * t);
-        const idx = s.point(x, dy - a * w * 2.13 + k * side * 0.68, z, tint(c, light));
-        if (j && k > -1) s.quad(idx - 4, idx - 3, idx, idx - 1);
-      }
-    }
+    const open = 0.5 + 0.5 * Math.sin(i * 1.93 + u * 4.61);
+    const tile = Math.floor(cx / 12) * 256 + Math.floor(cz / 12);
+    leaves[i % 2].put(cx, dy, cz, w, angle, tint(c, 1 - 0.115 * t), open, tile);
   }
 }
 
@@ -105,25 +146,42 @@ export function ravine(group, pal, stone, river, o, grass, land) {
   const r = random(o.seed),
     detail = random(o.seed + 812),
     foliage = random(o.seed + 1337);
-  const moss = new Shape(),
-    core = new Shape(),
-    plants = new Shape();
+  const moss = new Shape(16384),
+    carpets = new Map(),
+    core = new Shape(4096),
+    plants = new Map();
+  const vines = {
+    plants,
+    river,
+    angle: rad(o.rotation),
+    leaves: [1, -1].map((side) => plantFamily(group, pal, 'Cascade • ivy', 4, (t) => ivyLeaf(side, t))),
+  };
   const beds = [],
-    stones = [],
+    stones = new Map(),
     ledgeShrubs = [],
     fronds = random(o.seed + 7043);
   const granite = (light = 1) => tint(graniteTone(r()), light * 1.018);
   function outcrop(u, v, y, rx, h, rz, turn, block = false, light = 1) {
     const [x, z] = world(u, v);
     const surface = stone.put(r, x, y, z, rx, h, rz, rad(o.rotation + turn), granite(light), block, true);
-    stones.push({
+    const rock = {
       x,
       z,
       low: y - 0.49 * h,
       high: y + 1.16 * h,
       surface,
       radiusSq: 1.32 * (rx * rx + rz * rz),
-    });
+    };
+    // Index every cell touched by the same clearance radius used below.
+    // Preserve placement order so a tied top still chooses the same rock.
+    const radius = Math.sqrt(rock.radiusSq);
+    for (let i = Math.floor(x - radius); i <= x + radius; i++) {
+      for (let j = Math.floor(z - radius); j <= z + radius; j++) {
+        const key = i * 256 + j;
+        if (!stones.has(key)) stones.set(key, []);
+        stones.get(key).push(rock);
+      }
+    }
     return surface;
   }
   function shrub(u, v, y, w, onLedge = false) {
@@ -141,10 +199,13 @@ export function ravine(group, pal, stone, river, o, grass, land) {
   }
   // Work from the rooted position before the clumps are instanced. Use a
   // little extra clearance at the sides for the leaves fanning out.
+  const nearby = (x, z) => stones.get(Math.floor(x) * 256 + Math.floor(z)) ?? [];
   function buried(x, y, z, scale) {
-    const spread = scale * 0.32;
-    for (const b of stones) {
-      if (y > b.high || y + scale < b.low) continue;
+    const candidates = nearby(x, z),
+      tip = y + scale;
+    for (let i = 0; i < candidates.length; i++) {
+      const b = candidates[i];
+      if (y > b.high || tip < b.low) continue;
       const dx = b.x - x,
         dz = b.z - z,
         d = dx * dx + dz * dz;
@@ -152,7 +213,7 @@ export function ravine(group, pal, stone, river, o, grass, land) {
       const base = b.surface.top(x, z);
       if (base !== null && base > y + 0.036) return true;
       if (base !== null || d === 0) continue;
-      const offset = spread / Math.sqrt(d);
+      const offset = (scale * 0.32) / Math.sqrt(d);
       const side = b.surface.top(x + offset * dx, z + offset * dz);
       if (side !== null && side > y + 0.057) return true;
     }
@@ -161,34 +222,41 @@ export function ravine(group, pal, stone, river, o, grass, land) {
   function plant({ x, y, z, scale, flower }) {
     if (buried(x, y, z, scale)) return;
     const tone = blend(rgb(0x6ea12d), rgb(0x9dc43b), foliage());
-    tuft(plants, foliage, x, y - 0.028, z, scale, tone);
-    if (flower) bloom(plants, foliage, x, y, z, scale * 0.92, rgb(0xffda6b));
+    const s = patch(plants, x, z);
+    tuft(s, foliage, x, y - 0.028, z, scale, tone);
+    if (flower) bloom(s, foliage, x, y, z, scale * 0.92, rgb(0xffda6b));
   }
   // Turf mats follow the cut facets, including the bevel that folds over
   // the front of a ledge. The same sampled surface anchors each blade.
+  const peat = rgb(0x658e28),
+    turf = rgb(0x92b139);
+  const green = rgb(0x77a933),
+    sun = rgb(0xa9c83e);
   const rug = random(o.seed + 8291);
   function carpet({ top: surface }, u, v, rx, rz) {
-    const high = surface(...world(u, v));
+    const at = world(u, v);
+    const high = surface(...at);
     if (high === null) return;
+    const moss = patch(carpets, ...at);
     const cols = Math.ceil((2 * rx) / 0.11),
       rows = Math.ceil((2 * rz) / 0.11);
     const strip = new Array(cols + 1);
     for (let j = 0; j <= rows; j++) {
+      const dv = (j * 2) / rows - 1;
       let left, corner;
       for (let i = 0; i <= cols; i++) {
-        const du = (i * 2) / cols - 1,
-          dv = (j * 2) / rows - 1;
+        const du = (i * 2) / cols - 1;
         const [x, z] = world(u + rx * du, v + rz * dv);
         const y = surface(x, z);
-        const cushion = 1 - Math.hypot(du, dv) + 0.31 * (noise(x * 3, z * 3) - 0.5);
-        const eligible = y !== null && y > high - 0.43 && cushion > -0.12;
+        const cushion =
+          y !== null && y > high - 0.43 ? 1 - Math.hypot(du, dv) + 0.31 * (noise(x * 3, z * 3) - 0.5) : -1;
         const above = strip[i];
         let k;
-        if (eligible) {
+        if (cushion > -0.12) {
           const length = smooth(-0.06, 0.32, cushion) * smooth(high - 0.43, high - 0.17, y);
           const height = y - 0.033 + 0.102 * length;
-          const tone = blend(rgb(0x658e28), rgb(0x92b139), noise(x * 1.74, z * 1.74));
-          k = moss.point(x, height, z, tone, 1, 0);
+          const tone = blend(peat, turf, noise(x * 1.74, z * 1.74));
+          k = moss.point(x, height, z, tone);
           if (left !== undefined && corner !== undefined && above !== undefined)
             moss.quad(corner, left, k, above);
           if (cushion > 0) {
@@ -196,7 +264,7 @@ export function ravine(group, pal, stone, river, o, grass, land) {
             const base = surface(px, pz);
             if (base !== null && Math.abs(y - base) < 0.15) {
               const h = rug(0.117, 0.214) * (0.76 + 0.24 * length);
-              const color = blend(rgb(0x77a933), rgb(0xa9c83e), rug());
+              const color = blend(green, sun, rug());
               grass.put(rug, px, base + 0.044 * length, pz, h, color);
             }
           }
@@ -209,8 +277,8 @@ export function ravine(group, pal, stone, river, o, grass, land) {
   }
   // The bank profile has a narrow damp margin, a soft turf roll and a
   // broader uphill shoulder. Sample it again for planting so roots meet it.
-  function bank(side, v, d) {
-    const u = center(v) + side * (width(v) + d),
+  function bank(side, v, d, middle = center(v), half = width(v), water = level(v)) {
+    const u = middle + side * (half + d),
       [x, z] = world(u, v);
     const b = noise(x * 2.64, z * 2.64) - 0.5;
     const height =
@@ -220,9 +288,15 @@ export function ravine(group, pal, stone, river, o, grass, land) {
       0.06 * b +
       0.18 * noise(x, z) * smooth(0.23, 1.06, d) +
       0.114 * smooth(1.4, 4.4, d);
-    const y = level(v) + height - smooth(0.34, 1.94, v) * 0.943;
+    const y = water + height - smooth(0.34, 1.94, v) * 0.943;
     return { x, y, z, u };
   }
+  const n = 24;
+  const curve = Array.from({ length: n + 1 }, (_, i) => (i / n) ** 1.55);
+  const darkMoss = rgb(0x578824),
+    mossTip = rgb(0x96b83c);
+  const blade = rgb(0x71a335),
+    shoot = rgb(0xaac73d);
   const rockColor = rgb(0x8c8079),
     runners = random(o.seed + 4379);
   for (const side of [-1, 1]) {
@@ -231,16 +305,20 @@ export function ravine(group, pal, stone, river, o, grass, land) {
         0.43,
         extent(v) * (0.683 + 0.072 * Math.sin(v * 1.4 + side) + 0.041 * Math.cos(3 * v)) - width(v),
       );
-    const n = 24;
+
     for (let j = 0; j <= 300; j++) {
       const v = -23.5 + (25.8 * j) / 300;
       // Pull the bank back as the sheet comes free of the lip. A small
       // overlap remains beneath the stream on the horizontal sections.
       const air = steps.reduce((a, s) => Math.max(a, 1 - smooth(0.36, 0.87, Math.abs(v - s.v))), 0);
+      const middle = center(v),
+        half = width(v),
+        water = level(v),
+        reach = span(v);
       for (let i = 0; i <= n; i++) {
-        const d = mix(-0.424 + 0.425 * air, span(v), (i / n) ** 1.55);
-        const { x, y, z, u } = bank(side, v, d);
-        const c = blend(rgb(0x578824), rgb(0x96b83c), noise(x * 1.72, z * 1.72));
+        const d = mix(-0.424 + 0.425 * air, reach, curve[i]);
+        const { x, y, z, u } = bank(side, v, d, middle, half, water);
+        const c = blend(darkMoss, mossTip, noise(x * 1.72, z * 1.72));
         const [px, pz] = world(u, v - 0.27 * air);
         const k = moss.point(px, y - 0.105 * air, pz, c, d, v);
         if (j && i) {
@@ -284,8 +362,7 @@ export function ravine(group, pal, stone, river, o, grass, land) {
           for (let k = 0; k < 5; k++) {
             const stem = u + side * w * runners(-0.665, 0.236);
             const start = terrace.top(...world(stem, v + 0.19));
-            if (start !== null)
-              ivy(plants, runners, river, terrace, stem, start - 0.065, runners(0.397, 0.841));
+            if (start !== null) ivy(vines, runners, terrace, stem, start - 0.065, runners(0.397, 0.841));
           }
         }
         if (j === 1 || i % 3 !== 0) {
@@ -293,7 +370,8 @@ export function ravine(group, pal, stone, river, o, grass, land) {
           const step = steps.find((s) => Math.abs(v - s.v) < s.run + 0.065);
           // At a drop this row supports the cliff face. Roots belong on
           // its upper ledge, never halfway up the exposed vertical face.
-          if (step) shrub(u + side * 0.34, step.v - 0.49, level(step.v - step.run) - 0.31, crown * 0.79, true);
+          if (step)
+            shrub(u + side * 0.34, step.v - 0.49, level(step.v - step.run) - 0.31, crown * 0.79, true);
           else shrub(u + side * 0.18, v, rise - 0.38, crown);
         }
         if (j && y > 3) {
@@ -318,11 +396,12 @@ export function ravine(group, pal, stone, river, o, grass, land) {
     for (let v = -22.8; v < 1.85; v += 0.111) {
       const up = steps.find((s) => Math.abs(v - s.v) < s.run + 0.03);
       if (up) continue;
-      for (let i = 0.064; i < Math.min(3.7, span(v)); i += 0.111) {
+      const stop = Math.min(3.7, span(v));
+      for (let i = 0.064; i < stop; i += 0.111) {
         const d = i + foliage(-0.055, 0.055),
           vv = v + foliage(-0.055, 0.055);
         const { x, y, z, u } = bank(side, vv, d);
-        const c = blend(rgb(0x71a335), rgb(0xaac73d), noise(x * 1.36, z * 1.36));
+        const c = blend(blade, shoot, noise(x * 1.36, z * 1.36));
         grass.put(foliage, x, y, z, foliage(0.127, 0.196), tint(c, foliage(0.91, 1.07)));
         if (foliage() < 0.018 && d > 0.18) herbs(u, vv, y, foliage(0.24, 0.4), foliage() < 0.16);
       }
@@ -400,7 +479,7 @@ export function ravine(group, pal, stone, river, o, grass, land) {
     for (let j = 0; j < trail; j++) {
       const across = u + w * detail(-0.65, 0.71);
       const y = surface.top(...world(across, v));
-      if (y !== null) ivy(plants, detail, river, surface, across, y - 0.047, length * detail(0.43, 1.06));
+      if (y !== null) ivy(vines, detail, surface, across, y - 0.047, length * detail(0.43, 1.06));
     }
   }
   for (const [index, drop] of falls.entries()) {
@@ -432,7 +511,7 @@ export function ravine(group, pal, stone, river, o, grass, land) {
         cover > 0.7 ? 6 : 3,
       );
       if (side === (index === 1 ? -1 : 1) && y !== null)
-        fern(plants, fronds, x, y + 0.043, z, index === 1 ? 0.635 : 0.53, rad(o.rotation));
+        fern(patch(plants, x, z), fronds, x, y + 0.043, z, index === 1 ? 0.635 : 0.53, rad(o.rotation));
       if (cover < 0.66) plantLedge(main, edge(spur[0] + 0.19), drop + spur[1] + 0.29, 0.62, 0.39, 0.63, 3);
       // Shoulder masses step back and out. Vary the width of the border
       // of green to leave an open granite face beside every cascade.
@@ -621,7 +700,7 @@ export function ravine(group, pal, stone, river, o, grass, land) {
     frondV = source - 1.26;
   const [fx, fz] = world(frondX, frondV),
     fy = spur.top(fx, fz);
-  if (fy !== null) fern(plants, fronds, fx, fy, fz, 0.582, rad(-12));
+  if (fy !== null) fern(patch(plants, fx, fz), fronds, fx, fy, fz, 0.582, rad(-12));
   // Groups of small worn stones at the waterline, with the occasional
   // toe just under the water. The far side of each shelf stays open.
   const pebbles = random(o.seed + 99);
@@ -691,7 +770,7 @@ export function ravine(group, pal, stone, river, o, grass, land) {
     [-0.27, 0.763],
   ]) {
     const y = brow.top(...world(mouth + u, source - 2.13));
-    if (y !== null) ivy(plants, detail, river, brow, mouth + u, y - 0.148, n);
+    if (y !== null) ivy(vines, detail, brow, mouth + u, y - 0.148, n);
   }
   for (const [v, side, w] of [
     [-10.247, 1, 0.545],
@@ -769,7 +848,7 @@ export function ravine(group, pal, stone, river, o, grass, land) {
     [-0.682, 0.628],
   ]) {
     const y = garden.top(...world(mouth + u, source - 2.11));
-    if (y !== null) ivy(plants, detail, river, garden, mouth + u, y - 0.226, n);
+    if (y !== null) ivy(vines, detail, garden, mouth + u, y - 0.226, n);
   }
   // Lower, weathered caps soften the outer banks where the trees
   // open a sight line to the tall rock supporting a shelf.
@@ -826,7 +905,7 @@ export function ravine(group, pal, stone, river, o, grass, land) {
       const y = land.ground(x, z);
       if (i % 43 === 0) {
         const h = fringe(0.317, 0.707);
-        if (!buried(x, y, z, h)) fern(plants, fringe, x, y - 0.016, z, h, fringe(0, TAU));
+        if (!buried(x, y, z, h)) fern(patch(plants, x, z), fringe, x, y - 0.016, z, h, fringe(0, TAU));
       } else if (i % 13 === 0) beds.push({ x, y, z, scale: fringe(0.18, 0.379), flower: i % 5 === 0 });
       else grass.put(fringe, x, y, z, fringe(0.127, 0.243), blend(rgb(0x679426), rgb(0xaec934), fringe()));
     }
@@ -839,7 +918,7 @@ export function ravine(group, pal, stone, river, o, grass, land) {
   function surfaceAt(x, z) {
     let y = land.ground(x, z),
       rock = null;
-    for (const b of stones) {
+    for (const b of nearby(x, z)) {
       if (b.high < y || (b.x - x) ** 2 + (b.z - z) ** 2 > b.radiusSq) continue;
       const top = b.surface.top(x, z);
       if (top !== null && top >= y) {
@@ -922,14 +1001,12 @@ export function ravine(group, pal, stone, river, o, grass, land) {
       if (steps.some((s) => Math.abs(vv - s.v) < s.run + 0.22)) continue;
       const { x, y, z } = bank(side, vv, d);
       if (buried(x, y, z, size)) continue;
-      fern(plants, fronds, x, y - 0.028, z, size * 1.21, fronds(0, TAU));
+      fern(patch(plants, x, z), fronds, x, y - 0.028, z, size * 1.21, fronds(0, TAU));
       break;
     }
   }
-  moss.add(
-    group,
-    pal.paint(
-      `
+  const margin = pal.paint(
+    `
     uniform sampler2D blades;
     void main(){
     vec4 f=noise4(P.xz*.17);
@@ -945,10 +1022,18 @@ export function ravine(group, pal, stone, river, o, grass, land) {
     vec3 lit=mix(shade(material,n,.69),material,.26);
     gl_FragColor=vec4(lit,1.-.74*green);
   }`,
-      { blades: pal.blades },
-    ),
-    'Cascade • turf shoulders and damp margins',
+    { blades: pal.blades },
   );
+  // The river margin shader reads only the signed distance in U.x.
+  // Each carpet has distance one, leaving just the banks to sample.
+  margin.defaultAttributeValues.uv = [1024, 0];
+  const name = 'Cascade • turf shoulders and damp margins';
+  const { uv } = moss.add(group, margin, name).geometry.attributes;
+  const distance = new Int16Array(uv.count);
+  for (let i = 0; i < uv.count; i++) distance[i] = uv.array[2 * i];
+  uv.array = distance;
+  uv.itemSize = 1;
+  for (const s of carpets.values()) s.add(group, margin, name);
   const bedrock = pal.paint(`
     void main(){
       vec3 lithic=shade(C,normalize(N),.43);
@@ -957,6 +1042,11 @@ export function ravine(group, pal, stone, river, o, grass, land) {
       gl_FragColor=vec4(lithic*.68+reflected*.77,.74);
     }`);
   core.add(group, bedrock, 'Cascade • bedrock', true);
-  plants.add(group, pal.plants, 'Cascade • hanging vines and bank plants');
+  for (const s of plants.values()) s.add(group, pal.plants, 'Cascade • hanging vines and bank plants');
+  // The forest keeps buried() during its build. Release completed
+  // batches before that closure leaves this scope.
+  carpets.clear();
+  plants.clear();
+  for (const side of vines.leaves) side.build();
   return buried;
 }

@@ -1,3 +1,4 @@
+import { woodlandMesh } from './grove.js';
 import { Scatter, Shape, random, tint, rgb, blend, TAU, noise, smooth } from './core.js';
 import { tuft, fern, bloom } from './plants.js';
 import { graniteTone } from './stone.js';
@@ -10,15 +11,17 @@ export function understory(group, pal, land, river, stems, stone, grass, seed) {
   const plants = new Scatter(group, pal.plants, 'Grove • woodland herbs');
   const clumps = Array.from({ length: 4 }, (_, i) => {
     const s = new Shape();
+    s.far = [];
     tuft(s, art, 0, 0, 0, 1, rgb(0x86b432));
     if (i & 1) tuft(s, art, -0.446, -0.061, 0.17, 0.613, rgb(0x698f1b));
     if (i === 3) bloom(s, art, -0.17, 0, 0.08, 1.05, rgb(0xffdc61));
-    return s.geometry();
+    return woodlandMesh(s);
   });
   const fronds = Array.from({ length: 2 }, () => {
     const s = new Shape();
+    s.far = [];
     fern(s, art, 0, 0, 0, 1);
-    return s.geometry();
+    return woodlandMesh(s);
   });
   const ground = land.ground;
   function suited(x, z) {

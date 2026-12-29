@@ -1,6 +1,6 @@
 // A timber bakehouse with a firebrick oven built into its gable.
 import { boardWidth as board, workshop, flagstone, reveal, panel } from './cladding.js';
-import { slab, ware } from './courtyard.js';
+import { slab, ware } from './plaster.js';
 import { group, joint, box, beam, rod, lathe, relief, LAMP } from './kit.js';
 import { sweep } from './sculpt.js';
 import {

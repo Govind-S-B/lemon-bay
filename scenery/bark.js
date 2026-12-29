@@ -1,8 +1,10 @@
+import { rings, woodlandMesh } from './grove.js';
 import { Shape, vec, random, rgb, tint, TAU } from './core.js';
 
 // Sweep irregular rings along the trunk, turning the cross section with
 // each elbow. Fluting rotates as the roots gather into the bole.
 function limb(s, nodes, sides, tone, phase, flare = false) {
+  const start = s.p.length / 3;
   let basis = vec(Math.cos(phase), 0, Math.sin(phase));
   for (let j = 0; j < nodes.length; j++) {
     const [center, radius, tinting] = nodes[j];
@@ -25,12 +27,21 @@ function limb(s, nodes, sides, tone, phase, flare = false) {
         .addScaledVector(basis, Math.cos(t) * w)
         .addScaledVector(second, Math.sin(t) * w * 0.934);
       const light = tinting * (0.991 + 0.078 * Math.cos(4 * a + 0.18 * j) + 0.049 * Math.sin(3 * a + phase));
-      s.point(p.x, p.y, p.z, tint(tone, light), Math.sin(a * 3.0 + phase) * 0.31 + Math.cos(4 * a) * 0.23, p.y);
+      s.point(
+        p.x,
+        p.y,
+        p.z,
+        tint(tone, light),
+        Math.sin(a * 3.0 + phase) * 0.31 + Math.cos(4 * a) * 0.23,
+        p.y,
+      );
       const k = ring + i,
         next = ring + ((i + 1) % sides);
       if (j) s.quad(k - sides, next - sides, next, k);
     }
   }
+  const rows = flare ? [0, 1, 3, 4, 5, 6] : sides === 8 ? [0, 1, 3, 5] : sides === 6 ? [0, 2, 3, 4] : [0, 2];
+  rings(s, Math.ceil(sides / 2), rows.length, (i, j) => start + 2 * i + sides * rows[j]);
 }
 
 // A curled shoot on a few of the larger limbs. The top two leaves cup
@@ -196,7 +207,7 @@ export function hardwood(caps, index, seed) {
         bark,
       );
     }
-    return { wood: s.geometry(), buds: buds.index.length ? buds.geometry() : null };
+    return { wood: woodlandMesh(s), buds: buds.index.length ? buds.geometry() : null };
   });
 }
 
@@ -233,7 +244,7 @@ export function barkPaint(pal) {
       P.y+=(dot(delta,instanceColor.xy)-instanceColor.z)*(1.-smoothstep(.067,.83,U.y));
       // Slightly different washes and grain on repeated instances of a profile.
       float patina=fract(dot(instanceMatrix[3].xz,vec2(.379,.621)))-.5;
-      C=color*(1.+patina*vec3(.19,.148,.088));
+      C=pigment*(1.+patina*vec3(.19,.148,.088));
       U.x+=.083*sin(6.28*patina+U.y*2.4);
     #endif
   `,

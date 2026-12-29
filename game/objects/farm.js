@@ -3,7 +3,7 @@ import { TAU, random, smooth, vec } from '../../scenery/core.js';
 import { group, joint, box, beam, rod, band, ball, LEAF } from './kit.js';
 import { surface, sweep, rings } from './sculpt.js';
 import { boardWidth, workshop, flagstone, slot, panel } from './cladding.js';
-import { slab, ware } from './courtyard.js';
+import { slab, ware } from './plaster.js';
 import { roofColors, ash, iron, spruce, bark, dusk, WOODGRAIN, FOLDED, WHITEWASH, LIT } from './timberline.js';
 
 function timber(parent, color, x, y, z, w, h, d, edge = 0.009) {

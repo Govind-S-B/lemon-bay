@@ -1,4 +1,4 @@
-@font-face{font-family:Bay;src:url(../vendor/fonts/nunito-800.ttf) format('truetype');font-weight:800;font-display:swap}
+@font-face{font-family:Bay;src:url(../vendor/fonts/nunito-800.woff2) format('woff2');font-weight:800;font-display:swap}
 :root{--paper:#f8f5ed;--ink:#213f35;--line:#d9d8ca;background:var(--paper);color:var(--ink);font:800 16px Bay,system-ui,sans-serif}
 *{box-sizing:border-box}
 body,h1,h2,button{margin:0}
@@ -21,8 +21,8 @@ header div{line-height:1.22;margin-left:auto;font-size:clamp(12px,1.08vw,16px);c
 .set{display:flex;flex-direction:column;gap:1px;align-items:flex-start;justify-content:center;text-align:left;padding-left:7px;height:100%;font:700 clamp(15px,1.82vw,29px)/1.16 Georgia,serif;letter-spacing:-.035em}
 .set small{font:800 clamp(11px,.98vw,15px) Bay,sans-serif;letter-spacing:-.012em;color:#6a7062}
 .set strong{font-size:1.09em;color:var(--tint);margin-bottom:.13em}
-.thumb{display:block;width:100%;aspect-ratio:452/397;background-image:url(./lineup.webp);background-repeat:no-repeat;background-size:500% 600%;background-position:var(--x) var(--y)}
-.cell{height:clamp(92px,min(16.5vw,(100svh - 141px)/6),225px);display:grid;place-items:center;border-radius:16px}
+.thumb{display:block;height:auto;aspect-ratio:452/397}
+.cell{min-width:0;grid-template-columns:minmax(0,1fr);height:clamp(92px,min(16.5vw,(100svh - 141px)/6),225px);display:grid;place-items:center;border-radius:16px}
 .cell .thumb{width:min(100%,clamp(103px,(100svh - 145px) * .189,257px));transition:transform 160ms}
 .set:hover{color:var(--tint)}
 .cell:hover,.set:hover{background:#eee9da}

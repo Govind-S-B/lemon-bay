@@ -1,7 +1,8 @@
+import { raster } from './raster.js';
 import * as T from 'three';
 import { uplands } from './uplands.js';
 import { cascade } from './ravine.js';
-import { Shape, smooth, mix, noise, random } from './core.js';
+import { smooth, mix, noise, random } from './core.js';
 
 export function landscape({ trail, shore, falls }, river = cascade(falls)) {
   const hills = uplands(river, falls);
@@ -9,13 +10,16 @@ export function landscape({ trail, shore, falls }, river = cascade(falls)) {
   const ramp = (x) =>
     trail.rise * (1.5 * smooth(26, 37, -x) + 1.6 * smooth(38, 48, -x) + 1.25 * smooth(47, 60, -x));
   const lane = (z) =>
-    -25.28 - 0.22 * Math.sin(z * 1.3) - 0.16 * Math.sin(z * 2.3) - 1.3 * smooth(10, 13, z) * smooth(16, 13, z);
+    -25.28 -
+    0.22 * Math.sin(z * 1.3) -
+    0.16 * Math.sin(z * 2.3) -
+    1.3 * smooth(10, 13, z) * smooth(16, 13, z);
   const branch = (x) => 13.05 + 1.9 * Math.sin((x + 26) * 0.62);
-  const path = (x, z) =>
+  const path = (x, z, column, side = lane(z)) =>
     Math.min(
-      Math.abs(z - trailZ(x)) + 0.9 * Math.max(0, x + 25.5),
-      Math.abs(x - lane(z)) * 2.5 + 0.65 * Math.max(0, Math.abs(z) - 24),
-      Math.abs(z - branch(x)) + 0.9 * Math.max(0, x + 26.5),
+      Math.abs(z - (column ? column.trail : trailZ(x))) + 0.9 * Math.max(0, x + 25.5),
+      Math.abs(x - side) * 2.5 + 0.65 * Math.max(0, Math.abs(z) - 24),
+      Math.abs(z - (column ? column.branch : branch(x))) + 0.9 * Math.max(0, x + 26.5),
     );
   const coast = (x) =>
     25 +
@@ -44,22 +48,29 @@ export function landscape({ trail, shore, falls }, river = cascade(falls)) {
       }
     }
   }
-  const ground = (x, z) => {
+  const column = (x) => ({ trail: trailZ(x), ramp: ramp(x), coast: coast(x), branch: branch(x) });
+  const ground = (x, z, column) => {
     const edge = Math.max(Math.abs(x), Math.abs(z));
     if (edge <= 25) return 0;
-    const f = smooth(25, 26, edge);
-    const distance = z - coast(x);
+    const f = edge >= 26 ? 1 : smooth(25, 26, edge);
+    // Most samples are wholly on land or under water. Keep the full
+    // beach blend in the transition and around the roots by the strand.
+    const dry = z <= 24.8 && shore.width >= 0.17;
+    const tide = dry ? 0 : column ? column.coast : coast(x);
+    const sand = dry ? 0 : smooth(24.8, tide - 0.8, z);
     const bumps = (noise(x * 1.24, z * 1.24) - 0.5) * 0.075 + (noise(x * 0.38, z * 0.38) - 0.5) * 0.19;
-    const shelf = smooth(5.6, 2, Math.abs(z - trailZ(x)));
-    const ledge = ramp(x) * shelf;
-    const floor = bumps + 0.5 * smooth(26, 32, edge) * noise(x * 0.22, z * 0.22);
-    let y =
-      f *
-      mix(
-        floor + ledge + hills.relief(x, z),
-        -0.115 - 0.064 * distance - 0.18 * Math.max(0, distance) + bumps * 0.4,
-        smooth(24.8, coast(x) - 0.8, z),
-      );
+    let y = 0;
+    if (sand < 1) {
+      const shelf = x >= -26 ? 0 : smooth(5.6, 2, Math.abs(z - (column ? column.trail : trailZ(x))));
+      const ledge = shelf && (column ? column.ramp : ramp(x)) * shelf;
+      const floor = bumps + 0.5 * (edge >= 32 ? 1 : smooth(26, 32, edge)) * noise(x * 0.22, z * 0.22);
+      y = floor + ledge + hills.relief(x, z);
+    }
+    if (sand > 0) {
+      const distance = z - tide;
+      y = mix(y, -0.115 - 0.064 * distance - 0.18 * Math.max(0, distance) + bumps * 0.4, sand);
+    }
+    y *= f;
     const group = pockets.get(cell(x, z));
     if (group)
       for (const t of group) {
@@ -83,57 +94,36 @@ export function landscape({ trail, shore, falls }, river = cascade(falls)) {
         ao[k] = Math.max(ao[k], 255 * strength * (1 - d) * (1 - d));
       }
   }
-  function contact(x, z) {
-    const t = 1 - ao[Math.round(4 * (x + 84)) + 673 * Math.round(4 * (z + 84))] / 255;
+  function contact(x, z, byte) {
+    if (byte) return 255 - ao[4 * (x + 84) + 2692 * (z + 84)];
+    const dark = ao[Math.round(4 * (x + 84)) + 673 * Math.round(4 * (z + 84))];
+    const t = 1 - dark / 255;
     return [t, t, t];
   }
-  return { trailZ, ramp, path, coast, ground, hills, shade, contact, terrace };
+  return { trailZ, ramp, path, lane, coast, ground, hills, shade, contact, terrace, column };
 }
 
 // Small painted tufts between the geometry blades. Shadows and the bright
 // tapered stroke are separate so the edge still reads at map scale.
-export function undergrowth() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 512;
-  const ctx = canvas.getContext('2d'),
+export function undergrowth(renderer) {
+  const dots = [],
     r = random(2194);
-  ctx.fillStyle = '#757575';
-  ctx.fillRect(0, 0, 512, 512);
-  const dots = [];
   for (let i = 0; i < 2600; i++) {
     const x = r(0, 512),
       y = r(0, 512);
-    for (let j = 0; j < 3; j++) {
-      const dx = (j - 1) * r(4, 11) + r(-3, 3),
-        dy = -r(4, 16);
-      const w = r(1.4, 3.3),
-        shade = r(121, 251);
-      for (const u of [x, x - 512, x + 512])
-        for (const v of [y, y + 512]) {
-          if (u < -15 || u > 527 || v > 532) continue;
-          dots.push([u, v, dx, dy, w, shade]);
-        }
+    for (let j = -1; j <= 1; j++) {
+      const dx = j * r(4, 11) + r(-3, 3),
+        dy = -r(4, 16),
+        w = r(1.4, 3.3),
+        tone = Math.round(r(121, 251));
+      for (let u = x - 512; u <= 527; u += 512)
+        if (u >= -15) for (let v = y; v <= 532; v += 512) dots.push([u, v, dx, dy, w, tone]);
     }
   }
   dots.sort((a, b) => a[1] - b[1]);
-  for (const [x, y, dx, dy, w, shade] of dots) {
-    ctx.beginPath();
-    ctx.moveTo(x - w, y);
-    ctx.quadraticCurveTo(x + dx * 0.33 - w, y + dy * 0.65, x + dx, y + dy);
-    ctx.lineTo(x + w, y);
-    ctx.closePath();
-    ctx.strokeStyle = 'rgba(25,25,25,.55)';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    const grad = ctx.createLinearGradient(x, y, x + dx, y + dy);
-    grad.addColorStop(0, '#414141');
-    grad.addColorStop(0.92, `rgb(${shade},${shade},${shade})`);
-    ctx.fillStyle = grad;
-    ctx.fill();
-  }
-  const t = new T.CanvasTexture(canvas);
-  t.wrapS = t.wrapT = T.RepeatWrapping;
-  return t;
+  const { mark, texture } = raster(renderer, 512, dots.length);
+  for (const [x, y, dx, dy, w, tone] of dots) mark(x, y, dx, dy, w, 0, tone, 1);
+  return texture();
 }
 
 const earth = `
@@ -152,90 +142,272 @@ void main() {
   float leaves=texture2D(blades,grassUV,-.761).r-.44;
   float grainy=fine*.179+dot(f,vec4(.26,.19,.11,.065))+dot(g,vec4(.086,.052,.087,.064));
   float mottling=dot(b,vec4(.041,.06,.115,.106));
-  float check=mod(floor(p.x)+floor(p.y),2.);
-  float rim=smoothstep(17.,22.,edge);
-  vec3 lawn=mix(vec3(.707,.781,.314),vec3(.668,.753,.296),check);
+  // Sample the texture derivatives before choosing a turf pigment.
   float nap=noise4(grassUV*vec2(.41,.15)).r;
-  lawn+=grainy*.378+mottling*.27+g.a*.026+nap*.049+vec3(.055,.032,-.018)*b.b;
-  lawn-=vec3(.067,.05,.014)*rim;
-  float border=smoothstep(21.79,22.15,d);
   float far=smoothstep(.024,.077,fwidth(p.x));
-  vec3 rough=mix(vec3(.522,.681,.196),vec3(.443,.604,.162),smoothstep(22.,25.,edge));
-  // Retain large patches of colour in the turf. Let the fine flecks
-  // fade with the blade meshes, so the verge stays quiet at a distance.
-  float depth=smoothstep(22.,22.44,d)*(1.-smoothstep(24.41,25.,d));
-  rough+=grainy*.439+mottling*.563+leaves*.427;
-  rough+=far*(vec3(.041,.019,.071)+fine*.063+leaves*.306);
-  rough+=vec3(.036,.039,.009)*(depth-.79);
-  rough-=vec3(.025,.024,.008)*smoothstep(24.18,24.99,d);
-  rough+=smoothstep(.29,.45,f.r)*vec3(.065,.055,.028);
-  vec3 color=mix(lawn,rough,border);
-  vec3 meadow=vec3(.51,.60,.22)+grainy*.449+mottling+leaves*.239;
-  float hill=smoothstep(.54,3.41,P.y)*smoothstep(24.92,28.,edge);
-  vec3 moss=mix(vec3(.409,.573,.144),vec3(.548,.681,.213),.47+.77*b.b)+leaves*.435+grainy*.45+mottling;
-  vec3 bank=mix(vec3(.509,.451,.391),moss,smoothstep(.44,.83,normalize(N).y+.08*g.a));
-  meadow=mix(meadow,bank,hill);
-  float track=1.-smoothstep(.38,.8,U.x/pathWidth+jitter*1.8);
-  track*=mix(.48,1.,smoothstep(25.45,26.53,-p.x));
-  track=max(track,(1.-smoothstep(.04,.23,abs(edge-25.09+jitter)))*.62);
+  float border=smoothstep(21.79,22.15,d);
+  vec3 color=vec3(0.);
+  if(border<1.){
+    float check=mod(floor(p.x)+floor(p.y),2.);
+    vec3 lawn=mix(vec3(.707,.781,.314),vec3(.668,.753,.296),check);
+    lawn+=grainy*.378+mottling*.27+g.a*.026+nap*.049+vec3(.055,.032,-.018)*b.b;
+    color=lawn-vec3(.067,.05,.014)*smoothstep(17.,22.,edge);
+    if(edge<=15.) {
+      gl_FragColor=vec4(color,.57);
+      return;
+    }
+  }
   vec3 dust=vec3(.865,.685,.372)+grainy*.55+mottling;
-  meadow=mix(meadow,dust,track);
-  float beach=smoothstep(24.76,25.44,p.y+jitter*2.);
-  vec3 sand=mix(vec3(.697,.472,.26),vec3(.805,.594,.32),(1.-smoothstep(-2.8,-.8,U.y+g.b*.35)));
-  sand+=grainy*.25+mottling*.57;
-  sand*=1.-.085*smoothstep(-.91,-.27,U.y+g.b*.21);
-  meadow=mix(meadow,sand,beach);
-  color=mix(color,meadow,smoothstep(24.86,25.1,d));
-  color=mix(color,dust*.88,(1.-smoothstep(.015,.12,abs(d-22.04)))*smoothstep(-.2,.45,g.a+f.b));
-  // A canopy may cast across the entire verge and into the first few
-  // planting rows. Apply its projected shadow independently of turf type.
-  if(edge>15.) color=mix(color,shade(color,normalize(N),.3),smoothstep(15.,20.,edge));
-  color*=C.r;
-  gl_FragColor=vec4(color,mix(.57,.19,border*(1.-smoothstep(24.9,25.5,d))));
+  if(border>0. && d<25.1){
+    vec3 rough=mix(vec3(.522,.681,.196),vec3(.443,.604,.162),smoothstep(22.,25.,edge));
+    float depth=smoothstep(22.,22.44,d)*(1.-smoothstep(24.41,25.,d));
+    rough+=grainy*.439+mottling*.563+leaves*.427;
+    rough+=far*(vec3(.041,.019,.071)+fine*.063+leaves*.306);
+    rough+=vec3(.036,.039,.009)*(depth-.79);
+    rough-=vec3(.025,.024,.008)*smoothstep(24.18,24.99,d);
+    rough+=smoothstep(.29,.45,f.r)*vec3(.065,.055,.028);
+    color=mix(color,rough,border);
+    color=mix(color,dust*.88,(1.-smoothstep(.015,.12,abs(d-22.04)))*smoothstep(-.2,.45,g.a+f.b));
+  }
+  vec3 n=normalize(N);
+  if(d>24.86){
+    float beach=smoothstep(24.76,25.44,p.y+jitter*2.);
+    vec3 meadow=vec3(.51,.60,.22)+grainy*.449+mottling+leaves*.239;
+    if(beach<1.){
+      float hill=smoothstep(.54,3.41,P.y)*smoothstep(24.92,28.,edge);
+      vec3 moss=mix(vec3(.409,.573,.144),vec3(.548,.681,.213),.47+.77*b.b)+leaves*.435+grainy*.45+mottling;
+      vec3 bank=mix(vec3(.509,.451,.391),moss,smoothstep(.44,.83,n.y+.08*g.a));
+      meadow=mix(meadow,bank,hill);
+      float track=1.-smoothstep(.38,.8,(1.-C.g)/pathWidth+jitter*1.8);
+      track*=mix(.48,1.,smoothstep(25.45,26.53,-p.x));
+      track=max(track,(1.-smoothstep(.04,.23,abs(edge-25.09+jitter)))*.62);
+      meadow=mix(meadow,dust,track);
+    }
+    if(beach>0.){
+      float shore=C.b*4.-4.;
+      vec3 sand=mix(vec3(.697,.472,.26),vec3(.805,.594,.32),(1.-smoothstep(-2.8,-.8,shore+g.b*.35)));
+      sand+=grainy*.25+mottling*.57;
+      sand*=1.-.085*smoothstep(-.91,-.27,shore+g.b*.21);
+      meadow=mix(meadow,sand,beach);
+    }
+    color=mix(color,meadow,smoothstep(24.86,25.1,d));
+  }
+  color=mix(color,shade(color,n,.3),smoothstep(15.,20.,edge));
+  gl_FragColor=vec4(color*C.r,mix(.57,.19,border*(1.-smoothstep(24.9,25.5,d))));
 }`;
 
-export function terrain(group, pal, land, options) {
-  const material = pal.paint(earth, { blades: pal.blades, pathWidth: { value: options.trail.width } }, '', {
-    defines: { SOFT_GROUND: 1 },
-  });
-  // The narrow tidal strip needs far more samples than the level board.
-  // Match both boundary rows to the coarser ground. Split into tiles so
-  // inspecting a leaf does not also submit every grain of sand on the coast.
-  function patch(x0, x1, z0, z1, dx, dz, name, bank = false) {
-    const soil = new Shape();
-    const cols = Math.round((x1 - x0) / dx),
-      rows = Math.round((z1 - z0) / dz);
-    for (let j = 0; j <= rows; j++) {
-      const z = mix(z0, z1, j / rows);
-      for (let i = 0; i <= cols; i++) {
-        const x = mix(x0, x1, i / cols);
-        let y = land.ground(x, z);
-        if (bank && (j === 0 || j === rows)) {
-          const a = Math.floor(x * 4) / 4;
-          y = mix(land.ground(a, z), land.ground(a + 0.25, z), 4 * (x - a));
+function tileView(material, full, coarse) {
+  return (renderer, scene, camera, g, m) => {
+    if (m === material && coarse && camera.top >= 20) g.setDrawRange(full, coarse);
+    else g.setDrawRange(0, full);
+  };
+}
+
+export function terrain(group, pal, land, options, share = false) {
+  const track = 1.5 * options.trail.width + 1;
+  const west = -25 + 1.25 * track,
+    north = Math.min(-24 - track / 0.65, options.trail.z - 1.15 - track);
+  const material = pal.paint(
+    earth,
+    { blades: pal.blades, pathWidth: { value: options.trail.width / track } },
+    // Beyond the last meadow tile the contact multiplier is one.
+    // The shoreline distance takes its place in the red channel.
+    `if(modelMatrix[3].z>25.) C=vec3(1.,C.g,C.r);
+    if(normal.x>1.) {
+      vec2 q=mod(normal.xy,128.)-64.;
+      float d=dot(floor(normal.xy/128.),vec2(1.,2.))-1.;
+      float y=floor(sqrt(16129.-dot(q,q))+.5)+d;
+      N=normalize(mat3(modelMatrix)*(vec3(q.x,y,q.y)/127.));
+    }`,
+    { defines: { SOFT_GROUND: 1 } },
+  );
+  // Share topology by resolution. One contiguous second range lets the
+  // distant map skip alternate samples, keeping the light bakes full.
+  const grids = new Map();
+  function grid(cols, rows, bank) {
+    const id = cols * 256 + rows;
+    if (grids.has(id)) return grids.get(id);
+    const width = cols + 1;
+    // Match the beach seam to the quarter-cell grid. A pair of edge
+    // quads becomes three triangles; map detail halves the first row
+    // once more, but the deep bed keeps its original horizontal pitch.
+    const full = cols * rows * 6 - (bank ? 3 * cols : 0);
+    // Keep quarter-cell samples across the narrow side strips. The
+    // western footpath otherwise disappears at the fork. Match both
+    // ends to their half-cell map neighbours using the same edge fans.
+    const strip = cols === 16;
+    const coarse = cols % 2 || rows % 2 ? 0 : strip ? full / 2 - 3 * cols : full / 4;
+    const indices = new Uint16Array(full + coarse);
+    let n = 0;
+    for (let step = 1; step <= (coarse ? 2 : 1); step++) {
+      const dx = strip ? 1 : step;
+      const narrow = strip && step === 2;
+      for (let j = 0; j < rows; j += step)
+        for (let i = 0; i < cols; i += dx) {
+          const a = j * width + i,
+            b = a + step * width,
+            d = a + dx;
+          const first = (bank || narrow) && j === 0,
+            last = ((bank && step === 1) || narrow) && j === rows - step;
+          const odd = i % (2 * dx) !== 0;
+          if (!first || odd) {
+            indices[n++] = first ? a - dx : a;
+            indices[n++] = last && odd ? b - dx : b;
+            indices[n++] = d;
+          }
+          if (!last || odd) {
+            indices[n++] = last ? b - dx : b;
+            indices[n++] = b + dx;
+            indices[n++] = first && !odd ? a : d;
+          }
         }
-        const k = soil.point(
-          x,
-          y,
-          z,
-          z < 25 ? land.contact(x, z) : undefined,
-          land.path(x, z),
-          z - land.coast(x),
-        );
-        if (i && j) soil.quad(k - cols - 2, k - 1, k, k - cols - 1);
+    }
+    const index = new T.BufferAttribute(indices, 1);
+    const result = { index, full, draw: tileView(material, full, coarse) };
+    grids.set(id, result);
+    return result;
+  }
+  // Each tile is fully packed before the next one is sampled.
+  // Reuse one pair of float buffers for all 3D positions and normals.
+  let scratch;
+  function patch(x0, x1, z0, z1, cols, rows, name, bank = false) {
+    const count = (cols + 1) * (rows + 1);
+    let min = Infinity,
+      max = -Infinity;
+    // Terrain only samples one contact channel. The western tiles add
+    // a track mask, and the shoreline adds signed distance to the surf.
+    const beach = z0 >= 25;
+    const channels = !beach && z1 >= 24 ? 3 : x0 < west && z1 >= north && z0 <= 26.25 ? 2 : 1;
+    if (!scratch || scratch.length < 6 * count) scratch = new Float32Array(6 * count);
+    const p = scratch.subarray(0, 3 * count),
+      c = new Uint8Array(channels * count);
+    const rowsZ = new Float64Array(rows + 1);
+    const lanes = channels > 1 && x0 < west ? new Float64Array(rows + 1) : null;
+    for (let j = 0; j <= rows; j++) {
+      const z = bank && rows === 72 ? z0 + 0.09375 * (j <= 64 ? j : 64 + 4 * (j - 64)) : mix(z0, z1, j / rows);
+      rowsZ[j] = z;
+      if (lanes) lanes[j] = land.lane(z);
+    }
+    for (let i = 0; i <= cols; i++) {
+      const x = mix(x0, x1, i / cols);
+      const column = land.column(x);
+      for (let j = 0; j <= rows; j++) {
+        const z = rowsZ[j];
+        let y = land.ground(x, z, column);
+        if (z === 34) y = Math.floor(y * 1024 + 0.5) / 1024;
+        const v = j * (cols + 1) + i,
+          k = 3 * v,
+          h = channels * v;
+        min = Math.min(min, y);
+        max = Math.max(max, y);
+        p[k] = x;
+        p[k + 1] = y;
+        p[k + 2] = z;
+        if (!beach) c[h] = z < 25 ? land.contact(x, z, true) : 255;
+        if (channels > 1 && x < west && z >= north && z <= 26.25)
+          c[h + 1] = Math.max(0, 255 - Math.floor((land.path(x, z, column, lanes[j]) * 255) / track + 0.5));
+        if (beach || channels > 2)
+          c[beach ? h : h + 2] = Math.max(0, Math.min(255, Math.floor((z - column.coast + 4) * 63.75 + 0.5)));
       }
     }
-    soil.add(group, material, name);
+    finish(x0, x1, z0, z1, cols, rows, name, bank, count, channels, p, c, min, max);
   }
-  for (let x = -84; x < 84; x += 14) {
-    const end = x + 14;
-    for (let z = -84; z < 25; z += 14) {
-      const dz = Math.min(z + 14, 25);
-      const board = x >= -14 && end <= 14 && z >= -14 && dz <= 14;
-      const step = board ? 1 : 0.25;
-      patch(x, end, z, dz, step, step, 'Meadow • 44 cells and grass verge');
+  function finish(x0, x1, z0, z1, cols, rows, name, bank, count, channels, p, c, min, max) {
+    const xmid = (x0 + x1) / 2,
+      zmid = (z0 + z1) / 2;
+    const layout = grid(cols, rows, bank);
+    const { index, full, draw } = layout;
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(p, 3));
+    g.setAttribute('color', new T.BufferAttribute(c, channels, true));
+    g.setAttribute('normal', new T.BufferAttribute(scratch.subarray(3 * count, 6 * count), 3));
+    g.setIndex(new T.BufferAttribute(index.array.subarray(0, full), 1));
+    g.computeVertexNormals();
+    // Quantize in tile coordinates only after evaluating the smooth
+    // normals. Power-of-two scales preserve every horizontal grid step.
+    const scale = 2 ** Math.floor(Math.log2(65534 / Math.max(x1 - x0, z1 - z0, max - min + 0.01)));
+    const ymid = Math.round((min + max) * 0.5 * scale) / scale;
+    const norm = g.attributes.normal.array;
+    const normals = new Int8Array(norm.length);
+    for (let k = 0; k < norm.length; k++) normals[k] = Math.floor(norm[k] * 127 + 0.5);
+    g.setAttribute('normal', new T.BufferAttribute(normals, 3, true));
+    // The horizontal grid is centred in the tile even on the narrow
+    // beach strips. Only the vertical midpoint varies between instances.
+    if (share && cols > 1) {
+      if (!layout[scale]) {
+        const plane = new Int16Array(2 * count);
+        for (let i = 0; i < count; i++) {
+          plane[2 * i] = (p[3 * i] - xmid) * scale;
+          plane[2 * i + 1] = (p[3 * i + 2] - zmid) * scale;
+        }
+        layout[scale] = new T.BufferAttribute(plane, 2);
+      }
+      const plane = layout[scale].array;
+      const heights = new Uint16Array(count);
+      let low = 65535, high = 0;
+      for (let i = 0; i < count; i++) {
+        const y = Math.floor((p[3 * i + 1] - ymid) * scale + 0.5) + 32768;
+        heights[i] = y;
+        low = Math.min(low, y);
+        high = Math.max(high, y);
+      }
+      const middle = (low + high) * 0.5;
+      let radius = 0;
+      for (let i = 0; i < count; i++) {
+        const x = plane[i * 2], y = heights[i] - middle, z = plane[i * 2 + 1];
+        radius = Math.max(radius, x * x + y * y + z * z);
+      }
+      g.boundingSphere = new T.Sphere(new T.Vector3(0, middle - 32768, 0), Math.sqrt(radius));
+      g.setAttribute('position', layout[scale]);
+      g.setAttribute('elevation', new T.BufferAttribute(heights, 1));
+    } else {
+      const q = new Int16Array(p.length);
+      for (let i = 0; i < q.length; i += 3) {
+        q[i] = (p[i] - xmid) * scale;
+        q[i + 1] = Math.floor((p[i + 1] - ymid) * scale + 0.5);
+        q[i + 2] = (p[i + 2] - zmid) * scale;
+      }
+      g.setAttribute('position', new T.BufferAttribute(q, 3));
     }
-    patch(x, end, 25, 34, 0.125, 0.09375, 'Foreshore • tidal sand', true);
-    patch(x, end, 34, 84, 0.25, 2, 'Offshore • seabed');
+    g.setIndex(index);
+    g.setDrawRange(0, full);
+    const m = new T.Mesh(g, material);
+    m.scale.setScalar(1 / scale);
+    m.position.set(xmid, ymid, zmid);
+    m.onBeforeRender = draw;
+    m.name = name;
+    group.add(m);
   }
+  const meadow = 'Meadow • 44 cells and grass verge';
+  // Keep original fine-grid cuts through the hills and beach, with a
+  // handful of flat quads replacing the middle of the board.
+  for (let x = -84; x < 84; x += 14) {
+    for (let z = -84; z < 25; z += 14) {
+      let l = x,
+        r = x + 14,
+        t = z,
+        b = Math.min(z + 14, 25);
+      if (l >= -28 && r <= 28) {
+        if (t >= -14 && b <= 14) {
+          if (l === 14) l = 24;
+          else if (r === -14) r = -24;
+          else continue;
+          // Split the run into 12-cell pieces to retain 1/4096 elevation precision.
+          t = t < 0 ? -24 : 0;
+          patch(l, r, t, t + 12, 16, 48, meadow);
+          t += 12;
+          b = t + 12;
+        } else {
+          if (t === 14) t = 24;
+          if (b === -14) b = -24;
+        }
+      }
+      patch(l, r, t, b, (r - l) * 4, (b - t) * 4, meadow);
+    }
+    // The fine beach rows are unchanged through z=31. Below the surf
+    // the bed is seen only through the deep water tint.
+    patch(x, x + 14, 25, 34, 112, options.shore.width > 1.02 ? 96 : 72, 'Foreshore • tidal sand', true);
+    patch(x, x + 14, 34, 84, 56, 5, 'Offshore • seabed');
+  }
+  patch(-24, 24, -24, 24, 1, 1, meadow);
 }
