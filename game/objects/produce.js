@@ -1,7 +1,23 @@
 import { rings, sweep, tone, surface } from './sculpt.js';
 import { TEXTILE } from './kit.js';
 import { TAU } from '../../scenery/core.js';
-import { group, box, ball, rod, drum, ring, band, lathe, pipe, relief, oak, GOLD, LEAF, WOOD } from './kit.js';
+import {
+  group,
+  joint,
+  box,
+  ball,
+  rod,
+  drum,
+  ring,
+  band,
+  lathe,
+  pipe,
+  relief,
+  oak,
+  GOLD,
+  LEAF,
+  WOOD,
+} from './kit.js';
 import { milk, poppy, caramel, cedar, medallion } from './craft.js';
 
 export function lemon(parent, x, y, z, size = 1) {
@@ -26,22 +42,39 @@ export function lemon(parent, x, y, z, size = 1) {
   return l;
 }
 
-export function lemonade(parent, x, y, z, size = 1) {
+export function lemonade(parent, x, y, z, size = 1, refillable = false) {
   const cup = group(parent, x, y, z);
   cup.scale.setScalar(size);
   drum(cup, 0xffedaf, 0, 0.061, 0, 0.309, 0.118, 0.326, 0, 18);
-  drum(cup, 0xf69f09, 0, 0.469, 0, 0.313, 0.793, 0.418, 0, 18);
-  drum(cup, 0xffc715, 0, 0.593, 0, 0.352, 0.561, 0.421, 0, 18);
+  const liquid = refillable ? joint(cup) : cup;
+  if (refillable) {
+    liquid.name = 'Lemonade level';
+    drum(cup, 0xf8e4c6, 0, 0.452, 0, 0.304, 0.779, 0.389, 0, 18);
+    drum(cup, 0xc29466, 0, 0.844, 0, 0.381, 0.013, 0.381, 0, 18);
+  }
+  drum(liquid, 0xf69f09, 0, 0.469, 0, 0.313, 0.793, 0.418, 0, 18);
+  drum(liquid, 0xffc715, 0, 0.593, 0, 0.352, 0.561, 0.421, 0, 18);
   band(cup, milk, 0, 0.875, 0, 0.451, 0.104, 0.075, 0, 20);
-  drum(cup, 0xffda2a, 0, 0.886, 0, 0.382, 0.051, 0.381, 0, 20);
+  drum(liquid, 0xffda2a, 0, 0.886, 0, 0.382, 0.051, 0.381, 0, 20);
   for (let i = 0; i < 3; i++) {
     const a = i * 2.4;
-    box(cup, 0xffef97, 0.197 * Math.sin(a), 0.923, 0.192 * Math.cos(a), 0.202, 0.112, 0.191, 0.038).rotation.y =
-      i;
+    box(
+      liquid,
+      0xffef97,
+      0.197 * Math.sin(a),
+      0.923,
+      0.192 * Math.cos(a),
+      0.202,
+      0.112,
+      0.191,
+      0.038,
+    ).rotation.y = i;
   }
-  const straw = group(cup, 0.199, 0.874, -0.135);
-  straw.rotation.z = -0.312;
-  for (let i = 0; i < 7; i++) drum(straw, i % 2 ? milk : poppy, 0, 0.089 * i, 0, 0.048, 0.091, 0.048, 0, 10);
+  const straw = group(cup, refillable ? 0 : 0.199, 0.874, refillable ? 0.193 : -0.135);
+  if (refillable) straw.rotation.x = 0.36;
+  else straw.rotation.z = -0.312;
+  for (let i = 0; i < (refillable ? 6 : 7); i++)
+    drum(straw, i % 2 ? milk : poppy, 0, 0.089 * i, 0, 0.048, 0.091, 0.048, 0, 10);
   const wheel = group(cup, -0.302, 0.89, 0.091, 0.425);
   wheel.rotation.z = 0.28;
   medallion(wheel, 0xffb617, 0, 0, 0, 0.294, 0.125);
@@ -221,7 +254,18 @@ export function berry(parent, x, y, z, size = 1, detail = false) {
       const d = [0.307, 0.415, 0.433][j];
       for (let i = 0; i < 8; i++) {
         const a = (i * TAU) / 8 + j * 0.39;
-        ball(fruit, 0xffd063, d * Math.sin(a), -0.242 + j * 0.212, d * Math.cos(a), 0.026, 0.044, 0.022, 0, 1);
+        ball(
+          fruit,
+          0xffd063,
+          d * Math.sin(a),
+          -0.242 + j * 0.212,
+          d * Math.cos(a),
+          0.026,
+          0.044,
+          0.022,
+          0,
+          1,
+        );
       }
     }
     rod(fruit, 0x41902c, [0, 0.36, 0], [-0.06, 0.593, 0.01], 0.046, 0, 0.031);

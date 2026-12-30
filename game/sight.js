@@ -13,13 +13,15 @@ function outline(root) {
     z: Math.sin((i * Math.PI) / 12),
     limit: -Infinity,
   }));
-  let height = 0;
+  let height = 0,
+    ridge = 0;
   for (const mesh of root.children) {
     if (!mesh.isMesh || !mesh.userData.site) continue;
     const pos = mesh.geometry.attributes.position;
     for (let k = 0; k < pos.count; k++) {
       const y = pos.getY(k);
       if (y < 0.2) continue;
+      ridge = Math.max(ridge, y);
       const x = (pos.getX(k) - slope * y) * root.scale.x;
       const z = (pos.getZ(k) - slope * y) * root.scale.z;
       // Project the far edge back onto the vertical line through the plot.
@@ -28,9 +30,35 @@ function outline(root) {
       for (const edge of edges) edge.limit = Math.max(edge.limit, x * edge.x + z * edge.z);
     }
   }
-  const profile = { edges, height };
+  // Find the centre of the upper storey in screen space. A canopy,
+  // chimney or long millrace can put it to one side of the plot centre.
+  let left = Infinity,
+    right = -Infinity;
+  for (const mesh of root.children) {
+    if (!mesh.isMesh || !mesh.userData.site) continue;
+    const pos = mesh.geometry.attributes.position;
+    for (let k = 0; k < pos.count; k++) {
+      if (pos.getY(k) < ridge * 0.72) continue;
+      const u = (pos.getX(k) - pos.getZ(k)) * root.scale.x * 0.5;
+      left = Math.min(left, u);
+      right = Math.max(right, u);
+    }
+  }
+  const offset = (left + right) * 0.5;
+  // Intersect that vertical with the roof silhouette. Keep the highest
+  // point for camera fitting, even when it lies well away from the marker.
+  let top = height;
+  for (const e of edges) {
+    const rise = -(e.x + e.z) * slope;
+    if (rise > 0.0001) top = Math.min(top, (e.limit - (e.x - e.z) * offset) / rise);
+  }
+  const profile = { edges, height, anchor: { offset, top } };
   outlines.set(root, profile);
   return profile;
+}
+
+export function roofAnchor(root) {
+  return outline(root).anchor;
 }
 
 export function roofHeight(root) {
@@ -40,6 +68,9 @@ export function roofHeight(root) {
 export function roofOpacity(root, focus, half) {
   const dx = focus.position.x - root.position.x,
     dz = focus.position.z - root.position.z;
+  // The two cashier steps are part of the hall footprint. A courier
+  // standing on them is in front of the coin window, even close up.
+  if (root.userData?.vault && dz > 1.53) return 1;
   // An actor on either near side is in front of the building.
   let gap = Math.max(dx, dz) - half + 0.093;
   if (gap >= 0.33 || Math.min(dx, dz) < -6) return 1;
@@ -52,8 +83,6 @@ export function roofOpacity(root, focus, half) {
 }
 
 export function villageView(scene, models, lot, light) {
-  const plots = Object.values(models).map(({ root }) => ({ root, width: root.scale.x * 1.964 }));
-  plots.push({ root: lot, width: 0.836 });
   const faded = [],
     parts = [],
     effects = [];
@@ -82,8 +111,10 @@ export function villageView(scene, models, lot, light) {
     faded.length = 0;
     if (focus?.visible) {
       const close = smooth(4.7, 2.3, camera.top);
+      const plots = Object.values(models).map(({ root }) => ({ root, width: root.scale.x * 1.964 }));
+      plots.push({ root: lot, width: 0.836 });
       for (const plot of plots) {
-        if (!plot.root.visible) continue;
+        if (!plot.root.visible || plot.root === focus.home) continue;
         const opacity = roofOpacity(plot.root, focus, plot.width);
         plot.opacity = 1 - close * (1 - opacity);
         if (plot.opacity >= 0.999) continue;

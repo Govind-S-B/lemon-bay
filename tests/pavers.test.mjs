@@ -11,7 +11,7 @@ const T = await import('three');
 const { WebGLRenderer } = await import('../engine.js');
 const { lanes } = await import('../game/lanes.js');
 const { streets } = await import('../game/routes.js');
-const { newCompany, catalog, ids } = await import('../game/economy.js');
+const { newCompany, catalog, ids } = await import('../atelier/simulation.js');
 const { plot } = await import('../game/objects/details.js');
 const { batch } = await import('../game/objects/kit.js');
 hooks.deregister();

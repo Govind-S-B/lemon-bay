@@ -1,9 +1,9 @@
 import { test, assert, mapThree } from './fixtures.mjs';
-import { act, advance, catalog, newCompany } from '../game/economy.js';
+import { act, advance, catalog, newCompany } from '../atelier/simulation.js';
 
 const hooks = mapThree();
 const T = await import('three');
-const { buildTown } = await import('../game/town.js');
+const { buildTown } = await import('../atelier/workshops.js');
 hooks.deregister();
 
 test('a hidden town retains routes and resumes current poses before its first shadow pass', () => {
@@ -78,4 +78,23 @@ test('a hidden town retains routes and resumes current poses before its first sh
     assert.deepEqual(casts, expected);
     if (frame === visible) assert.deepEqual(snapshot(deferred), snapshot(live));
   }
+});
+
+test('the design gallery completes a shift change before sleeping', () => {
+  // A worker partway through a shift change must finish walking home
+  // before a scene with no movement can go to sleep.
+  const town = buildTown({});
+  const actor = town.residents.mine;
+  const company = newCompany(0);
+  town.update(0, company, null, true);
+  assert.ok(act(company, 'toggle', 'mine'));
+  advance(company, 17);
+  town.update(0.017, company, null, true);
+  assert.ok(actor.rejoining);
+  assert.equal(town.sleep(), false);
+  for (let i = 2; i <= 480 && actor.rejoining; ++i) {
+    advance(company, i * 17);
+    town.update(i * 0.017, company, null, true);
+  }
+  assert.equal(town.sleep(), true);
 });

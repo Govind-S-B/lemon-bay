@@ -1,25 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 82">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 94">
   <defs>
-    <linearGradient id="leaf" x1=".1" x2=".8" y2="1">
-      <stop stop-color="#fffcaa"/><stop offset=".4" stop-color="#ffe44a"/><stop offset=".75" stop-color="#ffac18"/><stop offset="1" stop-color="#fce05c"/>
+    <linearGradient id="edge" x2="1" y2="0">
+      <stop stop-color="#99500d"/><stop offset=".16" stop-color="#f39b04"/>
+      <stop offset=".56" stop-color="#ffc42b"/><stop offset=".8" stop-color="#d77d00"/>
+      <stop offset="1" stop-color="#853e0a"/>
     </linearGradient>
-    <linearGradient id="press" x1=".2" x2=".54" y2="1">
-      <stop stop-color="#de7918"/><stop offset=".6" stop-color="#ffb91c"/><stop offset="1" stop-color="#ffe455"/>
+    <linearGradient id="rim" x2=".13" y2="1">
+      <stop stop-color="#fff9a6"/><stop offset=".5" stop-color="#ffe759"/>
+      <stop offset=".83" stop-color="#ffcc13"/><stop offset="1" stop-color="#f5a100"/>
+    </linearGradient>
+    <linearGradient id="field" x1=".2" y1="0" x2=".68" y2="1">
+      <stop stop-color="#ffdd15"/><stop offset=".4" stop-color="#fff147"/>
+      <stop offset=".76" stop-color="#ffd500"/><stop offset="1" stop-color="#ffb807"/>
+    </linearGradient>
+    <linearGradient id="shine" x2=".5" y2="1">
+      <stop stop-color="#fffbd9" stop-opacity=".78"/><stop offset="1" stop-color="#fffac9" stop-opacity=".15"/>
     </linearGradient>
   </defs>
-  <g stroke-linejoin="round">
-    <path fill="#c56b13" stroke="#5d3523" stroke-width="4.2" d="M34 3 57 6 72 20 77 37 74 56 61 72 43 79 26 77 10 66 3 51 3 32 14 14Z"/>
-    <path fill="#ec8911" d="M6 49 24 66 27 77 12 66Z"/>
-    <path fill="#ac4e14" d="m17 66 4-3 4 13-6-3Zm23 5h5l-1 7-4 1Z"/>
-    <path fill="url(#leaf)" d="M35 3 56 6 71 19 76 35 73 51 60 65 44 71 25 68 11 56 5 39 9 24 18 13Z"/>
-    <path fill="#fffbc5" d="M10 36 9 24 18 13 35 3 56 6 67 17 47 9 27 13 14 26Z"/>
-    <path fill="#ffe670" d="M15 43Q19 11 46 12c41 4 24 64-10 53Q17 60 15 43"/>
-    <ellipse cx="42" cy="37" rx="26" ry="25.3" fill="url(#press)" stroke="#c57410" stroke-width="2"/>
-    <g fill="#b65810" transform="translate(0 4)">
-      <path id="star" d="m35 31 7-14 8 14 14 2-11 11 2 13-13-7-13 7 2-14-10-10Z"/>
-    </g>
-    <use href="#star" fill="url(#leaf)"/>
-    <path d="m35 31 7-14 3 16-3 7-21-7Z" fill="#fff8ae"/>
-    <path d="M10 24h10l3-11 3 10 10 1-10 3-3 10-3-9Z" fill="#fffbd1"/>
-  </g>
+  <path fill="#211809" d="M1 41a43 40 0 0 1 86 0v12a43 40 0 0 1-86 0Z"/>
+  <path fill="url(#edge)" d="M4 40a40 37 0 0 1 80 0v9a40 37 0 0 1-80 0Z"/>
+  <ellipse cx="44" cy="43" rx="40" ry="37.5" fill="#a55400"/>
+  <ellipse cx="44" cy="40" rx="40" ry="36.5" fill="url(#rim)"/>
+  <path fill="none" stroke="#fffcdf" stroke-width="2.4" stroke-linecap="round" d="M10 26C21 3 57-2 76 21"/>
+  <ellipse cx="44" cy="41" rx="31" ry="28.7" fill="#fff476"/>
+  <ellipse cx="44" cy="39" rx="30.5" ry="28.3" fill="#a55a03"/>
+  <ellipse cx="44" cy="39" rx="28.7" ry="26.4" fill="url(#field)"/>
+  <path fill="url(#shine)" d="M19 57C-2 29 29-3 57 8L21 58Z"/>
+  <path fill="#fffaad" fill-opacity=".22" d="m25 60 36-50 5 3-37 50Z"/>
 </svg>

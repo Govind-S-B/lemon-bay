@@ -1,0 +1,1 @@
+{"code":"465","units":160,"trials":64,"steps":60,"tag":"screen","counts":{"Industry":25,"Lemonade":24,"Mixed":11},"clear":{"Lemonade":10,"Mixed":2,"Industry":2},"core":"red-row-0-lemon-100","gm":0.9756369,"floor":0.8571541,"earners":{"press":60},"spend":{"press":42,"coffee":6,"market":6,"tower":6},"min":1.766108,"max":5.208024,"maxClip":0.203125,"minHours":7.376356}

@@ -457,7 +457,7 @@ export function meadow(group, pal, land, grass, options) {
       for (let j = 0; j < leaves; j++) {
         const d = start + edge(-0.43, 0.61) * radius;
         const [x, z] = position(d, along + edge(-radius, radius));
-        if (side === 3 && land.path(x, z) < 0.79) continue;
+        if (side === 3 && land.path(x, z) < 1.35) continue;
         const y = land.ground(x, z);
         const h = edge(0.57, 1.23) * (side === 0 ? edge(0.066, 0.121) : edge(0.13, 0.32));
         const color = blend(rgb(0x709133), rgb(0xa9bd40), edge());
@@ -479,10 +479,27 @@ export function meadow(group, pal, land, grass, options) {
       }
     }
   }
+  // Keep the full-height verge. Across the pull-off the same grass grows
+  // in shorter clumps between lightly compressed pairs of wheel tracks.
+  const { meadow, distance, center } = land.road;
+  const seed = random(options.seed + 833);
+  for (let u = -31.4; u < -25; u += step * 1.24) {
+    for (let v = center - 9.2; v < center + 9.2; v += step * 1.24) {
+      const x = u + seed(-0.063, 0.063), z = v + seed(-0.063, 0.063);
+      if (x < -29.22 && Math.abs(z - land.trailZ(x)) < 0.88) continue;
+      const field = meadow(x, z) * smooth(-31.4, -29.2, x);
+      if (!field) continue;
+      const wheel = smooth(0.22, 0.05, Math.abs(distance(x, z) - 0.66));
+      const patch = noise(x * 1.7, z * 1.7);
+      if (seed() > field * (0.33 + 0.72 * patch) * (1 - 0.89 * wheel)) continue;
+      const h = options.height * (0.071 + 0.074 * patch) * seed(0.8, 1.1) * (1 - 0.34 * wheel);
+      grass.put(seed, x, land.ground(x, z), z, h, blend(green, sun, 0.36 + 0.62 * patch));
+    }
+  }
   for (let i = 0; i < 192; i++) {
     const x = r(-33, -25.18),
       z = r(-18, 23);
-    if (land.path(x, z) < 0.82) continue;
+    if (land.path(x, z) < 1.36) continue;
     const c = r() < 0.74 ? rgb(0xffd44f) : rgb(0xffefb8);
     const flowering = r() < 0.21;
     for (let j = 0; j < 4; j++) {

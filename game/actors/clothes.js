@@ -1,7 +1,7 @@
 import { smooth, mix } from '../../scenery/core.js';
 import { TEXTILE, LEATHER, SKIN, GOLD } from '../objects/kit.js';
 import { both, blend, section, spot } from './surface.js';
-import { backpack, beltPouch } from './gear.js';
+import { backpack, beltPouch, satchel } from './gear.js';
 
 // A fitted outer layer uses the very same sections as the garment below.
 // This keeps a leather strap attached all the way over a curved shoulder.
@@ -163,7 +163,7 @@ function jacket(r, who, { chest, hips }) {
     24,
     2,
   );
-  return { w, d, a, y, tilt, fit };
+  return { w, d, a, y, tilt, fit, sectionAt: (h) => section(rows, h) };
 }
 
 // The lower panels pull forward independently with each knee. A notch
@@ -171,11 +171,19 @@ function jacket(r, who, { chest, hips }) {
 function tails(r, who, { hips, flap, drape }, { w, d, a, y }) {
   const { id, hip } = who;
   const front = id === 'works' || id === 'mine';
-  const length = { june: 99, drill: 76, moss: 33, press: 16, works: 24, mine: 22, kit: 12 }[id];
-  const panel = {
-    june: { split: 48, slope: 12, ease: 26, trim: 0xe9a44a },
-    drill: { split: 29, slope: -17, ease: 18, trim: 0xb6b945 },
-  }[id] || { split: 0, slope: 4, ease: 7 };
+  const length =
+    who.role === 'tower'
+      ? 59
+      : who.role === 'news'
+        ? 34
+        : { june: 99, drill: 76, moss: 33, press: 16, works: 24, mine: 22, kit: 12 }[id];
+  const panel =
+    who.role === 'tower'
+      ? { split: 26, slope: 1, ease: 14 }
+      : {
+          june: { split: 48, slope: 12, ease: 26, trim: 0xe9a44a },
+          drill: { split: 29, slope: -17, ease: 18, trim: 0xb6b945 },
+        }[id] || { split: 0, slope: 4, ease: 7 };
   const flare = panel.split ? 1.307 : 1.155;
   const bottom = hip - length;
   const rows = [
@@ -190,7 +198,9 @@ function tails(r, who, { hips, flap, drape }, { w, d, a, y }) {
   const fall = (p, u, v, t, angle) => {
     const f = 1 - smooth(0.29, 0.91, t);
     const notch =
-      id === 'june' ? spot(u + 0.067, v - 1, 0.187, 0.52) : spot(u - 0.691, v - 0.755, 0.206, 0.475);
+      id === 'june' || who.role === 'tower'
+        ? spot(u + 0.067, v - 1, 0.187, 0.52)
+        : spot(u - 0.691, v - 0.755, 0.206, 0.475);
     const pleat = Math.sin(angle * 5 - 0.374);
     p[1] += f * (panel.split * notch + panel.slope * u - 6 * pleat);
     p[0] += 7 * u * pleat * f;
@@ -228,7 +238,7 @@ function tails(r, who, { hips, flap, drape }, { w, d, a, y }) {
   const oven = id === 'works';
   const lengthApron = oven ? 139 : 101;
   const edge = hip - lengthApron;
-  const cloth = oven ? 0xffe7b3 : who.hide;
+  const cloth = who.apron ?? (oven ? 0xffe7b3 : who.hide);
   function apron(u, t, extra = 0) {
     const k = 2 * u - 1;
     // Let the curved sides wrap around the thighs. Split the apron
@@ -284,7 +294,8 @@ function tails(r, who, { hips, flap, drape }, { w, d, a, y }) {
       side < 0,
     );
   }
-  if (oven) r.patch(hips, 0xb44432, TEXTILE, 22, 2, (u, t) => apron(u, 0.068 + 0.047 * t, 2.4));
+  if (oven)
+    r.patch(hips, who.role ? who.band : 0xb44432, TEXTILE, 22, 2, (u, t) => apron(u, 0.068 + 0.047 * t, 2.4));
 }
 
 // Lay a piece of cloth over the curved front of the jacket. The profile
@@ -293,7 +304,13 @@ function chestPiece(r, chest, { fit, tilt, w, y }, color, finish, shape, offset 
   r.patch(chest, color, finish, 16, 14, (u, t) => {
     const [x, h] = shape(u, t);
     const depth = fit(x * w, h) + offset + 2.8 * Math.sin(u * Math.PI);
-    return [x * w, h, depth, 1.016 - 0.184 * Math.abs(2 * u - 1) ** 6 - 0.151 * smooth(y + 44, y, h), tilt(h)];
+    return [
+      x * w,
+      h,
+      depth,
+      1.016 - 0.184 * Math.abs(2 * u - 1) ** 6 - 0.151 * smooth(y + 44, y, h),
+      tilt(h),
+    ];
   });
 }
 
@@ -303,7 +320,7 @@ function bodice(r, who, { chest }, cut) {
   const oven = id === 'works',
     miller = id === 'mine';
   if (oven || miller) {
-    const cloth = oven ? 0xffe5b7 : hide;
+    const cloth = who.apron ?? (oven ? 0xffe5b7 : hide);
     const finish = oven ? TEXTILE : LEATHER;
     const top = shoulder - (oven ? 66 : 52);
     chestPiece(r, chest, cut, cloth, finish, (u, t) => {
@@ -343,13 +360,19 @@ function bodice(r, who, { chest }, cut) {
           const h = mix(y, shoulder + 49, t);
           const a = mix(-0.733, 0.595, t);
           const x = w * s * a + (u - 0.5) * 31;
-          return [x, h, fit(x, h, -1) - 5 - (s > 0 ? 3 : 0), 0.948 - 0.157 * Math.abs(u * 2 - 1) ** 3, tilt(h)];
+          return [
+            x,
+            h,
+            fit(x, h, -1) - 5 - (s > 0 ? 3 : 0),
+            0.948 - 0.157 * Math.abs(u * 2 - 1) ** 3,
+            tilt(h),
+          ];
         },
         false,
         true,
       );
     }
-    if (miller) {
+    if (miller && (!who.role || who.role === 'factory')) {
       // A little barley stamp in the leather, directly above the buckle.
       const ear = (x, a) => [x, y + a + 25, fit(x, y + a + 25) + 13];
       const stamp = (p) => {
@@ -391,7 +414,7 @@ function bodice(r, who, { chest }, cut) {
     }
   } else if (id === 'june' || id === 'drill' || id === 'press') {
     const lapel = id === 'june';
-    const tunic = lapel ? 0x4469b1 : id === 'press' ? shirt : 0xffe8ad;
+    const tunic = lapel ? (who.role ? who.coat : 0x4469b1) : id === 'press' ? shirt : 0xffe8ad;
     chestPiece(r, chest, cut, tunic, TEXTILE, (u, t) => {
       const spread = mix(id === 'press' ? 0.288 : 0.048, 0.467, t);
       const left = lapel ? mix(-0.398, -0.802, t) : -spread;
@@ -427,7 +450,13 @@ function bodice(r, who, { chest }, cut) {
     r.patch(chest, 0x7b4529, LEATHER, 6, 18, (u, v) => {
       const h = mix(y + 4, shoulder + 22, v);
       const x = w * mix(-0.779, 0.687, v) + (u - 0.5) * 34;
-      return [x, h, fit(x, h) + 12 + 5 * Math.sin(Math.PI * u), 0.77 + 0.286 * Math.sin(Math.PI * u), tilt(h)];
+      return [
+        x,
+        h,
+        fit(x, h) + 12 + 5 * Math.sin(Math.PI * u),
+        0.77 + 0.286 * Math.sin(Math.PI * u),
+        tilt(h),
+      ];
     });
   } else if (!miller && !oven) {
     for (const s of both) {
@@ -484,7 +513,7 @@ function belt(r, who, { hips }, cut) {
   const baking = id === 'works';
   r.loft(
     hips,
-    baking ? 0x923c2d : 0x623224,
+    baking ? (who.role ? who.scarf : 0x923c2d) : 0x623224,
     baking ? TEXTILE : LEATHER,
     waist.map(([v, k, l]) => [y + h * v, width * k, depth * k, 1, 0, 0.716, l]),
     (p, u) => {
@@ -548,7 +577,7 @@ function workCollar(r, who, chest, cut) {
   const { shoulder: y, id } = who;
   const { w, d } = cut;
   const mill = id === 'mine';
-  const color = 0xffe3b4;
+  const color = who.role || who.dress ? who.scarf : 0xffe3b4;
   // A red scarf on Flint, a flour-coloured neck tie on Poppy.
   r.loft(
     chest,
@@ -727,10 +756,343 @@ function collar(r, who, { chest }, cut) {
   }
 }
 
+// A continuous, fitted shirtfront and notched lapels. Align all four
+// layers with the jacket's moving waist instead of overlapping the sash.
+function officeCollar(r, who, { chest }, cut) {
+  const { y, w, tilt, fit } = cut;
+  const top = who.shoulder + 32;
+  const base = y + 61,
+    white = 0xfff1d9;
+  const panel = (colour, rows, lift) =>
+    r.patch(chest, colour, TEXTILE, 9, (rows.length - 1) * 3, (u, t) => {
+      const k = t * (rows.length - 1),
+        i = Math.min(rows.length - 2, Math.floor(k));
+      const h = mix(rows[i][0], rows[i + 1][0], k - i);
+      const at = (j) => mix(rows[i][j], rows[i + 1][j], k - i);
+      const x = w * mix(at(1), at(2), u);
+      return [
+        x,
+        h,
+        fit(x, h) + lift + 2 * Math.sin(u * Math.PI),
+        0.945 + 0.08 * Math.sin(u * Math.PI),
+        tilt(h),
+      ];
+    });
+  panel(
+    white,
+    [
+      [base, -0.095, 0.095],
+      [top - 45, -0.449, 0.449],
+      [top, -0.5, 0.5],
+    ],
+    7,
+  );
+  const bow = who.variant % 3 === 1;
+  if (bow) {
+    for (const s of both) {
+      r.loft(
+        chest,
+        who.scarf,
+        TEXTILE,
+        [
+          [-19, 2],
+          [-13, 12],
+          [0, 20],
+          [13, 12],
+          [19, 2],
+        ].map(([v, a]) => [top - 43 + v, a, a * 0.55, fit(s * 18, top - 43) + 23, s * (37 - a)]),
+        null,
+        12,
+        2,
+      );
+    }
+    panel(
+      who.scarf,
+      [
+        [top - 53, -0.09, 0.09],
+        [top - 43, -0.116, 0.116],
+        [top - 32, -0.09, 0.09],
+      ],
+      33,
+    );
+  } else
+    panel(
+      who.scarf,
+      [
+        [base - 9, -0.031, 0.031],
+        [base + 23, -0.162, 0.162],
+        [top - 50, -0.095, 0.095],
+        [top - 39, -0.16, 0.16],
+        [top - 23, -0.136, 0.136],
+      ],
+      13,
+    );
+  for (const s of both) {
+    const pair = (h, a, b) => [h, ...(s === 1 ? [a, b] : [-b, -a])];
+    panel(white, [pair(top - 56, 0.298, 0.32), pair(top - 23, 0.058, 0.497), pair(top + 1, 0.18, 0.423)], 15);
+    panel(
+      who.shirt,
+      [
+        pair(base - 11, 0.021, 0.049),
+        pair(top - 72, 0.3, 0.638),
+        pair(top - 58, 0.34, 0.503),
+        pair(top - 52, 0.355, 0.696),
+        pair(top - 8, 0.443, 0.595),
+        pair(top + 8, 0.488, 0.536),
+      ],
+      18,
+    );
+  }
+  panel(
+    white,
+    [
+      [top - 101, 0.603, 0.886],
+      [top - 92, 0.621, 0.862],
+      [top - 91, 0.674, 0.799],
+    ],
+    9,
+  );
+  for (const h of [y + 8, y + 40]) {
+    r.loft(
+      chest,
+      0xd6a353,
+      GOLD,
+      [
+        [-8, 1],
+        [-5, 8],
+        [5, 8],
+        [8, 1],
+      ].map(([v, a]) => [h + v, a, a * 0.55, fit(0, h) + 10]),
+      (p) => {
+        p[4] = tilt(p[1]);
+        return p;
+      },
+      10,
+      1,
+    );
+  }
+}
+
+// Small sewn marks follow the apron over the ribcage. Each badge fits
+// between the turning straps on the narrowest shirt.
+function badge(r, who, { chest }, { fit, tilt, y }) {
+  const { role } = who;
+  const ink = (c, x, h, wide, high, offset = 16, lean = 0) => {
+    r.loft(
+      chest,
+      c,
+      TEXTILE,
+      [
+        [-1, 0.05],
+        [-0.74, 0.75],
+        [0, 1],
+        [0.74, 0.75],
+        [1, 0.05],
+      ].map(([a, w]) => [y + 64 + h + a * high, wide * w, 3 * w, offset, x + lean * a]),
+      (p) => {
+        p[2] += fit(p[0], p[1]);
+        p[4] = tilt(p[1]);
+        return p;
+      },
+      10,
+      1,
+    );
+  };
+  if (role === 'market' || role === 'press') {
+    const fruit = role === 'market' ? 0xe74a28 : 0xffc11c;
+    ink(0xfff6c4, 0, 0, 27, 24);
+    ink(fruit, 0, 0, 21, 20, 20, role === 'press' ? 10 : 0);
+    ink(0x9bc342, 15, 22, 9, 10, 20, 9);
+    ink(0xffeda7, -8, 4, 4, 8, 24, 3);
+  } else if (role === 'coffee') {
+    ink(0xffe6aa, 22, 3, 11, 10);
+    ink(who.apron, 23, 3, 6, 6, 20);
+    ink(0xffebbf, 0, 1, 23, 16, 21);
+    ink(0xffeabe, 0, -15, 29, 4);
+    for (const s of both) ink(0xffdb9b, s * 7, 23, 3, 9, 17, 3);
+  } else if (role === 'pizza') {
+    for (const s of both) for (const dy of [-13, 11]) ink(who.band, s * 28, dy, 5, 5);
+  }
+}
+
+// Fit the pleats to the moving folds over each leg. Use one continuous
+// circular hem so the skirt stays closed when a walker changes direction.
+function skirt(r, who, { hips, flap, drape }, { w, d, y }) {
+  const long = who.dress === 'meadow',
+    buttons = who.dress === 'raincoat';
+  const edge = who.hip - (long ? 159 : buttons ? 109 : 133);
+  const spread = long ? 1.65 : buttons ? 1.51 : 1.56;
+  const dress = (u, t, trim = 0) => {
+    const a = u * Math.PI * 2,
+      x = Math.sin(a),
+      z = Math.cos(a);
+    const pleat = Math.cos((buttons ? 7 : 12) * a + 0.06) * 0.036;
+    const width = mix(spread, 0.946, t ** 1.24) + pleat * (1 - t);
+    const flare = 1 - smooth(0.37, 0.97, t);
+    return [
+      x * (width * w + trim),
+      mix(edge, y + 10, t) + flare * (6 * Math.sin(a * 4) + 4 * x),
+      z * (width * d * 1.18 + trim) + 5 * flare,
+      1 + pleat * 3 * flare,
+      [hips, flap, flare, drape[x > 0 ? 1 : 0], smooth(-0.43, 0.95, z) * smooth(0.02, 0.48, Math.abs(x))],
+    ];
+  };
+  r.patch(hips, who.coat, TEXTILE, 48, 12, (u, t) => dress(u, t), true);
+  const edgeColor = long ? 0xffe7af : buttons ? 0xffd258 : 0xf98f61;
+  r.patch(hips, edgeColor, TEXTILE, 48, 2, (u, t) => dress(u, t * 0.075 + 0.04, 2), true);
+  r.patch(
+    hips,
+    edgeColor,
+    TEXTILE,
+    48,
+    2,
+    (u, t) => {
+      const p = dress(u, 0, 8 * (t - 1));
+      p[1] -= Math.sin(t * Math.PI) * 3;
+      return p;
+    },
+    true,
+  );
+}
+
+// A flat waist ribbon, bound to the hips at the jacket seam.
+function ribbon(r, { hips }, { a, d, y }, color) {
+  r.loft(
+    hips,
+    color,
+    TEXTILE,
+    [
+      [-15, 0.987],
+      [-11, 1],
+      [10, 1],
+      [15, 0.99],
+    ].map(([offset, f]) => [y + offset, (a + 12) * f, (d + 16) * f, 0, 0, 0.74]),
+    undefined,
+    28,
+    1,
+  );
+}
+function rowOfButtons(r, { chest }, cut, top, c = 0xffbf52, x = 0) {
+  for (let i = 1; i <= 3; i++) {
+    const y = mix(cut.y + 13, top, i / 3);
+    const z = cut.fit(x, y);
+    r.loft(
+      chest,
+      c,
+      GOLD,
+      [
+        [-9, 1],
+        [-7, 8],
+        [0, 10],
+        [7, 8],
+        [9, 1],
+      ].map(([v, w]) => [v + y, w, w * 0.68, z + 12, x]),
+      (p) => {
+        p[4] = cut.tilt(p[1]);
+        return p;
+      },
+      10,
+      1,
+    );
+  }
+}
+function streetClothes(r, who, parts, cut) {
+  const { dress, shoulder, scarf } = who;
+  const { chest } = parts;
+  const { w, y, fit } = cut;
+  if (['meadow', 'raincoat', 'petal'].includes(dress)) skirt(r, who, parts, cut);
+  else if (dress !== 'dungarees') tails(r, { ...who, id: 'moss' }, parts, cut);
+  if (dress === 'meadow' || dress === 'petal') {
+    const accent = dress === 'petal' ? scarf : 0xffe3a6;
+    // A scalloped yoke and a bow at the waist.
+    chestPiece(r, chest, cut, who.shirt, TEXTILE, (u, t) => {
+      const x = (2 * u - 1) * 0.69;
+      return [x, mix(shoulder - 64 + 47 * Math.abs(x) + 7 * Math.cos(u * Math.PI * 4), shoulder + 33, t)];
+    });
+    ribbon(r, parts, cut, accent);
+    for (const s of both) {
+      const z = fit(0, shoulder - 39);
+      r.stroke(chest, accent, TEXTILE, [
+        [0, shoulder - 39, z + 14, 5, 6],
+        [s * 24, shoulder - 34, z + 18, 19, 10],
+        [s * 42, shoulder - 30, z + 14, 23, 10],
+        [s * 49, shoulder - 29, z + 10, 5, 4],
+      ]);
+    }
+    stud(r, chest, 0xdf8a38, 0, shoulder - 39, fit(0, shoulder - 39) + 24, 14);
+    rowOfButtons(r, parts, cut, shoulder - 81, accent);
+  } else if (dress === 'raincoat') {
+    collar(r, { ...who, id: 'drill', scarf: 0xeb8d23 }, parts, cut);
+    for (const s of both) rowOfButtons(r, parts, cut, shoulder - 64, scarf, w * s * 0.33);
+  } else if (dress === 'dungarees') {
+    bodice(r, { ...who, id: 'works', apron: who.trouser }, parts, cut);
+    tails(r, { ...who, id: 'moss', coat: who.trouser }, parts, cut);
+    ribbon(r, parts, cut, who.trouser);
+    chestPiece(
+      r,
+      chest,
+      cut,
+      0x4e7391,
+      TEXTILE,
+      (u, t) => [(2 * u - 1) * 0.39, mix(y + 27 + 11 * Math.abs(u * 2 - 1), y + 94, t)],
+      13,
+    );
+    stud(r, chest, 0xffbc29, 0, y + 76, fit(0, y + 76) + 21, 11);
+  } else if (dress === 'mariner') {
+    // Broad navy bands go all the way around the jersey.
+    for (let j = 0; j < 3; j++) {
+      const y0 = y + 7 + j * 49;
+      r.loft(
+        chest,
+        who.shirt,
+        TEXTILE,
+        [y0, y0 + 11, y0 + 23].map((h) => {
+          const [, a, b, z, , e] = cut.sectionAt(h);
+          return [h, a + 3, b + 3, z, 0, e];
+        }),
+        (p, u) => {
+          p[4] = cut.tilt(p[1]);
+          p[1] += u * 4;
+          return p;
+        },
+        24,
+        1,
+      );
+    }
+    workCollar(r, { ...who, id: 'works' }, chest, cut);
+    ribbon(r, parts, cut, who.trouser);
+  } else {
+    rowOfButtons(r, parts, cut, shoulder - 53);
+    satchel(r, who, parts, cut);
+    collar(r, { ...who, id: 'moss' }, parts, cut);
+    ribbon(r, parts, cut, who.shoe);
+  }
+}
+
 export function outfit(r, who, parts) {
   breeches(r, who, parts.hips);
   neck(r, who, parts, who.spread * 0.431);
   const cut = jacket(r, who, parts);
+  if (who.dress) return streetClothes(r, who, parts, cut);
+  if (who.role) {
+    // Recut the village jacket for each trade without changing the
+    // underlying actor's shoulders, arm lengths or stride.
+    const uniform = { ...who, id: who.pattern };
+    tails(r, uniform, parts, cut);
+    if (who.role === 'tower') return officeCollar(r, who, parts, cut);
+    if (who.role === 'news') {
+      rowOfButtons(r, parts, cut, who.shoulder - 67);
+      satchel(r, who, parts, cut);
+      ribbon(r, parts, cut, who.shoe);
+      workCollar(r, { ...who, id: 'works' }, parts.chest, cut);
+      return;
+    }
+    bodice(r, uniform, parts, cut);
+    badge(r, who, parts, cut);
+    belt(r, uniform, parts, cut);
+    collar(r, uniform, parts, cut);
+    return;
+  }
   tails(r, who, parts, cut);
   bodice(r, who, parts, cut);
   belt(r, who, parts, cut);

@@ -1,4 +1,4 @@
-import { BufferAttribute } from 'three';
+import { BufferAttribute, Skeleton } from 'three';
 
 // Keep the authored CPU indices and draw ranges. On the GPU, repeated
 // sections of the full-detail meshes share one contiguous prefix.
@@ -58,4 +58,29 @@ export function animateRigs(actors) {
       }
     };
   }
+}
+
+// A plain scene clone shares the original bone palette. Retarget each
+// joint by tree position (left and right limbs can have the same name).
+// All copies keep the original vertex buffers, lighting and cull bounds.
+export function copyFigure(source) {
+  const root = source.clone();
+  const nodes = new Map();
+  function pair(a, b) {
+    nodes.set(a, b);
+    a.children.forEach((child, i) => pair(child, b.children[i]));
+  }
+  pair(source, root);
+  const body = source.children.find((o) => o.isSkinnedMesh);
+  const mesh = nodes.get(body);
+  const { bones, boneInverses } = body.skeleton;
+  mesh.skeleton = new Skeleton(
+    bones.map((bone) => nodes.get(bone)),
+    boneInverses,
+  );
+  mesh.reach = body.reach;
+  root.getObjectByName('Delivery')?.removeFromParent();
+  root.getObjectByName('Footfall')?.removeFromParent();
+  root.visible = true;
+  return { root, mesh, nodes };
 }

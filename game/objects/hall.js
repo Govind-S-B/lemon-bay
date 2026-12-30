@@ -89,7 +89,7 @@ function landing(p) {
 }
 
 // The sliding leaf can disappear between the pale siding and the lobby.
-function lobby(p, leaf, trim) {
+export function lobby(p, leaf, trim) {
   const q = group(p, x, 0, 0, Math.PI / 2);
   const h = lintel - plinth,
     cy = plinth + 0.5 * h;
@@ -147,7 +147,16 @@ function lobby(p, leaf, trim) {
   panel(door, leaf, -2.5 * pitch, 0, 0, 5 * pitch, h - 0.074, 0.069, 0.087);
   const handle = -0.273;
   for (const offset of [-0.188, 0.188])
-    rod(door, bark, [-0.079, handle + offset, 0.018], [-0.079, handle + offset, 0.068], 0.018, GOLD, 0.016, 8);
+    rod(
+      door,
+      bark,
+      [-0.079, handle + offset, 0.018],
+      [-0.079, handle + offset, 0.068],
+      0.018,
+      GOLD,
+      0.016,
+      8,
+    );
   rod(door, 0xcf8b3f, [-0.079, handle - 0.2, 0.076], [-0.079, handle + 0.2, 0.076], 0.021, GOLD, 0.021, 8);
   landing(p);
   const pool = glow(q, 0.163, 0.433, 0.162, 1.527);
@@ -182,12 +191,13 @@ function cashier(p, trim) {
   // stock transform with the balance displayed in the player's treasury.
   const cash = joint(q, 0, 0.071, 0);
   cash.name = 'Treasury';
-  for (const [u, v, count] of [
+  cash.userData.piles = [];
+  for (const [u, v, count, deposit] of [
     [-0.371, -0.164, 4],
-    [-0.154, -0.149, 7],
+    [-0.154, -0.149, 7, true],
     [0.099, -0.131, 10],
     [0.327, -0.151, 3],
-    [0.536, -0.143, 6],
+    [0.536, -0.143, 6, true],
   ]) {
     // Only the upper face of each pile is ever exposed. Keep the
     // chamfered edges underneath and use the village mint's lemon stamp.
@@ -208,6 +218,9 @@ function cashier(p, trim) {
         14,
       );
     }
+    // The two deposit lanes feed the stacks just to the right of
+    // each teller. Keep the landing point on the actual scaled pile.
+    if (deposit) cash.userData.piles.push([u, 0.043 * count + 0.006, v]);
     const top = crown(cash, u, 0.043 * (count - 1) + 0.024, v, 0.187);
     top.rotation.set(-Math.PI * 0.5, 0.0, 0.81 + 0.22 * Math.sin(count * 2.4));
   }

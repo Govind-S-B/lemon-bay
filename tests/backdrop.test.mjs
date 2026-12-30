@@ -1,11 +1,11 @@
 import { test, assert, mapThree, mockGL, canvasFor } from './fixtures.mjs';
-import { act, advance, catalog } from '../game/economy.js';
+import { act, advance, catalog } from '../atelier/simulation.js';
 
 const hooks = mapThree();
 const T = await import('three');
 const { WebGLRenderer } = await import('../engine.js');
 const { sceneRenderer } = await import('../scenery/render.js');
-const { buildTown } = await import('../game/town.js');
+const { buildTown } = await import('../atelier/workshops.js');
 const { buildingsFor, galleryCompany, letters } = await import('../atelier/sets.js');
 hooks.deregister();
 

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 336 336" width="336" height="336">
+<title>14 by 14 repeating district. Each shop shows its left and top offsets in tiles.</title>
+<rect width="100%" height="100%" fill="#f7fafb"/>
+<g text-anchor="middle" font-family="Arial,sans-serif" fill="#142f40"><rect x="1" y="1" rx="5" width="94" height="94" fill="#b4e3cc"/><text x="48" y="45" font-size="15">Market</text><text x="48" y="61" font-size="11">0, 0</text>
+<rect x="97" y="1" rx="5" width="70" height="70" fill="#cddadd"/><text x="132" y="33" font-size="12">News</text><text x="132" y="49" font-size="11">4, 0</text>
+<rect x="169" y="1" rx="5" width="70" height="70" fill="#cddadd"/><text x="204" y="33" font-size="12">News</text><text x="204" y="49" font-size="11">7, 0</text>
+<rect x="241" y="1" rx="5" width="94" height="94" fill="#f5bebe"/><text x="288" y="45" font-size="15">Pizza</text><text x="288" y="61" font-size="11">10, 0</text>
+<rect x="121" y="73" rx="5" width="118" height="118" fill="#b9d4f2"/><text x="180" y="129" font-size="15">Tower</text><text x="180" y="145" font-size="11">5, 3</text>
+<rect x="1" y="97" rx="5" width="118" height="118" fill="#b9d4f2"/><text x="60" y="153" font-size="15">Tower</text><text x="60" y="169" font-size="11">0, 4</text>
+<rect x="241" y="97" rx="5" width="94" height="94" fill="#f6cfab"/><text x="288" y="141" font-size="15">Coffee</text><text x="288" y="157" font-size="11">10, 4</text>
+<rect x="121" y="193" rx="5" width="70" height="70" fill="#ffe990"/><text x="156" y="225" font-size="12">Lemonade</text><text x="156" y="241" font-size="11">5, 8</text>
+<rect x="193" y="193" rx="5" width="70" height="70" fill="#ffe990"/><text x="228" y="225" font-size="12">Lemonade</text><text x="228" y="241" font-size="11">8, 8</text>
+<rect x="265" y="193" rx="5" width="70" height="70" fill="#ffe990"/><text x="300" y="225" font-size="12">Lemonade</text><text x="300" y="241" font-size="11">11, 8</text>
+<rect x="1" y="217" rx="5" width="118" height="118" fill="#e1cef1"/><text x="60" y="273" font-size="15">Factory</text><text x="60" y="289" font-size="11">0, 9</text>
+<rect x="121" y="265" rx="5" width="70" height="70" fill="#cddadd"/><text x="156" y="297" font-size="12">News</text><text x="156" y="313" font-size="11">5, 11</text>
+<rect x="193" y="265" rx="5" width="70" height="70" fill="#ffe990"/><text x="228" y="297" font-size="12">Lemonade</text><text x="228" y="313" font-size="11">8, 11</text>
+<rect x="265" y="265" rx="5" width="70" height="70" fill="#ffe990"/><text x="300" y="297" font-size="12">Lemonade</text><text x="300" y="313" font-size="11">11, 11</text></g>
+</svg>

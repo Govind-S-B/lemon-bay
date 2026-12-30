@@ -19,14 +19,16 @@ for (let i = 0; i < views; i++) {
 const bind = `
   uniform float skySlot;
   vec3 restPoint(vec3 p){
-    return skySlot>5.5?(p-vec3(0.,.603,0.))/1.864:(p-vec3(0.,1.464,0.))/6.574;
+    if(skySlot>8.5)return (p-vec3(0.,.603,0.))/1.864;
+    if(skySlot==7.)return (p-vec3(0.,2.6,0.))/9.2;
+    return (p-vec3(0.,1.464,0.))/6.574;
   }
 `;
 const address = `
   uniform mat3 skyView[16];
   vec2 skyUV(vec2 p,float slot,int view){
     vec2 tile=vec2(view&1,view>>1)+.5;
-    vec2 stepSize=slot>5.5?vec2(96.,144.):vec2(176.,192.);
+    vec2 stepSize=slot>8.5?vec2(96.,144.):vec2(176.,192.);
     return (tile*stepSize+208.*p)/vec2(352.,1536.);
   }
 `;
@@ -70,7 +72,7 @@ const vertex =
 // indexed by the unmodified vertex number even when switching LOD.
 const point = `
   ivec2 sampleAt(){
-    return ivec2(gl_VertexID&127,(gl_VertexID>>7)+128*(int(skySlot)-6));
+    return ivec2(gl_VertexID&127,(gl_VertexID>>7)+128*(int(skySlot)-9));
   }
 `;
 const actorVertex =
@@ -78,19 +80,20 @@ const actorVertex =
   `
   uniform highp sampler2D actorCuts;
   float actorAmbient(){
+    if(skySlot>15.5)return .141;
     return dot(texelFetch(actorCuts,sampleAt(),0).rg,vec2(1.,1./255.));
   }
 `;
-// Five full-size projections fill the map. The sixth cell contains a
-// second, smaller set for the shallower 38.68 degree shop portraits.
+// Eight building designs share a 3 by 3 atlas. The last cell holds
+// a smaller copy of the layout for the shallower shop portraits.
 const view = `
   vec3 studyView(vec3 p,float slot,bool card){
     vec2 cell=vec2(mod(slot-1.,3.),floor((slot-1.)/3.));
     vec2 tilt=card?vec2(.62499362,.78062986):vec2(.75011107,.66131187);
     float axis=.70710678*(p.x+p.z);
     vec2 q=vec2(.70710678*(p.x-p.z),dot(tilt,vec2(-axis,p.y)));
-    vec2 uv=(q/vec2(.8,.9)+vec2(.48,.475)+cell)/vec2(3.,2.);
-    if(card)uv=(uv+vec2(2.,1.))/vec2(3.,2.);
+    vec2 uv=(q/vec2(.8,.9)+vec2(.48,.475)+cell)/3.;
+    if(card)uv=(uv+vec2(2.))/3.;
     return vec3(uv,dot(tilt,vec2(p.y,axis)));
   }
 `;
@@ -116,12 +119,14 @@ const encode = `
 export function skylight() {
   const uniforms = { skyView: { value: directions }, actorCuts: { value: null }, workshops: { value: null } };
   const slots = new Map();
+  let shopSlot = 0,
+    actorSlot = 8;
   let workshops,
     actors,
     dirty = true,
     castDirty = false;
   function remember(root, character = false, key = root) {
-    const slot = slots.get(key)?.slot ?? slots.size + 1;
+    const slot = slots.get(key)?.slot ?? (character ? ++actorSlot : ++shopSlot);
     const parts = [];
     slots.set(key, { slot, parts, character });
     dirty = true;
@@ -203,7 +208,7 @@ export function skylight() {
       scene = new T.Scene();
     renderer.setClearColor(0, 0);
     workshops?.dispose();
-    workshops = new T.WebGLRenderTarget(1344, 1008, { format: T.RedFormat });
+    workshops = new T.WebGLRenderTarget(1344, 1512, { format: T.RedFormat });
     if (castDirty) actors ??= new T.WebGLRenderTarget(128, 896, { format: T.RGFormat, depthBuffer: false });
     let clear = true;
     try {

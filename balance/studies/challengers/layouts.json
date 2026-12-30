@@ -1,0 +1,11595 @@
+[
+  {
+    "id": "red-court-1-press",
+    "title": "court 1 press",
+    "sites": [
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          -14.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -20.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -7,
+          -15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -7,
+          -11
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          -14.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          6.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          -15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          -11
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          0.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -20.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -7,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -7,
+          4
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          0.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          6.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          4
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          15.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -20.5,
+          18.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -7,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -7,
+          19
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          15.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          6.5,
+          18.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          19
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -12,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          -5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -11.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          10
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -11.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          2,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -2,
+          -5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          2.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -2,
+          10
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          2.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          15,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          11,
+          -5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          15.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          11,
+          10
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          15.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          -0.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          -0.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          -0.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -8.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -5.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -2.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          5.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          8.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          11.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          18.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          5.5,
+          -17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          -13.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -13.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          -13.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -17.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -3.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          9.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -14.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -11.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -0.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          2.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          12.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          15.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -17.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -3.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          9.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          -2.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          -2.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -17.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -3.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          9.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -14.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -11.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -0.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          2.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          12.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          15.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -17.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -3.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          9.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          12.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          12.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          13.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          13.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          13.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -17.5,
+          18.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -3.5,
+          18.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          9.5,
+          18.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -14.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -11.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -0.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          2.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          12.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          15.5,
+          19.5
+        ]
+      }
+    ]
+  },
+  {
+    "id": "red-court-2-press",
+    "title": "court 2 press",
+    "sites": [
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          -14.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -20.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -7,
+          -15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -7,
+          -11
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          -14.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          6.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          -15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          -11
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          0.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -20.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -7,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -7,
+          4
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          0.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          6.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          4
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          15.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -20.5,
+          18.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -7,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -7,
+          19
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          15.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          6.5,
+          18.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          19
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -12,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          -5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -11.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          10
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -11.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          2,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -2,
+          -5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          2.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -2,
+          10
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          2.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          15,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          11,
+          -5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          15.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          11,
+          10
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          15.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          -0.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          -0.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          -0.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -8.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -5.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -2.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          5.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          8.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          11.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          18.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          5.5,
+          -17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          -13.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -13.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          -13.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          -2.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          -2.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          12.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          12.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          13.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          13.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          13.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          19.5
+        ]
+      }
+    ]
+  },
+  {
+    "id": "red-court-3-press",
+    "title": "court 3 press",
+    "sites": [
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          -14.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -20.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -7,
+          -15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -7,
+          -11
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          -14.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          6.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          -15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          -11
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          0.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -20.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -7,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -7,
+          4
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          0.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          6.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          4
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          15.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -20.5,
+          18.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -7,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -7,
+          19
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          15.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          6.5,
+          18.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          19
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -12,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          -5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -11.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          10
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -11.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          2,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -2,
+          -5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          2.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -2,
+          10
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          2.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          15,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          11,
+          -5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          15.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          11,
+          10
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          15.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -11.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          -0.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -11.5,
+          -0.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -16.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -11.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          2.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          -0.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          2.5,
+          -0.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -2.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          2.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          -10.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          15.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          -0.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          15.5,
+          -0.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          10.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          15.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -8.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -5.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -2.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          5.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          8.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          11.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          18.5,
+          -20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          -17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          -2.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          -2.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -20.5,
+          12.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          6.5,
+          12.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          18.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          18.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          14.5,
+          18.5
+        ]
+      }
+    ]
+  },
+  {
+    "id": "red-row-0-all-40",
+    "title": "row 0 all 40",
+    "sites": [
+      {
+        "kind": "pizza",
+        "plot": [
+          -16,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -12,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -8,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          8,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          12,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          16,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          -20
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -4.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -16
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          19.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -1.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -14.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          9.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -20,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -16,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -12,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          0
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -4,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          8,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          12,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          16,
+          0
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          20,
+          0
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -9.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          8
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          14.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -13.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          1.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          19.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -20,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -16,
+          15
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -12,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          8,
+          15
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          12,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          16,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          15
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -14.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          20
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          9.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          19.5
+        ]
+      }
+    ]
+  },
+  {
+    "id": "red-row-0-all-100",
+    "title": "row 0 all 100",
+    "sites": [
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -12,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          8,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          12,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          16,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          -20
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -14.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -4.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -16
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          4.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          19.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          7.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -9.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -4.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          4.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          14.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          19.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -20,
+          0
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -12,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          8,
+          0
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          12,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          16,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          0
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -9.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -4.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          7
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          9.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          19.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -13.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          13.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -20,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -16,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -12,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          8,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          12,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          16,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          15
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -14.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -4.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          20
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          4.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          14.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          19.5,
+          19.5
+        ]
+      }
+    ]
+  },
+  {
+    "id": "red-row-0-lemon-100",
+    "title": "row 0 lemon 100",
+    "sites": [
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -12,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -8,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          8,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          12,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          16,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          -20
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -15.5,
+          -14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -8.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -3.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          0.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          3.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          7.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          12.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          17,
+          -16
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          20.5,
+          -14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -15.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          -3.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -8.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -3.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          0.5,
+          -3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          3.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          7.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          12.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          17,
+          -5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          20.5,
+          -5.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -20,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -16,
+          0
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -12,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -8,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          0
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          8,
+          0
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          12,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          16,
+          0
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          0
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -15.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -8.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -3.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          0.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          3.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          7.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          12.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          17,
+          8
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          20.5,
+          8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          19.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -20,
+          15
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -12,
+          15
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -8,
+          15
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -4,
+          15
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          4,
+          15
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          8,
+          15
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          12,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          16,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          15
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -15.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -8.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -3.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          0.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          3.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          7.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          12.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          17,
+          20
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          20.5,
+          20.5
+        ]
+      }
+    ]
+  },
+  {
+    "id": "red-row-0-pizza-40",
+    "title": "row 0 pizza 40",
+    "sites": [
+      {
+        "kind": "pizza",
+        "plot": [
+          -16,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -12,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -8,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          4,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          8,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          12,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          16,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          20,
+          -20
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -14.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          -16
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          14.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -16.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -13.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -7.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -4.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -1.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          1.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          4.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          7.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          13.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          16.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          19.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -14.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          14.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -20,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -16,
+          0
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -12,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -8,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -4,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          4,
+          0
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          8,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          12,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          16,
+          0
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          20,
+          0
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -19.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -16.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -13.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -7.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -4.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -1.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          1.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          4.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          7.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          13.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          16.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          19.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -9.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          8
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          9.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -19.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -13.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -7.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -4.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          1.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          4.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          7.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          13.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -20,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -16,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -12,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -8,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -4,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          4,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          8,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          12,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          16,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          15
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -14.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          19
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          14.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          19.5
+        ]
+      }
+    ]
+  },
+  {
+    "id": "red-row-0-pizza-100",
+    "title": "row 0 pizza 100",
+    "sites": [
+      {
+        "kind": "pizza",
+        "plot": [
+          -16,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -12,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -4,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          4,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          8,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          12,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          16,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          -20
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          -16
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          4.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -19.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -16.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -13.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -7.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -4.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -1.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          1.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          4.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          7.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          16.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          19.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -14.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          14.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          19.5,
+          -4.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -20,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -16,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -12,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -8,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -4,
+          0
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          4,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          8,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          12,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          16,
+          0
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          0
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -19.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -16.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -13.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -7.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -4.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -1.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          1.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          4.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          7.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          13.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          16.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          19.5,
+          3.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -9.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          7
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          14.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          7.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -19.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -16.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -7.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -4.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -1.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          1.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          4.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          13.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          16.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          11.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -20,
+          15
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -12,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -8,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -4,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          4,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          8,
+          15
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          12,
+          15
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          16,
+          15
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          15
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -4.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          19
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          4.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          19.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          19.5
+        ]
+      }
+    ]
+  },
+  {
+    "id": "red-row-1-all-40",
+    "title": "row 1 all 40",
+    "sites": [
+      {
+        "kind": "pizza",
+        "plot": [
+          -16,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -12,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          8,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          12,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          16,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          -20
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -16
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          19.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -9.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          -7
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          4.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -20,
+          -3
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -16,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -12,
+          -3
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          -3
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          -3
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -3
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          -3
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          8,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          12,
+          -3
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          16,
+          -3
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          -3
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -9.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          1
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          9.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          19.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          10
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -20,
+          14
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -16,
+          14
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -12,
+          14
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          14
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -4,
+          14
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          14
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          14
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          8,
+          14
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          12,
+          14
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          16,
+          14
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          14
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          20.5
+        ]
+      }
+    ]
+  },
+  {
+    "id": "red-row-1-lemon-40",
+    "title": "row 1 lemon 40",
+    "sites": [
+      {
+        "kind": "coffee",
+        "plot": [
+          -16,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -12,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -4,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          8,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          12,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          16,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          20,
+          -20
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -15.5,
+          -14.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -12.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -8.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -3.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          0.5,
+          -14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          3.5,
+          -14.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          7.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          12.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          17,
+          -15
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          20.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -15.5,
+          -6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -8.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -3.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          0.5,
+          -6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          3.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          7.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          12.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          17,
+          -8
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          20.5,
+          -6.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -20,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          -3
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -12,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -8,
+          -3
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          4,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          8,
+          -3
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          12,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          16,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          20,
+          -3
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -15.5,
+          0.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          0.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -8.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -3.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          0.5,
+          0.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          3.5,
+          0.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          7.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          12.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          17,
+          1
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          20.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          4.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -15.5,
+          8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -12.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -8.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -3.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          0.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          3.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          7.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          12.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          17,
+          9
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          20.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -20,
+          14
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          14
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -12,
+          14
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          14
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -4,
+          14
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          14
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          4,
+          14
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          8,
+          14
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          12,
+          14
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          16,
+          14
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          14
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          20.5
+        ]
+      }
+    ]
+  },
+  {
+    "id": "red-row-1-news-100",
+    "title": "row 1 news 100",
+    "sites": [
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -12,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -8,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -4,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          4,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          8,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          12,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          16,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          -20
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -14.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -4.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          -15
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          9.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          19.5,
+          -15.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          1.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          4.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          7.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          16.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          19.5,
+          -11.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -9.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -4.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          -8
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          9.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          19.5,
+          -7.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -20,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -16,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -12,
+          -3
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -4,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          4,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          8,
+          -3
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          12,
+          -3
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          16,
+          -3
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          20,
+          -3
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -14.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -9.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -4.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          1
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          4.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          9.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          14.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          19.5,
+          1.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -19.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -16.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -13.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -7.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -4.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -1.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          1.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          4.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          7.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          16.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          19.5,
+          5.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -4.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          9
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          9.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          14.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          9.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -20,
+          14
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -16,
+          14
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -12,
+          14
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -8,
+          14
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -4,
+          14
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          14
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          4,
+          14
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          8,
+          14
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          12,
+          14
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          16,
+          14
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          20,
+          14
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -19.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -16.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -13.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -7.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -4.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -1.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          1.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          4.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          7.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          13.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          16.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          19.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -19.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -16.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -13.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -7.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -4.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -1.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          1.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          4.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          7.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          13.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          16.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          19.5,
+          20.5
+        ]
+      }
+    ]
+  },
+  {
+    "id": "red-row-3-all-40",
+    "title": "row 3 all 40",
+    "sites": [
+      {
+        "kind": "coffee",
+        "plot": [
+          -16,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -12,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          -20
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          8,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          12,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          16,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          -20
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -16.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          1.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -14.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -12
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          14.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          19.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -20,
+          -5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -16,
+          -5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -12,
+          -5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          -5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          -5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          -5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          8,
+          -5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          12,
+          -5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          16,
+          -5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          -5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -19.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -7.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          10.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -19.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          2
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -9.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          0,
+          11
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          9.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          19.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -4.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          19.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -16.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          20.5
+        ]
+      }
+    ]
+  },
+  {
+    "id": "red-row-3-all-100",
+    "title": "row 3 all 100",
+    "sites": [
+      {
+        "kind": "coffee",
+        "plot": [
+          -16,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -12,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -8,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          -20
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          8,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          12,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          16,
+          -20
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          20,
+          -20
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          13.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -16.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -9.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -4.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -12
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          9.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          14.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          -12.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -8.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -20,
+          -5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -16,
+          -5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          -12,
+          -5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          -8,
+          -5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          -4,
+          -5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          -5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          4,
+          -5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          8,
+          -5
+        ]
+      },
+      {
+        "kind": "pizza",
+        "plot": [
+          12,
+          -5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          16,
+          -5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          20,
+          -5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -4.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "market",
+        "plot": [
+          0,
+          3
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          9.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          14.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          2.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          -10.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "news",
+        "plot": [
+          13.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          6.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          -19.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -14.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -9.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          -4.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "coffee",
+        "plot": [
+          0,
+          10
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          4.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          9.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "factory",
+        "plot": [
+          14.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "tower",
+        "plot": [
+          19.5,
+          10.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          14.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          17.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -19.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -16.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -13.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -10.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -7.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -4.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          -1.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          1.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          4.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          7.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          10.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          13.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          16.5,
+          20.5
+        ]
+      },
+      {
+        "kind": "press",
+        "plot": [
+          19.5,
+          20.5
+        ]
+      }
+    ]
+  }
+]

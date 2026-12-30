@@ -1,14 +1,15 @@
 import { test, assert, mapThree } from './fixtures.mjs';
 import { streets } from '../game/routes.js';
-import { catalog, ids, newCompany, shops, obstruction } from '../game/economy.js';
+import { catalog, ids, newCompany, shops, obstruction } from '../atelier/simulation.js';
 
 const hooks = mapThree();
 const T = await import('three');
 const { collections, letters, selected, trades, checkpoint, buildingsFor, galleryCompany } =
   await import('../atelier/sets.js');
-const { village, workshopState } = await import('../game/town.js');
+const { village, workshopState } = await import('../atelier/workshops.js');
 const { batch, piece, CANVAS } = await import('../game/objects/kit.js');
-const { ROOF } = await import('../game/objects/timberline.js');
+const { designs } = await import('../game/town.js');
+const { ROOF, roofColors } = await import('../game/objects/timberline.js');
 const { linen } = await import('../game/objects/fresco.js');
 const { skylight } = await import('../game/skylight.js');
 const { roofHeight } = await import('../game/sight.js');
@@ -31,12 +32,14 @@ test('only the courtyard stand has dappled fabric under its tree', () => {
 });
 
 test('each workshop has one closed roof with continuous seams and outward normals', () => {
-  for (const [id, build] of Object.entries(village)) {
+  for (const [id, build] of Object.entries({ ...village, ...designs })) {
     const root = new T.Group();
     build(root);
     const roofs = [];
     root.traverse(({ userData }) => {
-      if (userData.finish === ROOF) roofs.push(userData.shape);
+      if (userData.finish !== ROOF) return;
+      assert.ok(Object.values(roofColors).includes(userData.color), id + ' uses the village roof palette');
+      roofs.push(userData.shape);
     });
     if (id === 'press') {
       assert.equal(roofs.length, 0, 'the open stand keeps its fabric canopy');
@@ -334,6 +337,6 @@ test('switching styles keeps the same sky slot for the plot and the same pose fo
     assert.equal(next.geometry.userData.skySlot, shop.geometry.userData.skySlot);
     assert.equal(walker.geometry.attributes.position, bind);
     assert.deepEqual(bind.array, original);
-    assert.equal(walker.geometry.userData.skySlot, 2);
+    assert.equal(walker.geometry.userData.skySlot, 9);
   }
 });

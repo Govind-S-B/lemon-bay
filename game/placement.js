@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { LIMIT, catalog } from './economy.js';
+import { COMBO_RANGE } from './combos.js';
 
 // Both previews share the same grid origin as the collision test. Use pixel
 // derivatives so lines remain a single soft stroke at any camera scale.
@@ -11,11 +12,24 @@ const vertexShader = `
   }`;
 const grid = `
   varying vec2 pt;
+  uniform vec2 plotCenter;
+  uniform float radius, reach;
+  uniform bool inspecting;
   void main(){
     vec2 d=abs(fract(pt-.5)-.5)/max(vec2(.0001),fwidth(pt));
     float stroke=1.-smoothstep(.15,1.03,min(d.x,d.y));
     float edge=smoothstep(21.89,21.94,max(abs(pt.x),abs(pt.y)));
     gl_FragColor=vec4(mix(vec3(.23,.31,.04),vec3(1.,.99,.78),max(stroke,edge)),.085+.354*stroke+.43*edge);
+    if(inspecting) gl_FragColor=vec4(0.);
+    if(reach>0.){
+      float gap=length(max(abs(pt-plotCenter)-radius,vec2(0.)))-reach;
+      float aa=max(.012,fwidth(gap)*.62);
+      float rim=1.-smoothstep(.048-aa,.048+aa,abs(gap));
+      float wash=1.-smoothstep(-aa,aa,gap);
+      if(inspecting) gl_FragColor=vec4(1.,.8,.16,wash*(.14+.08*stroke));
+      else gl_FragColor=mix(gl_FragColor,vec4(1.,.75,.14,.23),wash*.68*(1.-stroke));
+      gl_FragColor=mix(gl_FragColor,vec4(1.,.91,.39,.96),rim);
+    }
   }`;
 const guide = `
   varying vec2 pt;
@@ -52,16 +66,23 @@ export function placementLayer(group) {
     group.add(mesh);
     return mesh;
   }
-  const field = plane(LIMIT * 2, grid);
-  field.position.y = 0.026;
   const radius = { value: 2 },
+    plotCenter = { value: new T.Vector2() },
+    reach = { value: 0 },
+    inspecting = { value: false },
     blocked = { value: false };
-  const tile = plane(5.25, guide, { radius, blocked });
+  const field = plane(LIMIT * 2, grid, { plotCenter, radius, reach, inspecting });
+  field.position.y = 0.026;
+  const tile = plane(6.25, guide, { radius, blocked });
   tile.renderOrder = 1;
   return (preview, error) => {
-    field.visible = tile.visible = !!preview;
+    inspecting.value = !!preview?.inspect;
+    field.visible = !!preview;
+    tile.visible = !!preview && !inspecting.value;
+    reach.value = !error && preview?.kind !== 'vault' && (preview?.showRange || inspecting.value) ? COMBO_RANGE : 0;
     if (!preview) return;
-    radius.value = catalog[preview.id].size / 2;
+    radius.value = catalog[preview.kind].size / 2;
+    plotCenter.value.set(...preview.plot);
     blocked.value = !!error;
     tile.position.set(preview.plot[0], 0.046, preview.plot[1]);
   };

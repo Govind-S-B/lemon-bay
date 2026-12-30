@@ -4,8 +4,8 @@ const hooks = mapThree();
 const T = await import('three');
 const { WebGLRenderer } = await import('../engine.js');
 const { Scatter, Shape, visibleInstances, instanceSheet, visibleMeshes } = await import('../scenery/core.js');
-const { buildTown } = await import('../game/town.js');
-const { newCompany, act, advance, catalog } = await import('../game/economy.js');
+const { buildTown } = await import('../atelier/workshops.js');
+const { newCompany, act, advance, catalog } = await import('../atelier/simulation.js');
 hooks.deregister();
 
 function graphics(mock) {

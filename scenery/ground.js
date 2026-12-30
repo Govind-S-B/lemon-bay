@@ -2,13 +2,13 @@ import { raster } from './raster.js';
 import * as T from 'three';
 import { uplands } from './uplands.js';
 import { cascade } from './ravine.js';
+import { coachRoad } from './road.js';
 import { smooth, mix, noise, random } from './core.js';
 
 export function landscape({ trail, shore, falls }, river = cascade(falls)) {
   const hills = uplands(river, falls);
-  const trailZ = (x) => trail.z + 0.4 * Math.sin((x + 26) * 0.49) + 0.75 * Math.sin((x + 26) * 0.19);
-  const ramp = (x) =>
-    trail.rise * (1.5 * smooth(26, 37, -x) + 1.6 * smooth(38, 48, -x) + 1.25 * smooth(47, 60, -x));
+  const road = coachRoad(trail);
+  const { trailZ, grade: ramp } = road;
   const lane = (z) =>
     -25.28 -
     0.22 * Math.sin(z * 1.3) -
@@ -17,9 +17,10 @@ export function landscape({ trail, shore, falls }, river = cascade(falls)) {
   const branch = (x) => 13.05 + 1.9 * Math.sin((x + 26) * 0.62);
   const path = (x, z, column, side = lane(z)) =>
     Math.min(
-      Math.abs(z - (column ? column.trail : trailZ(x))) + 0.9 * Math.max(0, x + 25.5),
+      road.distance(x, z),
+      Math.abs(z - (column ? column.trail : trailZ(x))) + 0.9 * Math.max(0, x + 29.75),
       Math.abs(x - side) * 2.5 + 0.65 * Math.max(0, Math.abs(z) - 24),
-      Math.abs(z - (column ? column.branch : branch(x))) + 0.9 * Math.max(0, x + 26.5),
+      trail.width * (Math.abs(z - (column ? column.branch : branch(x))) + 0.9 * Math.max(0, x + 26.5)),
     );
   const coast = (x) =>
     25 +
@@ -65,6 +66,10 @@ export function landscape({ trail, shore, falls }, river = cascade(falls)) {
       const ledge = shelf && (column ? column.ramp : ramp(x)) * shelf;
       const floor = bumps + 0.5 * (edge >= 32 ? 1 : smooth(26, 32, edge)) * noise(x * 0.22, z * 0.22);
       y = floor + ledge + hills.relief(x, z);
+      if (x < -25 && Math.abs(z - trail.z) < 14) {
+        const shoulder = Math.min(road.distance(x, z), Math.abs(z - (column ? column.trail : trailZ(x))));
+        y = mix(y, column ? column.ramp : ramp(x), Math.max(road.meadow(x, z), smooth(2.6, 1.22, shoulder)));
+      }
     }
     if (sand > 0) {
       const distance = z - tide;
@@ -100,7 +105,7 @@ export function landscape({ trail, shore, falls }, river = cascade(falls)) {
     const t = 1 - dark / 255;
     return [t, t, t];
   }
-  return { trailZ, ramp, path, lane, coast, ground, hills, shade, contact, terrace, column };
+  return { road, trailZ, ramp, path, lane, coast, ground, hills, shade, contact, terrace, column };
 }
 
 // Small painted tufts between the geometry blades. Shadows and the bright
@@ -129,6 +134,7 @@ export function undergrowth(renderer) {
 const earth = `
 uniform sampler2D blades;
 uniform float pathWidth;
+uniform float meadowZ;
 void main() {
   vec2 p=P.xz;
   vec4 f=noise4(p*.171);
@@ -178,10 +184,15 @@ void main() {
       vec3 moss=mix(vec3(.409,.573,.144),vec3(.548,.681,.213),.47+.77*b.b)+leaves*.435+grainy*.45+mottling;
       vec3 bank=mix(vec3(.509,.451,.391),moss,smoothstep(.44,.83,n.y+.08*g.a));
       meadow=mix(meadow,bank,hill);
-      float track=1.-smoothstep(.38,.8,(1.-C.g)/pathWidth+jitter*1.8);
-      track*=mix(.48,1.,smoothstep(25.45,26.53,-p.x));
+      float dist=(1.-C.g)/pathWidth;
+      float track=1.-smoothstep(.42,.83,dist+jitter*1.03);
+      float rut=1.-smoothstep(.035,.109,abs(dist-.362+jitter*.274));
+      float yard=(1.-smoothstep(7.9,9.5,abs(p.y-meadowZ))) * (1.-smoothstep(29.3,32.3,-p.x));
+      meadow=mix(meadow,vec3(.541,.649,.216)+grainy*.48+leaves*.37+mottling, yard*.78);
+      track*=mix(.64,1.,smoothstep(25.15,26.53,-p.x));
       track=max(track,(1.-smoothstep(.04,.23,abs(edge-25.09+jitter)))*.62);
-      meadow=mix(meadow,dust,track);
+      track*=1.-yard*(.78-.24*rut);
+      meadow=mix(meadow,dust*(1.-.086*rut),track);
     }
     if(beach>0.){
       float shore=C.b*4.-4.;
@@ -209,7 +220,7 @@ export function terrain(group, pal, land, options, share = false) {
     north = Math.min(-24 - track / 0.65, options.trail.z - 1.15 - track);
   const material = pal.paint(
     earth,
-    { blades: pal.blades, pathWidth: { value: options.trail.width / track } },
+    { blades: pal.blades, pathWidth: { value: options.trail.width / track }, meadowZ: { value: land.road.center } },
     // Beyond the last meadow tile the contact multiplier is one.
     // The shoreline distance takes its place in the red channel.
     `if(modelMatrix[3].z>25.) C=vec3(1.,C.g,C.r);

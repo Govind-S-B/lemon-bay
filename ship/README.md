@@ -8,7 +8,7 @@ node ship/pack.mjs . dist --mangle --tuples --mixed-profiles --shader-pool --web
 node dist/play.mjs 4197
 ```
 
-The destination must be new. Open the [village](http://127.0.0.1:4197/#town) or the [gallery](http://127.0.0.1:4197/atelier/). A saved company belongs to the browser, host and port. Use the same origin to retain existing progress. The loopback server ships with the release and has no npm dependencies. It offers Brotli or uncompressed responses, with validators for return visits. Restart the server when replacing a release.
+The destination must be new. Open the [village](http://127.0.0.1:4197/#town), [gallery](http://127.0.0.1:4197/atelier/) or [fitting room](http://127.0.0.1:4197/atelier/wardrobe.html). A saved company belongs to the browser, host and port. Use the same origin to retain existing progress. The loopback server ships with the release and has no npm dependencies. It offers Brotli or uncompressed responses, with validators for return visits. Restart the server when replacing a release.
 
 For a normal HTTP static root add `--plain`. Omit all five optimization flags for the generic bundler. Use `--fast` to skip Terser and reduce compression for local development. Use `--separate-licenses` to retain both font notices separately.
 

@@ -277,3 +277,39 @@ export function backpack(r, chest, who, depth) {
     }
   }
 }
+
+// The messenger's single strap loops around the far shoulder and both
+// ends enter the same satchel. Keep the mail clear of the working hands.
+export function satchel(r, who, { chest }, { w, d, y, fit, tilt }) {
+  const high = who.shoulder;
+  const b = r.bone('Pack', chest, 0, high, -d);
+  const { bag, block } = leatherwork(r, b, -w * 0.51, y + 23, -d - 25, Math.PI + 0.28);
+  bag(0, 0, 0, w * 0.73, 67, 44, who.shoe, who.hide, walnut, true);
+  if (who.role === 'news') {
+    block(0xffeac1, TEXTILE, 0, 63, 3, w * 0.58, 32, 17);
+    block(0x736151, TEXTILE, 0, 83, 19, w * 0.43, 4, 3);
+  }
+  for (const side of both) {
+    r.patch(
+      chest,
+      walnut,
+      LEATHER,
+      6,
+      23,
+      (u, t) => {
+        const x = w * (-0.94 + 1.49 * t) + (u - 0.5) * 32,
+          h = y + 9 + (high + 44 - y) * t;
+        const tuck = side < 0 ? 18 * (1 - smooth(0.134, 0.39, t)) : 0;
+        return [
+          x,
+          h,
+          fit(x, h, side) + side * (9 + 2.4 * Math.sin(Math.PI * u) + tuck),
+          0.94 - 0.17 * Math.abs(u * 2 - 1) ** 4,
+          tilt(h),
+        ];
+      },
+      false,
+      side < 0,
+    );
+  }
+}

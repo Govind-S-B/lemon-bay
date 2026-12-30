@@ -156,7 +156,7 @@ const enamel =
     bool glove=type>12.5&&type<13.5;
     bool canvas=type>13.5&&type<14.5;
     bool stone=type>14.5&&type<15.5;
-    bool actor=mould.w>5.5;
+    bool actor=mould.w>8.5;
     if(leaf)n=normalize(vec3(n.x*.62,.49+.51*abs(n.y),n.z*.62));
     vec3 l=normalize(vec3(sun.x,1.,sun.y));
     float wrap=clamp(.269+.803*dot(n,l),0.,1.);
@@ -389,11 +389,18 @@ export function workshopLight(palette) {
     depthWrite: false,
   });
 
+  // The west meadow has short grass above the wheel tracks. Move only
+  // the shadow's depth forward over the grass, keeping its footprint.
   const lawn = new T.Mesh(
-    new T.PlaneGeometry(1, 1),
+    new T.PlaneGeometry(1, 1, 32, 1),
     new T.ShaderMaterial({
       vertexShader: `varying vec3 P;
-        void main(){vec4 p=modelMatrix*vec4(position,1.);P=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
+        void main(){
+          vec4 p=modelMatrix*vec4(position,1.);
+          P=p.xyz;
+          gl_Position=projectionMatrix*viewMatrix*p;
+          gl_Position.z+=projectionMatrix[2][2]*.18*(1.-smoothstep(-25.,-22.,p.x));
+        }`,
       fragmentShader:
         groundShadow +
         `
@@ -402,7 +409,8 @@ export function workshopLight(palette) {
         void main(){
           vec2 p=(P.xz-groundField.xy)*groundField.z;
           float strength=max(abs(p.x),abs(p.y))<.994?texture2D(floorMap,.5+p*vec2(.5,-.5)).r:ground();
-          gl_FragColor=vec4(.094,.054,.086,strength);
+          // Crossfade to the moving road shadows at the west map edge.
+          gl_FragColor=vec4(.094,.054,.086,strength*smoothstep(-28.,-26.75,P.x));
         }`,
       uniforms: { ...uniforms, groundField, floorMap },
       ...groundDecal,

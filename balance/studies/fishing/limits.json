@@ -1,0 +1,177 @@
+{
+  "total": {
+    "paid": 123,
+    "maxOpportunities": 877,
+    "expectedFirst": 3.916125,
+    "extraHighWater": 3.52003125,
+    "extraContinued": 1.813875,
+    "to40": 267643197100000,
+    "staff": 15346934,
+    "allLegend": {
+      "attempts": 288479.2594,
+      "cashBeforeDiscounts": 1275520024000,
+      "daysAt5s": 16.69440159
+    },
+    "allTop": {
+      "attempts": 29028105.93,
+      "cashBeforeDiscounts": 127563219400000,
+      "daysAt5s": 1679.867241
+    }
+  },
+  "series": [
+    {
+      "kind": "press",
+      "n": 33,
+      "maximum": 194,
+      "old": 1.340625,
+      "highWaterExtraBound": 0.7875,
+      "continuousExtraBound": 0.159375,
+      "floor": 0.0046875,
+      "price": 361,
+      "cashPerSuccess": 77013.33333,
+      "to40": 304792551,
+      "allLegend": {
+        "attempts": 6780,
+        "cash": 937411.898,
+        "daysAt5s": 0.3923611111
+      },
+      "allTop": {
+        "attempts": 703740,
+        "cash": 93908030.03,
+        "daysAt5s": 40.72569444
+      }
+    },
+    {
+      "kind": "news",
+      "n": 22,
+      "maximum": 195,
+      "old": 1.04625,
+      "highWaterExtraBound": 0.87328125,
+      "continuousExtraBound": 0.30375,
+      "floor": 0.00421875,
+      "price": 1520,
+      "cashPerSuccess": 360296.2963,
+      "to40": 1447764539,
+      "allLegend": {
+        "attempts": 4954.814815,
+        "cash": 3080529.064,
+        "daysAt5s": 0.2867369684
+      },
+      "allTop": {
+        "attempts": 521221.4815,
+        "cash": 309487534,
+        "daysAt5s": 30.16328018
+      }
+    },
+    {
+      "kind": "pizza",
+      "n": 8,
+      "maximum": 120,
+      "old": 0.48,
+      "highWaterExtraBound": 0.945,
+      "continuousExtraBound": 0.72,
+      "floor": 0.00375,
+      "price": 1571,
+      "cashPerSuccess": 418933.3333,
+      "to40": 8191299259,
+      "allLegend": {
+        "attempts": 1873.333498,
+        "cash": 1638935.468,
+        "daysAt5s": 0.1084105034
+      },
+      "allTop": {
+        "attempts": 213073.3333,
+        "cash": 171958942.6,
+        "daysAt5s": 12.33063272
+      }
+    },
+    {
+      "kind": "coffee",
+      "n": 21,
+      "maximum": 120,
+      "old": 0.800625,
+      "highWaterExtraBound": 0.44625,
+      "continuousExtraBound": 0.249375,
+      "floor": 0.00328125,
+      "price": 46500,
+      "cashPerSuccess": 14171428.57,
+      "to40": 45718879490,
+      "allLegend": {
+        "attempts": 6140,
+        "cash": 116661756.6,
+        "daysAt5s": 0.3553240741
+      },
+      "allTop": {
+        "attempts": 639740,
+        "cash": 11711609380,
+        "daysAt5s": 37.02199074
+      }
+    },
+    {
+      "kind": "market",
+      "n": 7,
+      "maximum": 120,
+      "old": 0.1575,
+      "highWaterExtraBound": 0.376875,
+      "continuousExtraBound": 0.2925,
+      "floor": 0.00140625,
+      "price": 44640,
+      "cashPerSuccess": 31744000,
+      "to40": 274313276900,
+      "allLegend": {
+        "attempts": 4717.777781,
+        "cash": 117557277.6,
+        "daysAt5s": 0.2730195475
+      },
+      "allTop": {
+        "attempts": 497517.7778,
+        "cash": 12004058400,
+        "daysAt5s": 28.79153807
+      }
+    },
+    {
+      "kind": "factory",
+      "n": 9,
+      "maximum": 64,
+      "old": 0.0675,
+      "highWaterExtraBound": 0.084375,
+      "continuousExtraBound": 0.0825,
+      "floor": 0.00046875,
+      "price": 405440,
+      "cashPerSuccess": 864938666.7,
+      "to40": 1657309381000,
+      "allLegend": {
+        "attempts": 18940,
+        "cash": 3812815290,
+        "daysAt5s": 1.096064815
+      },
+      "allTop": {
+        "attempts": 1919740,
+        "cash": 382756636700,
+        "daysAt5s": 111.0960648
+      }
+    },
+    {
+      "kind": "tower",
+      "n": 23,
+      "maximum": 64,
+      "old": 0.023625,
+      "highWaterExtraBound": 0.00675,
+      "continuousExtraBound": 0.006375,
+      "floor": 0.00009375,
+      "price": 13373600,
+      "cashPerSuccess": 142651733300,
+      "to40": 10858233880000,
+      "allLegend": {
+        "attempts": 245073.3333,
+        "cash": 1271467332000,
+        "daysAt5s": 14.18248457
+      },
+      "allTop": {
+        "attempts": 24533073.33,
+        "cash": 127156171800000,
+        "daysAt5s": 1419.73804
+      }
+    }
+  ]
+}

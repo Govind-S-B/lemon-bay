@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="theme-color" content="#faf6ec" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Fitting room · Lemon Bay</title>
+    <link rel="icon" href="../game/crest.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./wardrobe.css" />
+    <script type="importmap">
+      { "imports": { "three": "../vendor/three.module.js" } }
+    </script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="../game/crest.svg" width="42" height="46" alt="" /><span>Lemon Bay</span>
+        <h1>Fitting room</h1>
+      </div>
+      <nav aria-label="Group">
+        <button id="locals" aria-pressed="true">Villagers</button>
+        <button id="staff" aria-pressed="false">Employees</button>
+      </nav>
+    </header>
+    <main>
+      <section class="preview" aria-label="Character preview">
+        <div id="stage">
+          <svg class="landscape" viewBox="0 0 540 490" preserveAspectRatio="none" aria-hidden="true">
+            <g fill="#fff" opacity=".65">
+              <path d="M-20 143h123c18 0 21-17 5-23-6-3-15-3-23-2-7-23-41-26-54-7-18-6-30 1-35 16Z" />
+              <path d="M400 174h165v-54q-32-10-49 10c-24-22-64-8-66 17-18-3-25 1-32 11-20-2-34 16-18 16" />
+            </g>
+            <path fill="#a9cebd" d="M0 280Q92 208 194 289Q322 333 430 264Q493 216 540 247V490H0Z" />
+            <path fill="#97c297" d="M0 257Q66 241 178 315C243 363 445 318 540 273V490H0Z" />
+            <path fill="#bad695" d="M0 296Q269 376 540 291V490H0Z" />
+            <path fill="#d5e4a2" d="M0 333Q335 288 540 349V490H0Z" />
+            <ellipse cx="270" cy="431" rx="372" ry="81" fill="#ecedba" />
+          </svg>
+          <div class="caption" aria-live="polite">
+            <h2 id="name"></h2>
+            <span id="wearing"></span>
+          </div>
+          <div class="tools">
+            <button id="zoom" aria-label="Close-up" aria-pressed="false" title="Close-up">
+              <svg viewBox="0 0 24 24">
+                <circle cx="10.5" cy="10.5" r="7.5" />
+                <path d="m16 16 5 5M7.5 10.5h6" />
+                <path class="plus" d="M10.5 7.5v6" />
+              </svg>
+            </button>
+            <button id="reset" title="Reset view" aria-label="Reset view">
+              <svg viewBox="0 0 24 24"><path d="M3.5 10a8.5 8.5 0 1 1 1.9 7M3.5 4v6h6" /></svg>
+            </button>
+          </div>
+          <noscript>This preview needs JavaScript.</noscript>
+        </div>
+        <div class="controls">
+          <span
+            ><svg viewBox="0 0 24 24">
+              <path d="M8 6c-4 1-6 2.8-6 5s3.2 4.5 10 4.5c5.5 0 10-2 10-4.5 0-2-2.4-4-6-5M8 12l4 3.5L8 19" />
+            </svg>
+            Drag to turn</span
+          >
+          <button id="greet">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M6 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v6c0 10-9 10-13 4l-3-4c-1-2 1-3 2-2l2 2M1 8q0-3 2-5m18 5q2 3 1 6"
+              /></svg
+            >Greet
+          </button>
+          <button id="turn" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M14 4a8 8 0 1 0 6 8M14 4l1 5m-1-5-5 2" /></svg>Spin
+          </button>
+          <button id="walk" aria-pressed="false">
+            <svg viewBox="0 0 24 24">
+              <circle fill="currentColor" stroke="none" cx="14.5" cy="3.1" r="2.2" />
+              <path d="m4 12 3-4 5-1-2 7 4 2 2 5M12 7l4 4 4 1M9 17l-4 4" /></svg
+            >Walk
+          </button>
+        </div>
+      </section>
+      <section class="roster" aria-labelledby="roster-heading">
+        <div class="bar">
+          <h2 id="roster-heading">Choose a villager</h2>
+          <div id="pager" hidden>
+            <button id="prev" aria-label="Previous group">
+              <svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></svg>
+            </button>
+            <span id="page"></span>
+            <button id="next" aria-label="Next group">
+              <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
+            </button>
+          </div>
+        </div>
+        <div class="grid" id="people"></div>
+      </section>
+      <section class="outfits" aria-labelledby="outfit-heading">
+        <h2 id="outfit-heading">Try an outfit</h2>
+        <div class="grid" id="outfits"></div>
+      </section>
+    </main>
+    <script src="./wardrobe.js" type="module"></script>
+  </body>
+</html>

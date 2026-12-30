@@ -16,7 +16,7 @@ const walkStyle = {
 // One cycle is two steps. The planted sole moves backwards by the exact
 // distance travelled along the path, heel first. During recovery the toe
 // trails the knee and the ankle passes under the hip before touching down.
-function step({ s, thigh, shin, foot, sole }, bodyY, walk, stride, length, who, shift) {
+function step({ s, thigh, shin, foot, sole }, bodyY, walk, stride, length, who, shift, liftHeight) {
   const u = (((stride / TAU + (s === 1 ? 0.5 : 0)) % 1) + 1) % 1;
   const start = 0.462;
   const advance = Math.max(0, (u - start) / (1 - start));
@@ -28,7 +28,7 @@ function step({ s, thigh, shin, foot, sole }, bodyY, walk, stride, length, who, 
     walk *
     (0.805 * lift * (1 - smooth(0.251, 0.826, advance)) -
       0.283 * smooth(0.71, 0.939, advance) * (1 - smooth(0.934, 1, advance)));
-  const drop = walk * (lift * walkStyle[who.id].lift + Math.abs(pitch) * 0.041);
+  const drop = walk * (lift * liftHeight + Math.abs(pitch) * 0.041);
   sole.set(s * who.stance * 0.001 + shift, z + 0.029, drop);
   const d = bodyY - who.boot * 0.001 - drop;
   const swing = -Math.atan2(z, d);
@@ -36,6 +36,22 @@ function step({ s, thigh, shin, foot, sole }, bodyY, walk, stride, length, who, 
   thigh.rotation.set(swing - bend, 0, 0.012 * s * walk);
   shin.rotation.x = 2 * bend;
   foot.rotation.set(-swing - bend + pitch, s * (0.088 - 0.049 * walk), -0.012 * s * walk);
+}
+
+export function actorDetail(renderer, _scene, camera, geometry, pass) {
+  const expression = pass.uniforms?.expression;
+  // The shadow cameras cover under 30 texels per cell. The color pass
+  // restores the original topology for a close follow or a large canvas.
+  if (geometry && camera) {
+    const { skyRange, villageRange, mapRange } = geometry.userData;
+    const pixels = (renderer?.domElement?.height || 1080) / (camera.top - camera.bottom);
+    let range = mapRange;
+    if (expression) {
+      if (camera.top <= 4 || pixels >= 105) range = skyRange;
+      else if (pixels >= 32) range = villageRange;
+    }
+    geometry.setDrawRange(range.start, range.count);
+  }
 }
 
 export function performanceFor(who, mesh, limbs, goods) {
@@ -50,8 +66,12 @@ export function performanceFor(who, mesh, limbs, goods) {
   const brim = vec();
   const miller = id === 'mine',
     runner = id === 'press',
-    keeper = id === 'moss';
-  const style = walkStyle[id];
+    keeper = id === 'moss' && !who.dress && !who.role;
+  const style = who.motion ? { ...walkStyle[id], ...who.motion } : walkStyle[id];
+  const captain = who.dress === 'mariner',
+    spectacles = who.dress === 'tweed';
+  const bothHands = who.dress === 'dungarees',
+    curtsy = who.dress === 'meadow';
   // Keep each character's original glance and blink rhythm independent
   // of arm length. The last pair sets how close each hand rests to the belt.
   const [salutation, phase, leftRest, rightRest] = {
@@ -63,6 +83,7 @@ export function performanceFor(who, mesh, limbs, goods) {
     june: [7.98, 126.29, 0, 0],
     kit: [14.3, 122.64, 0, 0],
   }[id];
+  const tempo = style.tempo ?? salutation;
   const hair = bone('Plait') || bone('Ponytail'),
     ribbon = bone('Ribbon'),
     knot = bone('Knot');
@@ -73,6 +94,7 @@ export function performanceFor(who, mesh, limbs, goods) {
   const restingX = head.position.x;
   const base = head.position.y;
   const lens = who.pitch;
+  const skirt = ['raincoat', 'meadow', 'petal'].includes(who.dress);
   const folds = [bone('Fold -1'), bone('Fold 1')];
   // Each actor sets its own marks before drawing the shared material.
   let glanceX = 0,
@@ -80,19 +102,8 @@ export function performanceFor(who, mesh, limbs, goods) {
     closure = 0,
     lift = 0;
   mesh.onBeforeRender = (renderer, _scene, camera, geometry, pass) => {
+    actorDetail(renderer, _scene, camera, geometry, pass);
     const expression = pass.uniforms?.expression;
-    // The shadow cameras cover under 30 texels per cell. The color pass
-    // restores the original topology for a close follow or a large canvas.
-    if (geometry && camera) {
-      const { skyRange, villageRange, mapRange } = geometry.userData;
-      const pixels = (renderer?.domElement?.height || 1080) / (camera.top - camera.bottom);
-      let range = mapRange;
-      if (expression) {
-        if (camera.top <= 4 || pixels >= 105) range = skyRange;
-        else if (pixels >= 32) range = villageRange;
-      }
-      geometry.setDrawRange(range.start, range.count);
-    }
     if (!expression) return;
     expression.value.set(glanceX, glanceY, closure, lift);
   };
@@ -110,12 +121,13 @@ export function performanceFor(who, mesh, limbs, goods) {
       settle = 1,
       attention = 0,
       cheer = 0,
+      seated = 0,
     } = {},
   ) => {
     const breath = Math.sin(t * 2.79 + 0.414);
-    const beat = Math.sin(t * salutation);
+    const beat = Math.sin(t * tempo);
     const dip = attention * (0.49 + 0.49 * Math.sin(4.21 * t));
-    if (id === 'june') bow += 0.206 * dip;
+    if (id === 'june') bow += (curtsy ? 0.39 : 0.206) * dip;
     if (id === 'kit') bow += 0.094 * attention * (1 - beat * 0.634);
     if (cap) cap.rotation.x = -0.125 * wave * dip;
     const pendulum = walk * Math.cos(stride - 0.087);
@@ -161,7 +173,7 @@ export function performanceFor(who, mesh, limbs, goods) {
         (miller ? 0.054 : -0.021) * weight -
         0.85 * tilt * free -
         laugh -
-        (keeper ? -0.057 : 0.263) * attention,
+        (keeper || captain ? -0.057 : spectacles ? 0.153 : 0.263) * attention,
       look + 0.64 * style.twist * pendulum - 0.155 * idle * Math.sin(phase) - 0.107 * weight + 0.124 * wave,
       0.048 * sway - 0.096 * idle * Math.cos(phase) - 1.41 * heave - (keeper ? 0.279 : 0.112) * wave,
       'YXZ',
@@ -204,17 +216,22 @@ export function performanceFor(who, mesh, limbs, goods) {
     const blink = smooth(3.291, 3.37, reset) * (1 - smooth(3.386, 3.478, reset));
     closure = Math.max(cheer, blink * (1 - smooth(0.45, 0.89, attention)));
     lift = cheer;
-    const waveSide = carry > 0.5 && (miller || id === 'drill') ? -1 : 1;
+    const waveSide = style.left || (carry > 0.5 && (miller || id === 'drill')) ? -1 : 1;
     for (const part of limbs) {
       const { s, arm, elbow, wrist, fingers, tips, thumb } = part;
-      step(part, y, walk, stride, perStride, who, hips.position.x);
+      step(part, y, walk, stride, perStride, who, hips.position.x, style.lift);
+      if (seated) {
+        part.thigh.rotation.x = mix(part.thigh.rotation.x, -1.47, seated);
+        part.shin.rotation.x = mix(part.shin.rotation.x, 1.36, seated);
+        part.foot.rotation.x = mix(part.foot.rotation.x, 0.15, seated);
+      }
       // Drive the cloth from the leading knee, before it meets the panel.
       const fold = folds[s < 0 ? 0 : 1];
       const advance = smooth(0.388, 1.119, -part.thigh.rotation.x);
-      fold.position.z = 0.063 * advance;
+      fold.position.z = (skirt ? 0.106 : 0.063) * advance;
       fold.position.y = 0.011 * advance;
       fold.rotation.x = -0.066 * advance;
-      const hello = s === waveSide ? wave : 0;
+      const hello = s === waveSide || bothHands || curtsy ? wave : 0;
       const swing = -s * pendulum;
       const running = hurry * (runner ? 1 : 0.513);
       const curl = runner ? mix(-0.46, style.elbow, running) : style.elbow;
@@ -227,26 +244,38 @@ export function performanceFor(who, mesh, limbs, goods) {
       );
       elbow.rotation.set(mix(-0.207, curl, walk) + roll * swing, 0.024 * s, s * 0.038);
       const support = runner && s < 0 ? carry : 0;
-      const open = hello * (keeper ? 0.33 : 1) + 0.819 * support;
-      const relax = Math.min(1, open + clap + 0.148 * idle + 0.085 * walk * (1 - carry));
+      const open = hello * (keeper || spectacles ? 0.33 : 1) + 0.819 * support;
+      const relax = Math.min(1, open + clap + 0.49 * seated + 0.148 * idle + 0.085 * walk * (1 - carry));
       fingers.rotation.z = s * mix(-1.064, -0.037, relax);
       tips.rotation.z = s * mix(-1.367, -0.052, relax);
       thumb.rotation.x = -0.617 * open - 0.292 * clap;
       tips.scale.z = 1 + 0.141 * open;
-      wrist.rotation.set(0.117 * swing, 0.126 * s, 0.141 * hello * Math.cos(t * salutation));
+      wrist.rotation.set(0.117 * swing, 0.126 * s, 0.141 * hello * Math.cos(t * tempo));
 
       // Moss steadies the left shoulder strap while he tips his cap.
       if (keeper && s === -1) grip(part, -0.103, 0.137 + 0.006 * breath, 0.143, 0.986 * (1 - clap));
-      const rest = s < 0 ? leftRest : rightRest;
-      if (rest && idle) {
+      const rest = s < 0 ? leftRest : (style.rest ?? rightRest);
+      const relaxed = idle + (style.rest ? wave : 0);
+      if (rest && relaxed) {
         const waist = (who.spread + 26) * 0.001;
-        grip(part, s * waist, 0.037 + 0.012 * ease, 0.079, rest * idle);
+        grip(part, s * waist, 0.037 + 0.012 * ease, 0.079, rest * relaxed);
       }
 
-      if (hello && keeper) {
-        brim.set(0.167, 0.156, 0.136).applyQuaternion(head.quaternion).add(head.position);
+      // Seated passengers rest their hands on their knees, clear of the cushion.
+      if (seated) grip(part, s * 0.09, 0.067, 0.153, seated);
+
+      if (hello && (keeper || captain || spectacles)) {
+        // Track the moving cap or temple in chest space, including the
+        // nod. A hand reaching for spectacles should stop below the brim.
+        if (captain) brim.set(0.144, 0.169, 0.184);
+        else if (spectacles) brim.set(0.145, 0.116 + 0.019 * dip, 0.175);
+        else brim.set(0.167, 0.156, 0.136);
+        brim.applyQuaternion(head.quaternion).add(head.position);
         grip(part, brim.x, brim.y, brim.z, hello);
+      } else if (hello && curtsy) {
+        grip(part, s * 0.029, 0.14, 0.163, hello);
       } else if (hello) {
+        const flutter = bothHands && s < 0 ? Math.sin(t * tempo + 1.84) : beat;
         wrist.rotation.x += 0.254 * hello;
         wrist.rotation.y += s * hello * 1.478;
         arm.rotation.set(
@@ -254,7 +283,7 @@ export function performanceFor(who, mesh, limbs, goods) {
           s * 0.083,
           mix(
             arm.rotation.z,
-            s * ((id === 'kit' ? 2.068 : id === 'june' ? 1.318 : 1.741) + 0.074 * beat),
+            s * ((id === 'kit' ? 2.068 : id === 'june' ? 1.318 : 1.741) + 0.074 * flutter),
             hello,
           ),
           'ZXY',
@@ -264,7 +293,7 @@ export function performanceFor(who, mesh, limbs, goods) {
           s * 0.111,
           mix(
             elbow.rotation.z,
-            s * ((id === 'kit' ? 1.111 : id === 'june' ? 1.791 : 1.301) + 0.313 * beat),
+            s * ((bothHands ? 0.88 : id === 'kit' ? 1.111 : id === 'june' ? 1.791 : 1.301) + 0.313 * flutter),
             hello,
           ),
         );

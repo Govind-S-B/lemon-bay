@@ -93,6 +93,7 @@ export function buildScenery(scene, renderer, options = settings, pal = palette(
   const bedDepth = stream(water, pal, river, options.falls);
   return {
     light: { ...pal.uniforms, blades: pal.blades },
+    road: land.road,
     water,
     bedDepth,
     cull(frustum) {

@@ -1,0 +1,1841 @@
+{
+  "trials": 6144,
+  "budgets": [
+    25000000,
+    100000000,
+    1000000000,
+    3000000000,
+    100000000000,
+    1000000000000000
+  ],
+  "pure": [
+    {
+      "budget": 25000000,
+      "spent": 23401212,
+      "towers": 6,
+      "countsByLevel": {
+        "5": 6
+      },
+      "rate": 347368.42,
+      "upperBound": 362766.65,
+      "noLegendary": 0.99401498
+    },
+    {
+      "budget": 100000000,
+      "spent": 99793219,
+      "towers": 12,
+      "countsByLevel": {
+        "6": 11,
+        "10": 1
+      },
+      "rate": 1065490.2,
+      "upperBound": 1071912.2,
+      "noLegendary": 0.98905508
+    },
+    {
+      "budget": 1000000000,
+      "spent": 998926190,
+      "towers": 30,
+      "countsByLevel": {
+        "6": 1,
+        "10": 29
+      },
+      "rate": 7579215.7,
+      "upperBound": 7593213.1,
+      "noLegendary": 0.98264578
+    },
+    {
+      "budget": 3000000000,
+      "spent": 2989665400,
+      "towers": 46,
+      "countsByLevel": {
+        "10": 41,
+        "15": 5
+      },
+      "rate": 15011765,
+      "upperBound": 15066821,
+      "noLegendary": 0.98105019
+    },
+    {
+      "budget": 100000000000,
+      "spent": 99983445000,
+      "towers": 64,
+      "countsByLevel": {
+        "15": 15,
+        "20": 49
+      },
+      "rate": 136400000,
+      "upperBound": 136415860,
+      "noLegendary": 0.9799471
+    },
+    {
+      "budget": 1000000000000000,
+      "spent": 694929120000000,
+      "towers": 64,
+      "countsByLevel": {
+        "40": 64
+      },
+      "rate": 7208960000,
+      "upperBound": 7208960000,
+      "noLegendary": 0.9799471
+    }
+  ],
+  "saved": [
+    {
+      "id": "frontier-46",
+      "counts": {
+        "press": 7,
+        "news": 9,
+        "pizza": 10,
+        "coffee": 6,
+        "market": 7,
+        "factory": 5,
+        "tower": 46
+      },
+      "gross": 847587480,
+      "firstNonTower": [
+        0.75455729,
+        0.9983724
+      ],
+      "changedKind": 0.27408854,
+      "budgets": [
+        {
+          "budget": 1000000000,
+          "normal": {
+            "rate": 36930441,
+            "median95": [
+              36797513,
+              37052974
+            ],
+            "upper": 37247125,
+            "shopRevenue": 0.0019359142,
+            "factoryRevenue": 0.00090204597,
+            "shopInvestment": 0.0065969511,
+            "shopMajority": 0,
+            "topShop": 0.0016276042
+          },
+          "shared": {
+            "rate": 39588253,
+            "median95": [
+              39441533,
+              39759774
+            ],
+            "upper": 39736591,
+            "shopRevenue": 0.13609458,
+            "factoryRevenue": 0.086454583,
+            "shopInvestment": 0.13852418,
+            "shopMajority": 0.040201823,
+            "topShop": 0.16292318
+          },
+          "pairedGain": 1.0538957,
+          "pairedLower": 1.0420898,
+          "pairedUpper": 1.0585177
+        },
+        {
+          "budget": 3000000000,
+          "normal": {
+            "rate": 155681320,
+            "median95": [
+              155236150,
+              156037570
+            ],
+            "upper": 157606340,
+            "shopRevenue": 0.0019114818,
+            "factoryRevenue": 0.00092364163,
+            "shopInvestment": 0.0055027928,
+            "shopMajority": 0,
+            "topShop": 0.0009765625
+          },
+          "shared": {
+            "rate": 165514460,
+            "median95": [
+              165131470,
+              166026730
+            ],
+            "upper": 166910640,
+            "shopRevenue": 0.1114695,
+            "factoryRevenue": 0.07417534,
+            "shopInvestment": 0.11528421,
+            "shopMajority": 0.013020833,
+            "topShop": 0.1546224
+          },
+          "pairedGain": 1.0507279,
+          "pairedLower": 1.0387527,
+          "pairedUpper": 1.0600244
+        },
+        {
+          "budget": 100000000000,
+          "normal": {
+            "rate": 1001134900,
+            "median95": [
+              998200460,
+              1004772900
+            ],
+            "upper": 1014023500,
+            "shopRevenue": 0.0034667476,
+            "factoryRevenue": 0.0018512491,
+            "shopInvestment": 0.011479888,
+            "shopMajority": 0,
+            "topShop": 0.00065104167
+          },
+          "shared": {
+            "rate": 1076038200,
+            "median95": [
+              1072494300,
+              1079467500
+            ],
+            "upper": 1082700800,
+            "shopRevenue": 0.13493168,
+            "factoryRevenue": 0.092537111,
+            "shopInvestment": 0.16675013,
+            "shopMajority": 0.015299479,
+            "topShop": 0.097167969
+          },
+          "pairedGain": 1.0620337,
+          "pairedLower": 1.0479894,
+          "pairedUpper": 1.0689217
+        },
+        {
+          "budget": 1000000000000000,
+          "normal": {
+            "rate": 31263912000,
+            "median95": [
+              31162859000,
+              31455418000
+            ],
+            "upper": 31263912000,
+            "shopRevenue": 0.0059736201,
+            "factoryRevenue": 0.0045015914,
+            "shopInvestment": 0.023112501,
+            "shopMajority": 0,
+            "topShop": 0.00016276042
+          },
+          "shared": {
+            "rate": 33298650000,
+            "median95": [
+              33128417000,
+              33436868000
+            ],
+            "upper": 33298650000,
+            "shopRevenue": 0.062715709,
+            "factoryRevenue": 0.047435544,
+            "shopInvestment": 0.023112501,
+            "shopMajority": 0.00016276042,
+            "topShop": 0.02750651
+          },
+          "pairedGain": 1.0605309,
+          "pairedLower": 1.0605309,
+          "pairedUpper": 1.0605309
+        }
+      ]
+    },
+    {
+      "id": "frontier-47",
+      "counts": {
+        "press": 7,
+        "news": 9,
+        "pizza": 8,
+        "coffee": 7,
+        "market": 6,
+        "factory": 5,
+        "tower": 47
+      },
+      "gross": 899892510,
+      "firstNonTower": [
+        0.72705078,
+        0.99625651
+      ],
+      "changedKind": 0.29427083,
+      "budgets": [
+        {
+          "budget": 1000000000,
+          "normal": {
+            "rate": 29566397,
+            "median95": [
+              29411217,
+              29703082
+            ],
+            "upper": 29806092,
+            "shopRevenue": 0.0017570765,
+            "factoryRevenue": 0.00067558862,
+            "shopInvestment": 0.006640736,
+            "shopMajority": 0,
+            "topShop": 0.00032552083
+          },
+          "shared": {
+            "rate": 31702040,
+            "median95": [
+              31541801,
+              31859439
+            ],
+            "upper": 31813668,
+            "shopRevenue": 0.14260599,
+            "factoryRevenue": 0.085609923,
+            "shopInvestment": 0.15483345,
+            "shopMajority": 0.048177083,
+            "topShop": 0.12044271
+          },
+          "pairedGain": 1.0499497,
+          "pairedLower": 1.0392403,
+          "pairedUpper": 1.0543568
+        },
+        {
+          "budget": 3000000000,
+          "normal": {
+            "rate": 151934430,
+            "median95": [
+              151520410,
+              152396780
+            ],
+            "upper": 153713460,
+            "shopRevenue": 0.0014043465,
+            "factoryRevenue": 0.00056742999,
+            "shopInvestment": 0.0039756009,
+            "shopMajority": 0,
+            "topShop": 0.00048828125
+          },
+          "shared": {
+            "rate": 160585640,
+            "median95": [
+              160166790,
+              161024910
+            ],
+            "upper": 161751810,
+            "shopRevenue": 0.10581549,
+            "factoryRevenue": 0.070938403,
+            "shopInvestment": 0.11296213,
+            "shopMajority": 0.01155599,
+            "topShop": 0.1319987
+          },
+          "pairedGain": 1.0454394,
+          "pairedLower": 1.0329868,
+          "pairedUpper": 1.0539238
+        },
+        {
+          "budget": 100000000000,
+          "normal": {
+            "rate": 994933950,
+            "median95": [
+              992178910,
+              998379310
+            ],
+            "upper": 1006141300,
+            "shopRevenue": 0.0027166513,
+            "factoryRevenue": 0.0013570792,
+            "shopInvestment": 0.0083911664,
+            "shopMajority": 0,
+            "topShop": 0.00032552083
+          },
+          "shared": {
+            "rate": 1060062300,
+            "median95": [
+              1057169100,
+              1063447100
+            ],
+            "upper": 1064045400,
+            "shopRevenue": 0.12168119,
+            "factoryRevenue": 0.08346155,
+            "shopInvestment": 0.15827618,
+            "shopMajority": 0.011067708,
+            "topShop": 0.060872396
+          },
+          "pairedGain": 1.0558111,
+          "pairedLower": 1.0418444,
+          "pairedUpper": 1.0608409
+        },
+        {
+          "budget": 1000000000000000,
+          "normal": {
+            "rate": 31345881000,
+            "median95": [
+              31198218000,
+              31518635000
+            ],
+            "upper": 31345881000,
+            "shopRevenue": 0.0054849991,
+            "factoryRevenue": 0.0041975423,
+            "shopInvestment": 0.022407409,
+            "shopMajority": 0,
+            "topShop": 0.00016276042
+          },
+          "shared": {
+            "rate": 33172422000,
+            "median95": [
+              33005865000,
+              33337277000
+            ],
+            "upper": 33172422000,
+            "shopRevenue": 0.058027384,
+            "factoryRevenue": 0.044360459,
+            "shopInvestment": 0.022407409,
+            "shopMajority": 0,
+            "topShop": 0.020833333
+          },
+          "pairedGain": 1.0558333,
+          "pairedLower": 1.0558333,
+          "pairedUpper": 1.0558333
+        }
+      ]
+    },
+    {
+      "id": "frontier-49",
+      "counts": {
+        "press": 8,
+        "news": 8,
+        "pizza": 9,
+        "coffee": 6,
+        "market": 7,
+        "factory": 4,
+        "tower": 49
+      },
+      "gross": 1010878800,
+      "firstNonTower": [
+        0.73177083,
+        0.99658203
+      ],
+      "changedKind": 0.30045573,
+      "budgets": [
+        {
+          "budget": 3000000000,
+          "normal": {
+            "rate": 145244620,
+            "median95": [
+              144912710,
+              145601640
+            ],
+            "upper": 146788280,
+            "shopRevenue": 0.0013113399,
+            "factoryRevenue": 0.00048611674,
+            "shopInvestment": 0.0035238886,
+            "shopMajority": 0,
+            "topShop": 0.00016276042
+          },
+          "shared": {
+            "rate": 153421220,
+            "median95": [
+              152994530,
+              153834460
+            ],
+            "upper": 154530510,
+            "shopRevenue": 0.10061365,
+            "factoryRevenue": 0.064678817,
+            "shopInvestment": 0.10457379,
+            "shopMajority": 0.012044271,
+            "topShop": 0.13264974
+          },
+          "pairedGain": 1.0427848,
+          "pairedLower": 1.0328328,
+          "pairedUpper": 1.05362
+        },
+        {
+          "budget": 100000000000,
+          "normal": {
+            "rate": 983210020,
+            "median95": [
+              980315100,
+              986687590
+            ],
+            "upper": 993186710,
+            "shopRevenue": 0.0022408064,
+            "factoryRevenue": 0.00098589625,
+            "shopInvestment": 0.0054409575,
+            "shopMajority": 0,
+            "topShop": 0
+          },
+          "shared": {
+            "rate": 1044657400,
+            "median95": [
+              1041919100,
+              1047858200
+            ],
+            "upper": 1049892800,
+            "shopRevenue": 0.11559647,
+            "factoryRevenue": 0.077681407,
+            "shopInvestment": 0.14094592,
+            "shopMajority": 0.0087890625,
+            "topShop": 0.066894531
+          },
+          "pairedGain": 1.0509531,
+          "pairedLower": 1.0407423,
+          "pairedUpper": 1.0577165
+        },
+        {
+          "budget": 1000000000000000,
+          "normal": {
+            "rate": 31316503000,
+            "median95": [
+              31186682000,
+              31492891000
+            ],
+            "upper": 31316503000,
+            "shopRevenue": 0.004943592,
+            "factoryRevenue": 0.0035583614,
+            "shopInvestment": 0.018292979,
+            "shopMajority": 0,
+            "topShop": 0
+          },
+          "shared": {
+            "rate": 32988898000,
+            "median95": [
+              32831810000,
+              33142434000
+            ],
+            "upper": 32988898000,
+            "shopRevenue": 0.052991021,
+            "factoryRevenue": 0.03846515,
+            "shopInvestment": 0.018292979,
+            "shopMajority": 0,
+            "topShop": 0.022298177
+          },
+          "pairedGain": 1.0507449,
+          "pairedLower": 1.0507449,
+          "pairedUpper": 1.0507449
+        }
+      ]
+    },
+    {
+      "id": "frontier-64",
+      "counts": {
+        "press": 6,
+        "news": 6,
+        "pizza": 3,
+        "coffee": 4,
+        "market": 3,
+        "factory": 0,
+        "tower": 64
+      },
+      "gross": 2152945400,
+      "firstNonTower": [
+        0.58528646,
+        0.99430339
+      ],
+      "changedKind": 0.42545573,
+      "budgets": [
+        {
+          "budget": 3000000000,
+          "normal": {
+            "rate": 46826081,
+            "median95": [
+              46638979,
+              47003576
+            ],
+            "upper": 47318098,
+            "shopRevenue": 0.00054822542,
+            "factoryRevenue": 0,
+            "shopInvestment": 0.0014013827,
+            "shopMajority": 0,
+            "topShop": 0.00048828125
+          },
+          "shared": {
+            "rate": 47857779,
+            "median95": [
+              47653471,
+              48047985
+            ],
+            "upper": 48321355,
+            "shopRevenue": 0.023478962,
+            "factoryRevenue": 0,
+            "shopInvestment": 0.026827971,
+            "shopMajority": 0.0081380208,
+            "topShop": 0.040364583
+          },
+          "pairedGain": 1.011251,
+          "pairedLower": 1.0036481,
+          "pairedUpper": 1.0212206
+        },
+        {
+          "budget": 100000000000,
+          "normal": {
+            "rate": 538712740,
+            "median95": [
+              536696740,
+              540705830
+            ],
+            "upper": 543532930,
+            "shopRevenue": 0.0013289774,
+            "factoryRevenue": 0,
+            "shopInvestment": 0.0063275737,
+            "shopMajority": 0,
+            "topShop": 0.00048828125
+          },
+          "shared": {
+            "rate": 547394740,
+            "median95": [
+              545575680,
+              548992980
+            ],
+            "upper": 551799220,
+            "shopRevenue": 0.019387746,
+            "factoryRevenue": 0,
+            "shopInvestment": 0.027912209,
+            "shopMajority": 0.0024414063,
+            "topShop": 0.01578776
+          },
+          "pairedGain": 1.0102472,
+          "pairedLower": 1.001748,
+          "pairedUpper": 1.017883
+        },
+        {
+          "budget": 1000000000000000,
+          "normal": {
+            "rate": 19592923000,
+            "median95": [
+              19512084000,
+              19656404000
+            ],
+            "upper": 19592923000,
+            "shopRevenue": 0.00089253257,
+            "factoryRevenue": 0,
+            "shopInvestment": 0.0016025101,
+            "shopMajority": 0,
+            "topShop": 0
+          },
+          "shared": {
+            "rate": 19722121000,
+            "median95": [
+              19648016000,
+              19790163000
+            ],
+            "upper": 19722121000,
+            "shopRevenue": 0.0065040627,
+            "factoryRevenue": 0,
+            "shopInvestment": 0.0016025101,
+            "shopMajority": 0,
+            "topShop": 0.00048828125
+          },
+          "pairedGain": 1.0056546,
+          "pairedLower": 1.0056546,
+          "pairedUpper": 1.0056546
+        }
+      ]
+    },
+    {
+      "id": "f8-4",
+      "counts": {
+        "press": 2,
+        "news": 2,
+        "pizza": 2,
+        "coffee": 2,
+        "market": 4,
+        "factory": 6,
+        "tower": 4
+      },
+      "gross": 6408728,
+      "firstNonTower": [
+        0.41357422,
+        0.99772135
+      ],
+      "changedKind": 0.63216146,
+      "budgets": [
+        {
+          "budget": 25000000,
+          "normal": {
+            "rate": 2019243.4,
+            "median95": [
+              2004035.5,
+              2095897.8
+            ],
+            "upper": 3399780.8,
+            "shopRevenue": 0.10044775,
+            "factoryRevenue": 0.072644807,
+            "shopInvestment": 0.43194964,
+            "shopMajority": 0.033691406,
+            "topShop": 0.10091146
+          },
+          "shared": {
+            "rate": 4564623.3,
+            "median95": [
+              4537214.5,
+              4597845.6
+            ],
+            "upper": 4638662.2,
+            "shopRevenue": 0.67557273,
+            "factoryRevenue": 0.58028609,
+            "shopInvestment": 0.73736821,
+            "shopMajority": 0.85888672,
+            "topShop": 0.50048828
+          },
+          "pairedGain": 2.1709495,
+          "pairedLower": 1.2969328,
+          "pairedUpper": 2.1991272
+        },
+        {
+          "budget": 100000000,
+          "normal": {
+            "rate": 6616632.2,
+            "median95": [
+              6562313.7,
+              6636770.1
+            ],
+            "upper": 8206631.1,
+            "shopRevenue": 0.092061513,
+            "factoryRevenue": 0.056700958,
+            "shopInvestment": 0.31749928,
+            "shopMajority": 0.017089844,
+            "topShop": 0.016927083
+          },
+          "shared": {
+            "rate": 11736269,
+            "median95": [
+              11669373,
+              11850430
+            ],
+            "upper": 12069318,
+            "shopRevenue": 0.49893389,
+            "factoryRevenue": 0.36732792,
+            "shopInvestment": 0.55647198,
+            "shopMajority": 0.49788411,
+            "topShop": 0.071451823
+          },
+          "pairedGain": 1.7500415,
+          "pairedLower": 1.3721654,
+          "pairedUpper": 1.8078775
+        },
+        {
+          "budget": 1000000000,
+          "normal": {
+            "rate": 23109934,
+            "median95": [
+              22810732,
+              23181248
+            ],
+            "upper": 27792534,
+            "shopRevenue": 0.089375097,
+            "factoryRevenue": 0.05632043,
+            "shopInvestment": 0.3048084,
+            "shopMajority": 0.014648438,
+            "topShop": 0.016113281
+          },
+          "shared": {
+            "rate": 41146940,
+            "median95": [
+              40809175,
+              41534428
+            ],
+            "upper": 42320014,
+            "shopRevenue": 0.51191609,
+            "factoryRevenue": 0.41875892,
+            "shopInvestment": 0.59294415,
+            "shopMajority": 0.56705729,
+            "topShop": 0.081054688
+          },
+          "pairedGain": 1.8043132,
+          "pairedLower": 1.3999993,
+          "pairedUpper": 1.8404329
+        },
+        {
+          "budget": 3000000000,
+          "normal": {
+            "rate": 42899974,
+            "median95": [
+              42750888,
+              43026819
+            ],
+            "upper": 51690598,
+            "shopRevenue": 0.059104059,
+            "factoryRevenue": 0.044867281,
+            "shopInvestment": 0.26635439,
+            "shopMajority": 0.12483724,
+            "topShop": 0.020833333
+          },
+          "shared": {
+            "rate": 70660787,
+            "median95": [
+              70166542,
+              71332754
+            ],
+            "upper": 74575325,
+            "shopRevenue": 0.58436826,
+            "factoryRevenue": 0.46519975,
+            "shopInvestment": 0.75421534,
+            "shopMajority": 0.73909505,
+            "topShop": 0.1155599
+          },
+          "pairedGain": 1.4955592,
+          "pairedLower": 1.2684535,
+          "pairedUpper": 1.6107643
+        },
+        {
+          "budget": 100000000000,
+          "normal": {
+            "rate": 196701570,
+            "median95": [
+              195973610,
+              197597960
+            ],
+            "upper": 286594510,
+            "shopRevenue": 0.11081803,
+            "factoryRevenue": 0.071871281,
+            "shopInvestment": 0.44678799,
+            "shopMajority": 0.01155599,
+            "topShop": 0.015136719
+          },
+          "shared": {
+            "rate": 398665980,
+            "median95": [
+              395605740,
+              402755160
+            ],
+            "upper": 408643050,
+            "shopRevenue": 0.57141892,
+            "factoryRevenue": 0.49277035,
+            "shopInvestment": 0.69589354,
+            "shopMajority": 0.69986979,
+            "topShop": 0.066731771
+          },
+          "pairedGain": 2.0079921,
+          "pairedLower": 1.3671878,
+          "pairedUpper": 2.0516081
+        },
+        {
+          "budget": 1000000000000000,
+          "normal": {
+            "rate": 2957001400,
+            "median95": [
+              2951771100,
+              2961412500
+            ],
+            "upper": 2957001400,
+            "shopRevenue": 0.068760744,
+            "factoryRevenue": 0.057241967,
+            "shopInvestment": 0.21975376,
+            "shopMajority": 0.00032552083,
+            "topShop": 0.0040690104
+          },
+          "shared": {
+            "rate": 4371456200,
+            "median95": [
+              4269468800,
+              4466161900
+            ],
+            "upper": 4371456200,
+            "shopRevenue": 0.38430858,
+            "factoryRevenue": 0.35260037,
+            "shopInvestment": 0.21975376,
+            "shopMajority": 0.040364583,
+            "topShop": 0.027018229
+          },
+          "pairedGain": 1.5136497,
+          "pairedLower": 1.5136497,
+          "pairedUpper": 1.5136497
+        }
+      ]
+    },
+    {
+      "id": "f16-8",
+      "counts": {
+        "press": 4,
+        "news": 4,
+        "pizza": 3,
+        "coffee": 3,
+        "market": 7,
+        "factory": 11,
+        "tower": 8
+      },
+      "gross": 18238779,
+      "firstNonTower": [
+        0.51692708,
+        0.99788411
+      ],
+      "changedKind": 0.59261068,
+      "budgets": [
+        {
+          "budget": 25000000,
+          "normal": {
+            "rate": 2431824.5,
+            "median95": [
+              2419764.8,
+              2442312.9
+            ],
+            "upper": 2566840.4,
+            "shopRevenue": 0.023151256,
+            "factoryRevenue": 0.013984139,
+            "shopInvestment": 0.10256088,
+            "shopMajority": 0.014973958,
+            "topShop": 0.0087890625
+          },
+          "shared": {
+            "rate": 3321604.4,
+            "median95": [
+              3306220.2,
+              3336062.7
+            ],
+            "upper": 3403244.5,
+            "shopRevenue": 0.53379875,
+            "factoryRevenue": 0.45819103,
+            "shopInvestment": 0.53454157,
+            "shopMajority": 0.7249349,
+            "topShop": 0.19856771
+          },
+          "pairedGain": 1.3685426,
+          "pairedLower": 1.2921072,
+          "pairedUpper": 1.3963116
+        },
+        {
+          "budget": 100000000,
+          "normal": {
+            "rate": 10852665,
+            "median95": [
+              10798180,
+              10888171
+            ],
+            "upper": 11472753,
+            "shopRevenue": 0.02846434,
+            "factoryRevenue": 0.019981558,
+            "shopInvestment": 0.12147828,
+            "shopMajority": 0.0074869792,
+            "topShop": 0.0078125
+          },
+          "shared": {
+            "rate": 15172206,
+            "median95": [
+              15106753,
+              15252376
+            ],
+            "upper": 15574586,
+            "shopRevenue": 0.52052078,
+            "factoryRevenue": 0.4368671,
+            "shopInvestment": 0.50670606,
+            "shopMajority": 0.57617188,
+            "topShop": 0.10139974
+          },
+          "pairedGain": 1.4180711,
+          "pairedLower": 1.3274555,
+          "pairedUpper": 1.4586179
+        },
+        {
+          "budget": 1000000000,
+          "normal": {
+            "rate": 39299022,
+            "median95": [
+              39095180,
+              40571364
+            ],
+            "upper": 43133838,
+            "shopRevenue": 0.061337706,
+            "factoryRevenue": 0.050052735,
+            "shopInvestment": 0.29698312,
+            "shopMajority": 0.0032552083,
+            "topShop": 0.0065104167
+          },
+          "shared": {
+            "rate": 61839237,
+            "median95": [
+              61409302,
+              62203393
+            ],
+            "upper": 62876857,
+            "shopRevenue": 0.45841198,
+            "factoryRevenue": 0.38684865,
+            "shopInvestment": 0.44543155,
+            "shopMajority": 0.37369792,
+            "topShop": 0.09765625
+          },
+          "pairedGain": 1.5697679,
+          "pairedLower": 1.4172441,
+          "pairedUpper": 1.5896517
+        },
+        {
+          "budget": 3000000000,
+          "normal": {
+            "rate": 65331436,
+            "median95": [
+              64978626,
+              65752000
+            ],
+            "upper": 73550541,
+            "shopRevenue": 0.045460736,
+            "factoryRevenue": 0.03674669,
+            "shopInvestment": 0.15358826,
+            "shopMajority": 0.0017903646,
+            "topShop": 0.0045572917
+          },
+          "shared": {
+            "rate": 102259330,
+            "median95": [
+              101615410,
+              102906480
+            ],
+            "upper": 103533450,
+            "shopRevenue": 0.61708111,
+            "factoryRevenue": 0.53465052,
+            "shopInvestment": 0.7608116,
+            "shopMajority": 0.86572266,
+            "topShop": 0.16064453
+          },
+          "pairedGain": 1.528529,
+          "pairedLower": 1.3695363,
+          "pairedUpper": 1.5627186
+        },
+        {
+          "budget": 100000000000,
+          "normal": {
+            "rate": 342825000,
+            "median95": [
+              340975480,
+              354224100
+            ],
+            "upper": 411452520,
+            "shopRevenue": 0.070851839,
+            "factoryRevenue": 0.058435765,
+            "shopInvestment": 0.31855841,
+            "shopMajority": 0.0027669271,
+            "topShop": 0.0066731771
+          },
+          "shared": {
+            "rate": 591070560,
+            "median95": [
+              586823670,
+              594948550
+            ],
+            "upper": 594861760,
+            "shopRevenue": 0.48757255,
+            "factoryRevenue": 0.40444382,
+            "shopInvestment": 0.53923245,
+            "shopMajority": 0.45849609,
+            "topShop": 0.089192708
+          },
+          "pairedGain": 1.7026326,
+          "pairedLower": 1.4166704,
+          "pairedUpper": 1.7214564
+        },
+        {
+          "budget": 1000000000000000,
+          "normal": {
+            "rate": 5528716000,
+            "median95": [
+              5510536000,
+              5543817600
+            ],
+            "upper": 5528716000,
+            "shopRevenue": 0.064156734,
+            "factoryRevenue": 0.056943505,
+            "shopInvestment": 0.20457896,
+            "shopMajority": 0.00016276042,
+            "topShop": 0.0013020833
+          },
+          "shared": {
+            "rate": 8441821300,
+            "median95": [
+              8366540100,
+              8529223000
+            ],
+            "upper": 8441821300,
+            "shopRevenue": 0.37322278,
+            "factoryRevenue": 0.34111124,
+            "shopInvestment": 0.20457896,
+            "shopMajority": 0.033528646,
+            "topShop": 0.044759115
+          },
+          "pairedGain": 1.4878685,
+          "pairedLower": 1.4878685,
+          "pairedUpper": 1.4878685
+        }
+      ]
+    },
+    {
+      "id": "f24-6",
+      "counts": {
+        "press": 6,
+        "news": 6,
+        "pizza": 3,
+        "coffee": 3,
+        "market": 8,
+        "factory": 22,
+        "tower": 6
+      },
+      "gross": 27538993,
+      "firstNonTower": [
+        0.61832682,
+        0.99853516
+      ],
+      "changedKind": 0.54915365,
+      "budgets": [
+        {
+          "budget": 100000000,
+          "normal": {
+            "rate": 8380759.2,
+            "median95": [
+              8345580.1,
+              8485979.7
+            ],
+            "upper": 9375640.2,
+            "shopRevenue": 0.078501018,
+            "factoryRevenue": 0.063408029,
+            "shopInvestment": 0.2780849,
+            "shopMajority": 0.049153646,
+            "topShop": 0.02360026
+          },
+          "shared": {
+            "rate": 14979294,
+            "median95": [
+              14880491,
+              15080423
+            ],
+            "upper": 15288954,
+            "shopRevenue": 0.72364215,
+            "factoryRevenue": 0.65663164,
+            "shopInvestment": 0.74583712,
+            "shopMajority": 0.97672526,
+            "topShop": 0.18505859
+          },
+          "pairedGain": 1.7177349,
+          "pairedLower": 1.5706257,
+          "pairedUpper": 1.763273
+        },
+        {
+          "budget": 1000000000,
+          "normal": {
+            "rate": 31012085,
+            "median95": [
+              30818834,
+              31448135
+            ],
+            "upper": 36371282,
+            "shopRevenue": 0.14032871,
+            "factoryRevenue": 0.12120872,
+            "shopInvestment": 0.50121666,
+            "shopMajority": 0.04671224,
+            "topShop": 0.020019531
+          },
+          "shared": {
+            "rate": 64585307,
+            "median95": [
+              64133622,
+              64965958
+            ],
+            "upper": 65582186,
+            "shopRevenue": 0.64741542,
+            "factoryRevenue": 0.58748349,
+            "shopInvestment": 0.62936963,
+            "shopMajority": 0.9765625,
+            "topShop": 0.10839844
+          },
+          "pairedGain": 1.9412945,
+          "pairedLower": 1.7097652,
+          "pairedUpper": 1.9770392
+        },
+        {
+          "budget": 3000000000,
+          "normal": {
+            "rate": 56882862,
+            "median95": [
+              56406705,
+              57205632
+            ],
+            "upper": 66046427,
+            "shopRevenue": 0.096483633,
+            "factoryRevenue": 0.083081775,
+            "shopInvestment": 0.26330666,
+            "shopMajority": 0.044270833,
+            "topShop": 0.013509115
+          },
+          "shared": {
+            "rate": 107512520,
+            "median95": [
+              106715210,
+              108256210
+            ],
+            "upper": 108310120,
+            "shopRevenue": 0.72813714,
+            "factoryRevenue": 0.66922634,
+            "shopInvestment": 0.82139046,
+            "shopMajority": 0.97916667,
+            "topShop": 0.15917969
+          },
+          "pairedGain": 1.8141646,
+          "pairedLower": 1.6135659,
+          "pairedUpper": 1.8352199
+        },
+        {
+          "budget": 100000000000,
+          "normal": {
+            "rate": 274779700,
+            "median95": [
+              272609930,
+              278050380
+            ],
+            "upper": 352225490,
+            "shopRevenue": 0.16433202,
+            "factoryRevenue": 0.14829609,
+            "shopInvestment": 0.54584158,
+            "shopMajority": 0.04671224,
+            "topShop": 0.016764323
+          },
+          "shared": {
+            "rate": 615277160,
+            "median95": [
+              611068270,
+              621119770
+            ],
+            "upper": 621107690,
+            "shopRevenue": 0.628222,
+            "factoryRevenue": 0.55630713,
+            "shopInvestment": 0.66050997,
+            "shopMajority": 0.97916667,
+            "topShop": 0.10026042
+          },
+          "pairedGain": 2.1357894,
+          "pairedLower": 1.6914019,
+          "pairedUpper": 2.1561239
+        },
+        {
+          "budget": 1000000000000000,
+          "normal": {
+            "rate": 4456250500,
+            "median95": [
+              4415099900,
+              4488429300
+            ],
+            "upper": 4456250500,
+            "shopRevenue": 0.15464592,
+            "factoryRevenue": 0.14383811,
+            "shopInvestment": 0.3943708,
+            "shopMajority": 0.0048828125,
+            "topShop": 0.0045572917
+          },
+          "shared": {
+            "rate": 8753083200,
+            "median95": [
+              8665026100,
+              8834594800
+            ],
+            "upper": 8753083200,
+            "shopRevenue": 0.54717806,
+            "factoryRevenue": 0.51879287,
+            "shopInvestment": 0.3943708,
+            "shopMajority": 0.79492188,
+            "topShop": 0.055175781
+          },
+          "pairedGain": 1.8969834,
+          "pairedLower": 1.8969834,
+          "pairedUpper": 1.8969834
+        }
+      ]
+    },
+    {
+      "id": "f36-18",
+      "counts": {
+        "press": 6,
+        "news": 6,
+        "pizza": 6,
+        "coffee": 6,
+        "market": 9,
+        "factory": 24,
+        "tower": 18
+      },
+      "gross": 96936670,
+      "firstNonTower": [
+        0.6726888,
+        0.99707031
+      ],
+      "changedKind": 0.4366862,
+      "budgets": [
+        {
+          "budget": 100000000,
+          "normal": {
+            "rate": 3934794.4,
+            "median95": [
+              3918842.1,
+              3951424.9
+            ],
+            "upper": 4125183.2,
+            "shopRevenue": 0.018320827,
+            "factoryRevenue": 0.010919171,
+            "shopInvestment": 0.056994084,
+            "shopMajority": 0.0024414063,
+            "topShop": 0.0060221354
+          },
+          "shared": {
+            "rate": 5384465.8,
+            "median95": [
+              5366746.2,
+              5412775
+            ],
+            "upper": 5437821.7,
+            "shopRevenue": 0.7322056,
+            "factoryRevenue": 0.58578262,
+            "shopInvestment": 0.79368924,
+            "shopMajority": 0.95914714,
+            "topShop": 0.30110677
+          },
+          "pairedGain": 1.3558519,
+          "pairedLower": 1.2909891,
+          "pairedUpper": 1.3725368
+        },
+        {
+          "budget": 1000000000,
+          "normal": {
+            "rate": 61312088,
+            "median95": [
+              61008853,
+              61482838
+            ],
+            "upper": 63159318,
+            "shopRevenue": 0.022869897,
+            "factoryRevenue": 0.019046798,
+            "shopInvestment": 0.074862051,
+            "shopMajority": 0.0009765625,
+            "topShop": 0.0027669271
+          },
+          "shared": {
+            "rate": 85449790,
+            "median95": [
+              85149999,
+              85810297
+            ],
+            "upper": 86048609,
+            "shopRevenue": 0.64003466,
+            "factoryRevenue": 0.56112357,
+            "shopInvestment": 0.69930461,
+            "shopMajority": 0.94710286,
+            "topShop": 0.23030599
+          },
+          "pairedGain": 1.3921695,
+          "pairedLower": 1.3429405,
+          "pairedUpper": 1.40512
+        },
+        {
+          "budget": 3000000000,
+          "normal": {
+            "rate": 105690240,
+            "median95": [
+              105308750,
+              106193380
+            ],
+            "upper": 109030900,
+            "shopRevenue": 0.03439072,
+            "factoryRevenue": 0.027679456,
+            "shopInvestment": 0.10943875,
+            "shopMajority": 0.00048828125,
+            "topShop": 0.0069986979
+          },
+          "shared": {
+            "rate": 162189980,
+            "median95": [
+              161298170,
+              163138000
+            ],
+            "upper": 162604490,
+            "shopRevenue": 0.50126002,
+            "factoryRevenue": 0.4161173,
+            "shopInvestment": 0.53793553,
+            "shopMajority": 0.50504557,
+            "topShop": 0.24593099
+          },
+          "pairedGain": 1.5308751,
+          "pairedLower": 1.4630887,
+          "pairedUpper": 1.5345954
+        },
+        {
+          "budget": 100000000000,
+          "normal": {
+            "rate": 654459000,
+            "median95": [
+              651298420,
+              658829890
+            ],
+            "upper": 669177400,
+            "shopRevenue": 0.025108479,
+            "factoryRevenue": 0.021397695,
+            "shopInvestment": 0.070032434,
+            "shopMajority": 0.00016276042,
+            "topShop": 0.0035807292
+          },
+          "shared": {
+            "rate": 909610670,
+            "median95": [
+              905975950,
+              913420440
+            ],
+            "upper": 917474670,
+            "shopRevenue": 0.53672061,
+            "factoryRevenue": 0.47562269,
+            "shopInvestment": 0.54963105,
+            "shopMajority": 0.73323568,
+            "topShop": 0.14567057
+          },
+          "pairedGain": 1.385535,
+          "pairedLower": 1.3566764,
+          "pairedUpper": 1.4020826
+        },
+        {
+          "budget": 1000000000000000,
+          "normal": {
+            "rate": 12429693000,
+            "median95": [
+              12389146000,
+              12499780000
+            ],
+            "upper": 12429693000,
+            "shopRevenue": 0.058799372,
+            "factoryRevenue": 0.054235868,
+            "shopInvestment": 0.19350853,
+            "shopMajority": 0,
+            "topShop": 0.00081380208
+          },
+          "shared": {
+            "rate": 19205759000,
+            "median95": [
+              19082060000,
+              19317176000
+            ],
+            "upper": 19205759000,
+            "shopRevenue": 0.38425922,
+            "factoryRevenue": 0.35643707,
+            "shopInvestment": 0.19350853,
+            "shopMajority": 0.020182292,
+            "topShop": 0.069824219
+          },
+          "pairedGain": 1.5261103,
+          "pairedLower": 1.5261103,
+          "pairedUpper": 1.5261103
+        }
+      ]
+    },
+    {
+      "id": "convert-46-factory-24",
+      "counts": {
+        "press": 7,
+        "news": 9,
+        "pizza": 10,
+        "coffee": 6,
+        "market": 7,
+        "factory": 27,
+        "tower": 24
+      },
+      "gross": 179803440,
+      "firstNonTower": [
+        0.7796224,
+        0.99739583
+      ],
+      "changedKind": 0.30729167,
+      "budgets": [
+        {
+          "budget": 1000000000,
+          "normal": {
+            "rate": 67190031,
+            "median95": [
+              66952498,
+              67452129
+            ],
+            "upper": 69052938,
+            "shopRevenue": 0.015645056,
+            "factoryRevenue": 0.012219997,
+            "shopInvestment": 0.0459871,
+            "shopMajority": 0.00065104167,
+            "topShop": 0.0029296875
+          },
+          "shared": {
+            "rate": 89382260,
+            "median95": [
+              89087473,
+              89648575
+            ],
+            "upper": 89811653,
+            "shopRevenue": 0.59947027,
+            "factoryRevenue": 0.52413056,
+            "shopInvestment": 0.71391982,
+            "shopMajority": 0.90201823,
+            "topShop": 0.30110677
+          },
+          "pairedGain": 1.3224686,
+          "pairedLower": 1.2822067,
+          "pairedUpper": 1.3309303
+        },
+        {
+          "budget": 3000000000,
+          "normal": {
+            "rate": 123477020,
+            "median95": [
+              122981470,
+              124081690
+            ],
+            "upper": 132124090,
+            "shopRevenue": 0.03483485,
+            "factoryRevenue": 0.029486735,
+            "shopInvestment": 0.1753674,
+            "shopMajority": 0.00032552083,
+            "topShop": 0.0091145833
+          },
+          "shared": {
+            "rate": 184076530,
+            "median95": [
+              183484750,
+              184830670
+            ],
+            "upper": 184795450,
+            "shopRevenue": 0.39867219,
+            "factoryRevenue": 0.32593002,
+            "shopInvestment": 0.40023032,
+            "shopMajority": 0.19498698,
+            "topShop": 0.20898438
+          },
+          "pairedGain": 1.4478597,
+          "pairedLower": 1.3713642,
+          "pairedUpper": 1.4520469
+        },
+        {
+          "budget": 100000000000,
+          "normal": {
+            "rate": 777741540,
+            "median95": [
+              774290130,
+              780535430
+            ],
+            "upper": 791877270,
+            "shopRevenue": 0.01926089,
+            "factoryRevenue": 0.01654238,
+            "shopInvestment": 0.053925933,
+            "shopMajority": 0,
+            "topShop": 0.0032552083
+          },
+          "shared": {
+            "rate": 1011999300,
+            "median95": [
+              1009219600,
+              1015140000
+            ],
+            "upper": 1016496300,
+            "shopRevenue": 0.48847024,
+            "factoryRevenue": 0.43628782,
+            "shopInvestment": 0.52257007,
+            "shopMajority": 0.42122396,
+            "topShop": 0.14860026
+          },
+          "pairedGain": 1.2945989,
+          "pairedLower": 1.2694993,
+          "pairedUpper": 1.3022466
+        },
+        {
+          "budget": 1000000000000000,
+          "normal": {
+            "rate": 17026424000,
+            "median95": [
+              16954324000,
+              17097051000
+            ],
+            "upper": 17026424000,
+            "shopRevenue": 0.048135563,
+            "factoryRevenue": 0.045180813,
+            "shopInvestment": 0.16647994,
+            "shopMajority": 0,
+            "topShop": 0.00065104167
+          },
+          "shared": {
+            "rate": 24101983000,
+            "median95": [
+              23946891000,
+              24226499000
+            ],
+            "upper": 24101983000,
+            "shopRevenue": 0.32169563,
+            "factoryRevenue": 0.30122169,
+            "shopInvestment": 0.16647994,
+            "shopMajority": 0.0034179688,
+            "topShop": 0.07014974
+          },
+          "pairedGain": 1.4016265,
+          "pairedLower": 1.4016265,
+          "pairedUpper": 1.4016265
+        }
+      ]
+    },
+    {
+      "id": "convert-46-factory-35",
+      "counts": {
+        "press": 7,
+        "news": 9,
+        "pizza": 10,
+        "coffee": 6,
+        "market": 7,
+        "factory": 16,
+        "tower": 35
+      },
+      "gross": 408331080,
+      "firstNonTower": [
+        0.77246094,
+        0.99723307
+      ],
+      "changedKind": 0.26904297,
+      "budgets": [
+        {
+          "budget": 1000000000,
+          "normal": {
+            "rate": 65033490,
+            "median95": [
+              64809488,
+              65268983
+            ],
+            "upper": 67171806,
+            "shopRevenue": 0.011209887,
+            "factoryRevenue": 0.0083397569,
+            "shopInvestment": 0.046992264,
+            "shopMajority": 0.0011393229,
+            "topShop": 0.0016276042
+          },
+          "shared": {
+            "rate": 80273224,
+            "median95": [
+              80094008,
+              80588413
+            ],
+            "upper": 80453799,
+            "shopRevenue": 0.39689253,
+            "factoryRevenue": 0.31718265,
+            "shopInvestment": 0.51385089,
+            "shopMajority": 0.1546224,
+            "topShop": 0.32324219
+          },
+          "pairedGain": 1.2275511,
+          "pairedLower": 1.1783301,
+          "pairedUpper": 1.2314507
+        },
+        {
+          "budget": 3000000000,
+          "normal": {
+            "rate": 159838620,
+            "median95": [
+              159327870,
+              160545420
+            ],
+            "upper": 161078530,
+            "shopRevenue": 0.0068447441,
+            "factoryRevenue": 0.005551304,
+            "shopInvestment": 0.020914812,
+            "shopMajority": 0.00016276042,
+            "topShop": 0.0052083333
+          },
+          "shared": {
+            "rate": 185128670,
+            "median95": [
+              184577180,
+              185723020
+            ],
+            "upper": 186531880,
+            "shopRevenue": 0.24365614,
+            "factoryRevenue": 0.19949566,
+            "shopInvestment": 0.22516878,
+            "shopMajority": 0.039550781,
+            "topShop": 0.17464193
+          },
+          "pairedGain": 1.1521379,
+          "pairedLower": 1.144426,
+          "pairedUpper": 1.1595316
+        },
+        {
+          "budget": 100000000000,
+          "normal": {
+            "rate": 899343470,
+            "median95": [
+              896312210,
+              902291080
+            ],
+            "upper": 912052250,
+            "shopRevenue": 0.0098653583,
+            "factoryRevenue": 0.0078625847,
+            "shopInvestment": 0.031106871,
+            "shopMajority": 0,
+            "topShop": 0.0024414063
+          },
+          "shared": {
+            "rate": 1058836500,
+            "median95": [
+              1055882400,
+              1061454300
+            ],
+            "upper": 1062593700,
+            "shopRevenue": 0.3225673,
+            "factoryRevenue": 0.27260172,
+            "shopInvestment": 0.36834567,
+            "shopMajority": 0.077311198,
+            "topShop": 0.13753255
+          },
+          "pairedGain": 1.1654702,
+          "pairedLower": 1.1473205,
+          "pairedUpper": 1.1719057
+        },
+        {
+          "budget": 1000000000000000,
+          "normal": {
+            "rate": 24096386000,
+            "median95": [
+              24002592000,
+              24226530000
+            ],
+            "upper": 24096386000,
+            "shopRevenue": 0.02105662,
+            "factoryRevenue": 0.019021784,
+            "shopInvestment": 0.077583055,
+            "shopMajority": 0,
+            "topShop": 0.0013020833
+          },
+          "shared": {
+            "rate": 28982307000,
+            "median95": [
+              28839319000,
+              29126787000
+            ],
+            "upper": 28982307000,
+            "shopRevenue": 0.18149726,
+            "factoryRevenue": 0.16364527,
+            "shopInvestment": 0.077583055,
+            "shopMajority": 0.0013020833,
+            "topShop": 0.06266276
+          },
+          "pairedGain": 1.1957508,
+          "pairedLower": 1.1957508,
+          "pairedUpper": 1.1957508
+        }
+      ]
+    },
+    {
+      "id": "convert-47-factory-24",
+      "counts": {
+        "press": 7,
+        "news": 9,
+        "pizza": 8,
+        "coffee": 7,
+        "market": 6,
+        "factory": 28,
+        "tower": 24
+      },
+      "gross": 182803110,
+      "firstNonTower": [
+        0.76155599,
+        0.99788411
+      ],
+      "changedKind": 0.33463542,
+      "budgets": [
+        {
+          "budget": 1000000000,
+          "normal": {
+            "rate": 65360615,
+            "median95": [
+              65102406,
+              65635599
+            ],
+            "upper": 67212832,
+            "shopRevenue": 0.016766607,
+            "factoryRevenue": 0.013517067,
+            "shopInvestment": 0.050379693,
+            "shopMajority": 0.0011393229,
+            "topShop": 0.0027669271
+          },
+          "shared": {
+            "rate": 88867985,
+            "median95": [
+              88634717,
+              89263580
+            ],
+            "upper": 89260083,
+            "shopRevenue": 0.61328637,
+            "factoryRevenue": 0.53961058,
+            "shopInvestment": 0.71762841,
+            "shopMajority": 0.93033854,
+            "topShop": 0.32666016
+          },
+          "pairedGain": 1.3519238,
+          "pairedLower": 1.309325,
+          "pairedUpper": 1.3588109
+        },
+        {
+          "budget": 3000000000,
+          "normal": {
+            "rate": 121110010,
+            "median95": [
+              120456030,
+              121681940
+            ],
+            "upper": 129321380,
+            "shopRevenue": 0.035157724,
+            "factoryRevenue": 0.029454747,
+            "shopInvestment": 0.17151791,
+            "shopMajority": 0.00081380208,
+            "topShop": 0.012532552
+          },
+          "shared": {
+            "rate": 183694450,
+            "median95": [
+              182885340,
+              184478480
+            ],
+            "upper": 184474250,
+            "shopRevenue": 0.41375718,
+            "factoryRevenue": 0.34914179,
+            "shopInvestment": 0.39536931,
+            "shopMajority": 0.22753906,
+            "topShop": 0.20507813
+          },
+          "pairedGain": 1.4816775,
+          "pairedLower": 1.4008762,
+          "pairedUpper": 1.4857182
+        },
+        {
+          "budget": 100000000000,
+          "normal": {
+            "rate": 759657270,
+            "median95": [
+              756941470,
+              762238190
+            ],
+            "upper": 773559730,
+            "shopRevenue": 0.020134514,
+            "factoryRevenue": 0.017563804,
+            "shopInvestment": 0.05660455,
+            "shopMajority": 0.00032552083,
+            "topShop": 0.0055338542
+          },
+          "shared": {
+            "rate": 1011783700,
+            "median95": [
+              1008292200,
+              1014813900
+            ],
+            "upper": 1014214800,
+            "shopRevenue": 0.51737914,
+            "factoryRevenue": 0.46815818,
+            "shopInvestment": 0.56981851,
+            "shopMajority": 0.60335286,
+            "topShop": 0.14583333
+          },
+          "pairedGain": 1.3240243,
+          "pairedLower": 1.2986517,
+          "pairedUpper": 1.3315017
+        },
+        {
+          "budget": 1000000000000000,
+          "normal": {
+            "rate": 16733454000,
+            "median95": [
+              16647899000,
+              16877877000
+            ],
+            "upper": 16733454000,
+            "shopRevenue": 0.049576076,
+            "factoryRevenue": 0.046929122,
+            "shopInvestment": 0.16906544,
+            "shopMajority": 0,
+            "topShop": 0.0013020833
+          },
+          "shared": {
+            "rate": 24435279000,
+            "median95": [
+              24295890000,
+              24565077000
+            ],
+            "upper": 24435279000,
+            "shopRevenue": 0.341997,
+            "factoryRevenue": 0.32325526,
+            "shopInvestment": 0.16906544,
+            "shopMajority": 0.0076497396,
+            "topShop": 0.078776042
+          },
+          "pairedGain": 1.4429902,
+          "pairedLower": 1.4429902,
+          "pairedUpper": 1.4429902
+        }
+      ]
+    }
+  ]
+}

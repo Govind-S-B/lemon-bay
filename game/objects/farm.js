@@ -4,7 +4,18 @@ import { group, joint, box, beam, rod, band, ball, LEAF } from './kit.js';
 import { surface, sweep, rings } from './sculpt.js';
 import { boardWidth, workshop, flagstone, slot, panel } from './cladding.js';
 import { slab, ware } from './plaster.js';
-import { roofColors, ash, iron, spruce, bark, dusk, WOODGRAIN, FOLDED, WHITEWASH, LIT } from './timberline.js';
+import {
+  roofColors,
+  ash,
+  iron,
+  spruce,
+  bark,
+  dusk,
+  WOODGRAIN,
+  FOLDED,
+  WHITEWASH,
+  LIT,
+} from './timberline.js';
 
 function timber(parent, color, x, y, z, w, h, d, edge = 0.009) {
   return box(parent, color, x, y, z, w, h, d, edge, WOODGRAIN);
@@ -16,7 +27,7 @@ const bay = -0.91,
   back = -1.815,
   front = 0.379,
   floor = 0.096;
-function fruitHouse(root) {
+export function fruitHouse(root) {
   const p = group(root, bay, 0, 0);
   const half = 5 * boardWidth,
     opening = 3 * boardWidth;
@@ -297,7 +308,7 @@ function bed(p, x, z, length, n, seed, bend) {
   return plants;
 }
 
-function pickingBasket(p) {
+export function pickingBasket(p) {
   const crate = group(p, 1.294, 0.004, 1.356, 0.268);
   crate.scale.setScalar(1.077);
   rings(
@@ -358,7 +369,7 @@ function pickingBasket(p) {
 
 // Side wheels sit outside the body. The little heel below the shafts
 // keeps the cart level while the pickers fill it.
-function barrow(p) {
+export function barrow(p, workingPunnet) {
   const cart = group(p, bay + 0.041, floor, 1.002, 0.143);
   for (const s of [-1, 1]) {
     const wheel = group(cart, s * 0.445, 0.271, -0.045);
@@ -369,7 +380,16 @@ function barrow(p) {
       timber(wheel, 0xc08047, 0, 0, 0, 0.456, 0.039, 0.037, 0.005).rotation.y = (i * Math.PI) / 4 + 0.13;
     rod(wheel, bark, [0, -0.062, 0], [0, 0.062, 0], 0.062, WOODGRAIN, 0.061, 10);
     beam(cart, bark, [s * 0.271, 0.302, 0.238], [s * 0.236, 0.026, 0.301], 0.046, 0.056, WOODGRAIN, 0.006);
-    beam(cart, 0xb97840, [s * 0.323, 0.302, -0.382], [s * 0.263, 0.332, 0.909], 0.053, 0.062, WOODGRAIN, 0.007);
+    beam(
+      cart,
+      0xb97840,
+      [s * 0.323, 0.302, -0.382],
+      [s * 0.263, 0.332, 0.909],
+      0.053,
+      0.062,
+      WOODGRAIN,
+      0.007,
+    );
     rod(cart, 0x663725, [s * 0.272, 0.329, 0.756], [s * 0.263, 0.332, 0.914], 0.038, WOODGRAIN, 0.039, 8);
   }
   rod(cart, ash, [-0.524, 0.271, -0.045], [0.524, 0.271, -0.045], 0.033, FOLDED, 0.033, 8);
@@ -431,10 +451,13 @@ function barrow(p) {
         WOODGRAIN,
         { shape: 0.629, steps: 1, segments: 12 },
       );
+      // The supermarket swaps the contents of one punnet for individually moving fruit.
+      const fruit = punnets.length + 1 === workingPunnet ? joint(pack) : pack;
+      if (fruit !== pack) fruit.name = 'Packed berries';
       for (let i = 0; i < 3; i++) {
         const a = (i * TAU) / 3 + rnd(-0.15, 0.15);
         strawberry(
-          pack,
+          fruit,
           0.087 * Math.sin(a),
           0.156 + rnd(0, 0.03),
           0.084 * Math.cos(a),
@@ -442,7 +465,7 @@ function barrow(p) {
           rnd(-0.41, 1.56),
         );
       }
-      strawberry(pack, rnd(-0.041, 0.041), 0.239, rnd(-0.041, 0.041), 0.1, rnd(-0.41, 1.56));
+      strawberry(fruit, rnd(-0.041, 0.041), 0.239, rnd(-0.041, 0.041), 0.1, rnd(-0.41, 1.56));
       punnets.push(pack);
     }
   // The handled delivery basket hangs from the near grip, clear of the

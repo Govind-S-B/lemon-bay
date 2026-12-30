@@ -139,6 +139,9 @@ export const people = {
   },
   moss: {
     name: 'Moss',
+    brows: true,
+    beard: 'whiskers',
+    eyeHeight: 0.806,
     skin: 0xeaa86f,
     hair: 0xbca382,
     eyeY: 802,
@@ -173,7 +176,10 @@ export const people = {
   },
   june: {
     name: 'June',
-    skin: 0xfac18e,
+    skin: 0xbf744c,
+    eyeHeight: 1.035,
+    bare: true,
+    studs: true,
     hair: 0x451e32,
     eyeY: 852,
     faceZ: 28,
@@ -207,7 +213,10 @@ export const people = {
   },
   kit: {
     name: 'Kit',
-    skin: 0xf6ac73,
+    skin: 0xffc38d,
+    freckles: true,
+    bare: true,
+    eyeHeight: 0.89,
     hair: 0xd8681d,
     eyeY: 815,
     faceZ: 31,

@@ -3,8 +3,8 @@ import { test, assert, mapThree, mockGL, canvasFor } from './fixtures.mjs';
 const hooks = mapThree();
 const T = await import('three');
 const { WebGLRenderer } = await import('../engine.js');
-const { buildTown } = await import('../game/town.js');
-const { newCompany, act, advance, catalog } = await import('../game/economy.js');
+const { buildTown } = await import('../atelier/workshops.js');
+const { newCompany, act, advance, catalog } = await import('../atelier/simulation.js');
 hooks.deregister();
 
 test('samplers, winding and face marks track each draw across shared uniforms and a second pass', () => {

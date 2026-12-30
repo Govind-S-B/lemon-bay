@@ -1,5 +1,5 @@
-import { village } from '../game/town.js';
-import { act, capacity, catalog, newCompany, shops } from '../game/economy.js';
+import { village } from './workshops.js';
+import { act, capacity, catalog, newCompany, shops } from './simulation.js';
 import { press as courtyardPress } from './courtyard/press.js';
 import { mill as courtyardMill } from './courtyard/mill.js';
 import { farm as courtyardFarm } from './courtyard/farm.js';

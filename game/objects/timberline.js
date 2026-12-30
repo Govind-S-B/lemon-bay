@@ -51,6 +51,7 @@ export const finishes = `
   vec3 timberline(vec3 paint, vec3 n, float type, float cover, float shade){
     vec2 uv=vec2(F.x,F.y+.849*F.z);
     vec3 p=mould.w>.5?mould.xyz*6.574+vec3(0.,1.464,0.):P;
+    if(mould.w==7.)p=mould.xyz*9.2+vec3(0.,2.6,0.);
     // Broad convex roofs are already in direct light. Feather the faint
     // wedges cast by the 16 skylight samples around a small chimney.
     if(type>29.5){

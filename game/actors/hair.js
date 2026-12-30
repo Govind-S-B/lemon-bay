@@ -22,7 +22,7 @@ function lock(face, head, colour, path, axis = [0, 0.27, 1]) {
   );
 }
 
-function temples(face, b, colour, length, sweep = 0) {
+export function temples(face, b, colour, length, sweep = 0) {
   for (const s of both) {
     const point = length + s * sweep;
     lock(
@@ -44,7 +44,7 @@ function temples(face, b, colour, length, sweep = 0) {
 
 // Compress the hair underneath the sloping brim. Use the same head
 // space as the cloth, so the two surfaces stay nested as the head turns.
-function underBrim(face, width, height, slope, rise) {
+export function underBrim(face, width, height, slope, rise) {
   return {
     ...face,
     frame(p) {
@@ -165,7 +165,7 @@ export function miller(r, who, head, model) {
 
 // A single shaped hairline wraps from the temple behind each ear. The
 // variation in hem height comes from the angle on the head, not the world.
-function crop(
+export function crop(
   r,
   b,
   { frame },

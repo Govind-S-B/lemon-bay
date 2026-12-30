@@ -23,7 +23,7 @@ const root = realpathSync(src),
 if (existsSync(dir)) throw Error('Choose a new output directory. Already exists: ' + dir);
 const posix = (p) => p.split(sep).join('/');
 const read = (p) => readFileSync(join(root, p));
-const pages = ['index.html', 'atelier/index.html'];
+const pages = ['index.html', 'atelier/index.html', 'atelier/wardrobe.html'];
 const home = read(pages[0]).toString();
 const map = home.match(/<script type="importmap">([\s\S]*?)<\/script>/);
 const alias = map ? JSON.parse(map[1]).imports : {};
@@ -443,7 +443,14 @@ const { outputFiles, metafile } = await build({
   outdir: dir,
   outbase: root,
   alias,
-  entryPoints: ['main.js', 'atelier/gallery.js', 'styles.css', 'atelier/gallery.css'],
+  entryPoints: [
+    'main.js',
+    'atelier/gallery.js',
+    'atelier/wardrobe.js',
+    'styles.css',
+    'atelier/gallery.css',
+    'atelier/wardrobe.css',
+  ],
   // Only shorten explicitly reviewed renderer and game members. A single
   // build keeps references consistent across chunks. Browser APIs, shader
   // bindings and persisted company fields retain their names.
@@ -471,7 +478,7 @@ const { outputFiles, metafile } = await build({
     {
       name: 'village',
       setup(ctx) {
-        // Both entry pages always need the renderer and scenery. Mark those
+        // The game and gallery need the renderer and scenery. Mark those
         // imports as shared with the lazy mix too, so esbuild can place all
         // common code in one chunk, leaving alternate models out of main.
         if (args.includes('--webgl-enums')) {
@@ -638,6 +645,7 @@ console.table(sizes);
 for (const [label, paths] of [
   ['Default village', closure(pages[0])],
   ['Gallery', closure(pages[1])],
+  ['Fitting room', closure(pages[2])],
   ['Complete site', files.keys()],
 ]) {
   const names = [...paths];

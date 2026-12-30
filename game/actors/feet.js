@@ -23,10 +23,9 @@ const fragmentShader = `
     contact+=.437*max(shoe(lhs),shoe(rhs));
     gl_FragColor=vec4(.082,.039,.062,contact);
   }`;
-export function groundContact(root, who, limbs) {
+export function groundContact(root, who, limbs, troupe = root.parent || root) {
   const [lhs, rhs] = limbs.map((part) => (part.sole = new T.Vector3()));
-  // All seven residents share a parent, including after context restoration.
-  const troupe = root.parent || root;
+  // Residents and shop employees use one plane per graphics context.
   const shadow = new T.Mesh(
     (troupe.footfallPlane ??= new T.PlaneGeometry(1.26, 1.26)),
     new T.ShaderMaterial({

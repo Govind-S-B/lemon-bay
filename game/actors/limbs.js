@@ -11,7 +11,7 @@ export function leg(r, who, hips, s) {
   const thigh = r.bone('Thigh', hips, x, hip, 0);
   const shin = r.bone('Knee', thigh, x, knee, 0);
   const foot = r.bone('Boot', shin, x, boot, 0);
-  const tall = who.id === 'june' || who.id === 'drill';
+  const tall = who.role !== 'tower' && (who.id === 'june' || who.id === 'drill' || who.dress === 'raincoat');
   const top = knee - (tall ? 28 : who.id === 'mine' ? 63 : 48);
   const pants = [
     [top - 42, 42, 46, 1, 0.56],
@@ -41,7 +41,7 @@ export function leg(r, who, hips, s) {
     2,
   );
   const k = who.sole;
-  const workBoot = who.id === 'mine' || who.id === 'moss';
+  const workBoot = who.role === 'factory' || (!who.role && (who.id === 'mine' || who.id === 'moss'));
   function boots(c, rows, fold = false) {
     r.loft(
       foot,
@@ -153,27 +153,66 @@ export function arm(r, who, chest, s) {
     p[3] *= 0.984 + 0.05 * s * u + 0.051 * v;
     return p;
   };
+  const long = who.role === 'tower' || who.dress === 'raincoat' || who.dress === 'tweed';
+  const bare = who.bare || who.dress;
+  const handFinish = bare ? SKIN : GLOVE;
+  const handColour = bare ? skin : who.glove;
   const low = elbow + length * (who.id === 'mine' || who.id === 'works' ? 0.062 : 0.138);
+  if (long) {
+    // The jacket closes over the elbow. A shirt cuff still shows between
+    // the last sleeve fold and the wrist, even when the arm bends.
+    r.loft(
+      upper,
+      who.coat,
+      TEXTILE,
+      shape([
+        [joint + 18 * f, 61, 63, 0, 1, 0.78, 0.73],
+        [joint + 21 * f, 74, 76, 0, 1, 0.76, 0.86],
+        [joint + 43 * f, 76, 77, 0, 1, 0.76, 0.994],
+        [joint + 87 * f, 72, 74, 0, 1, 0.77, 0.957],
+        [elbow - 15 * f, 82, 83, 0, -7, 0.79, 0.93],
+        [elbow + 13 * f, 84, 84, 0, -3, 0.8, 0.982],
+        [low + 51 * f, 76, 78, 0, 0, 0.82, 0.78],
+      ]),
+      bridge,
+      16,
+      2,
+    );
+    r.loft(
+      upper,
+      who.role === 'tower' ? 0xfff4d9 : who.cuff,
+      TEXTILE,
+      shape([
+        [joint - 3 * f, 48, 48, 0, 0, 0.77, 0.7],
+        [joint, 62, 64, 0, 0, 0.78, 0.98],
+        [joint + 29 * f, 64, 65, 0, 0, 0.79, 1],
+        [joint + 31 * f, 51, 52, 0, 0, 0.78, 0.88],
+      ]),
+      bridge,
+      16,
+      2,
+    );
+  } else
+    r.loft(
+      upper,
+      skin,
+      SKIN,
+      shape([
+        [joint, 45, 49, 0, 1, 0.85, 0.78],
+        [joint + 38 * f, 53, 56, 1, 1, 0.85, 0.945],
+        [mix(joint, elbow, 0.64), 62, 66, 2, 0, 0.886, 1.013],
+        [elbow - 17 * f, 62, 65, 1, -5, 0.856, 0.965],
+        [elbow + 10 * f, 61, 63, 0, -2, 0.857, 0.93],
+        [low + 10 * f, 65, 68, 0, 2, 0.84, 0.694],
+        [low + 59 * f, 64, 65, 1, 1, 0.85, 0.653],
+      ]),
+      bridge,
+      14,
+      2,
+    );
   r.loft(
     upper,
-    skin,
-    SKIN,
-    shape([
-      [joint, 45, 49, 0, 1, 0.85, 0.78],
-      [joint + 38 * f, 53, 56, 1, 1, 0.85, 0.945],
-      [mix(joint, elbow, 0.64), 62, 66, 2, 0, 0.886, 1.013],
-      [elbow - 17 * f, 62, 65, 1, -5, 0.856, 0.965],
-      [elbow + 10 * f, 61, 63, 0, -2, 0.857, 0.93],
-      [low + 10 * f, 65, 68, 0, 2, 0.84, 0.694],
-      [low + 59 * f, 64, 65, 1, 1, 0.85, 0.653],
-    ]),
-    bridge,
-    14,
-    2,
-  );
-  r.loft(
-    upper,
-    who.shirt,
+    long ? who.coat : who.shirt,
     TEXTILE,
     shape([
       [low + 6 * f, 78, 80, 0, 0, 0.809, 0.74],
@@ -192,27 +231,28 @@ export function arm(r, who, chest, s) {
     16,
     2,
   );
-  r.loft(
-    upper,
-    who.cuff,
-    TEXTILE,
-    shape([
-      [low - 5 * f, 61, 62, 0, 1, 0.76, 0.61],
-      [low - 4 * f, 78, 80, 0, 1, 0.76, 0.787],
-      [low + 3 * f, 86, 88, 0, 1, 0.748, 0.954],
-      [low + 41 * f, 94, 96, 1, 1, 0.73, 1.04],
-      [low + 49 * f, 90, 92, 1, 1, 0.749, 1.056],
-      [low + 51 * f, 76, 78, 0, 1, 0.75, 0.83],
-    ]),
-    (p, u, v) => {
-      p[1] += s * u * f * 7 - v * 4 * f;
-      return bridge(p, u, v);
-    },
-    16,
-    2,
-  );
+  if (!long)
+    r.loft(
+      upper,
+      who.cuff,
+      TEXTILE,
+      shape([
+        [low - 5 * f, 61, 62, 0, 1, 0.76, 0.61],
+        [low - 4 * f, 78, 80, 0, 1, 0.76, 0.787],
+        [low + 3 * f, 86, 88, 0, 1, 0.748, 0.954],
+        [low + 41 * f, 94, 96, 1, 1, 0.73, 1.04],
+        [low + 49 * f, 90, 92, 1, 1, 0.749, 1.056],
+        [low + 51 * f, 76, 78, 0, 1, 0.75, 0.83],
+      ]),
+      (p, u, v) => {
+        p[1] += s * u * f * 7 - v * 4 * f;
+        return bridge(p, u, v);
+      },
+      16,
+      2,
+    );
 
-  // The bind pose is an open hand. The overlapping leather fingers
+  // The bind pose is an open hand. The overlapping fingers
   // curl as a group. Stagger their tips to break up the silhouette.
   const fingers = r.bone('Fingers', wrist, x + s * hand * 15, joint - hand * 61, 0);
   const tips = r.bone('Finger tips', fingers, x + s * hand * 17, joint - hand * 96, 0);
@@ -224,8 +264,8 @@ export function arm(r, who, chest, s) {
     );
   r.loft(
     wrist,
-    who.glove,
-    GLOVE,
+    handColour,
+    handFinish,
     local([
       [-78, 3, 3, 7, 2, 0.76, 0.85],
       [-74, 21, 43, 6, 2, 0.74, 0.94],
@@ -233,28 +273,31 @@ export function arm(r, who, chest, s) {
       [-32, 41, 55, 3, 2, 0.722, 1.039],
       [-6, 44, 49, 0, 1, 0.728, 0.94],
       [19, 47, 53, 0, 1, 0.756, 0.92],
-      [42, 49, 54, 0, 1, 0.782, 0.97],
+      [bare ? 26 : 42, 49, 54, 0, 1, 0.782, 0.97],
     ]),
     bridge,
     16,
     2,
   );
   const turn = who.id === 'works' ? 1.53 : 1;
-  r.loft(
-    wrist,
-    who.hide,
-    GLOVE,
-    local([
-      [9, 43, 50, 0, 1, 0.744, 0.687],
-      [12, 53, 58, 0, 1, 0.751, 0.95],
-      [31 * turn, 58 * turn ** 0.131, 62 * turn ** 0.131, 0, 1, 0.757, 1.052],
-      [36 * turn, 56 * turn ** 0.131, 62 * turn ** 0.131, 0, 1, 0.76, 1.099],
-      [37 * turn, 39, 46, 0, 1, 0.763, 0.66],
-    ]),
-    bridge,
-    14,
-    2,
-  );
+  // June and Kit wear narrow woven wristbands. Their cuffs reuse
+  // the same index layout as the five gloved originals.
+  if (!bare || (!who.role && !who.dress))
+    r.loft(
+      wrist,
+      bare ? who.scarf : who.hide,
+      bare ? TEXTILE : GLOVE,
+      local([
+        [9, 43, 50, 0, 1, 0.744, 0.687],
+        [12, 53, 58, 0, 1, 0.751, 0.95],
+        [31 * turn, 58 * turn ** 0.131, 62 * turn ** 0.131, 0, 1, 0.757, 1.052],
+        [36 * turn, 56 * turn ** 0.131, 62 * turn ** 0.131, 0, 1, 0.76, 1.099],
+        [37 * turn, 39, 46, 0, 1, 0.763, 0.66],
+      ]),
+      bridge,
+      14,
+      2,
+    );
   const glove = (rows) =>
     rows.map(([a, b, c, w, h = w]) => [x + s * hand * a, joint + hand * b, c * hand, w * hand, h * hand]);
   for (let i = 0; i < 4; i++) {
@@ -273,8 +316,8 @@ export function arm(r, who, chest, s) {
     ];
     r.loft(
       wrist,
-      who.glove,
-      GLOVE,
+      handColour,
+      handFinish,
       local(rows),
       (p, u, v) => {
         const h = (joint - p[1]) / hand;
@@ -288,8 +331,8 @@ export function arm(r, who, chest, s) {
   }
   r.stroke(
     wrist,
-    who.glove,
-    GLOVE,
+    handColour,
+    handFinish,
     glove([
       [8, -5, 25, 14],
       [-5, -25, 45, 24],

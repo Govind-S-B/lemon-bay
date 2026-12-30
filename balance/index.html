@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lemon Bay · Balance lab</title>
+    <link rel="stylesheet" href="lab/lab.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap row">
+        <div class="brand">
+          <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
+            <rect width="40" height="40" rx="12" fill="#1c5546" />
+            <path d="M20 11C26 4 34 7 33 8Q28 17 20 11" fill="#c4e295" />
+            <ellipse cx="19" cy="23" rx="12" ry="9" transform="rotate(-34 19 23)" fill="#fadd6f" />
+            <path d="M11 23q1-4 6-6" fill="none" stroke="#fff8cd" stroke-width="2" stroke-linecap="round" /></svg
+          >Lemon Bay <span>Balance lab</span>
+        </div>
+        <nav aria-label="Studies">
+          <button data-page="field" aria-pressed="true">Layouts</button><button data-page="growth">Spending</button
+          ><button data-page="vault">Vault</button><button data-page="notes">Rules</button>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="field">
+        <div class="eyebrow">01 / Placement experiment</div>
+        <h1>What beats 64 Towers?</h1>
+        <p class="lead">
+          Test the same rules on two legal plans. Every comparison uses fresh villages at level 1, fully staffed,
+          without timed bonuses or rebuilding.
+        </p>
+        <div class="cols">
+          <article>
+            <div class="row">
+              <h2>Village plan</h2>
+              <button id="startBlock" class="ghost">Try the Factory move</button>
+              <button id="example" class="ghost">Try the Newspaper move</button>
+            </div>
+            <label for="plan" class="sr">Village plan</label
+            ><select id="plan"></select>
+            <div class="row quiet" id="mapHead"></div>
+            <div id="board"></div>
+            <div class="legend" id="legend"></div>
+            <div class="row small-controls">
+              <button id="move" hidden>Move Newspaper in</button><button id="roll">New drops</button
+              ><span id="sample"></span>
+            </div>
+            <div id="detail" class="inset" aria-live="polite"></div>
+            <div id="recipe" hidden></div>
+          </article>
+          <div class="stack">
+            <article>
+              <div class="row">
+                <h2>Matchup</h2>
+                <span class="tag" id="draws">5,000 pairs</span>
+              </div>
+              <label>Compare against<select id="opponent"></select></label>
+              <label
+                >Perk model<select id="mode">
+                  <option value="live">Current game · 8 perks</option>
+                  <option value="small">Four ideas · small shops get the bonus</option>
+                  <option value="all">Four ideas · include Factories too</option>
+                  <option value="proposal" selected>Proposal · Tower gets Sponsorship</option>
+                  <option value="shared">Shared · nearby shops benefit too</option>
+                  <option value="guaranteed">Guaranteed · shared at 1.31×</option>
+                </select></label
+              >
+              <div class="twins" id="tune">
+                <label
+                  >Sponsorship drop <output id="qOut"></output
+                  ><input type="range" id="q" min="0" max="100" step="5" value="40"
+                /></label>
+                <label
+                  ><span id="bonusLabel">Per distinct type</span> <output id="bOut"></output
+                  ><input type="range" id="b" min="100" max="160" step="1" value="150"
+                /></label>
+              </div>
+              <p class="note" id="variant" hidden></p>
+              <div class="score" aria-live="polite" id="score"></div>
+              <div id="bars"></div>
+              <p class="note" id="precision"></p>
+            </article>
+            <article>
+              <h2>Where the bonus comes from</h2>
+              <div id="coverage"></div>
+              <p id="context" class="note"></p>
+            </article>
+          </div>
+        </div>
+        <p class="foot">
+          The map shows one example. The matchup reruns the same 5,000 pairs of random streams for each setting. The
+          full benchmark uses 100,000 per layout. The 59-Tower map here is shown before strategic swaps.
+        </p>
+      </section>
+      <section id="growth" hidden>
+        <div class="eyebrow">02 / Reinvestment</div>
+        <h1>What earns the next dollar?</h1>
+        <p class="lead">
+          Compare the best uses of a fixed budget, then watch what happens when each village starts with $0 and
+          earns its way there.
+        </p>
+        <article>
+          <div class="row">
+            <h2>Equal spending limit</h2>
+            <span class="tag">2,048 rolls per plan</span>
+          </div>
+          <div class="twins">
+            <label>Available capital<select id="capital"></select></label
+            ><label
+              >Sponsorship<select id="benefit">
+                <option value="4">40% · Tower only</option>
+                <option selected value="6">40% · Share with neighbours</option>
+                <option value="8">Guaranteed · Share at 1.31×</option>
+              </select></label
+            >
+          </div>
+          <div id="spendSummary" class="inset"></div>
+          <div class="scroll" id="budget"></div>
+          <p class="note">
+            Each row includes construction, staffing and upgrades through level 40. Plans must fit before
+            construction discounts. Purchases favour the highest return across whole upgrade bundles. The best
+            achievable result may be higher. The Tower-only benchmark optimizes the number and levels of ordinary
+            Towers.
+          </p>
+        </article>
+        <article>
+          <div class="row">
+            <h2>Starting with a free stand</h2>
+            <span class="tag">2,048 paired starts</span>
+          </div>
+          <p class="note">
+            Separate active-play test using the original proposal, before adding a Vault. Collect every 10 seconds
+            and make up to three paid actions. Sponsors can move into better slots. The game clock charges no time
+            for moves. No event wins.
+          </p>
+          <label
+            >Time played <output id="mins"></output><input type="range" min="0" max="12" value="8" id="time"
+          /></label>
+          <div class="scroll" id="progress"></div>
+        </article>
+      </section>
+      <section id="vault" hidden>
+        <div class="eyebrow">03 / Beyond level 40</div>
+        <h1>Which shop gets the next upgrade?</h1>
+        <p class="lead">
+          The Vault raises cash storage and the maximum price of a single upgrade. A Lemonade Stand can reach level
+          64 when an ordinary Tower first unlocks level 41. Each player keeps the same village and all prior
+          purchases.
+        </p>
+        <article>
+          <div class="row">
+            <h2>Who wins as the Vault grows?</h2>
+            <span class="tag">1,024 histories per plan</span>
+          </div>
+          <p class="note">
+            Every Tower earns 1.31× per distinct nearby type. Each other shop takes the strongest nearby offer once.
+            Change how often the big income jumps happen after level 40.
+          </p>
+          <div class="twins">
+            <label
+              >Income milestones<select id="cadence">
+                <option value="654">By plot size · every 6, 5 or 4 levels</option>
+                <option value="555">All shops · every 5 levels</option>
+              </select></label
+            >
+            <label
+              >Highest ordinary Tower level <output id="seasonVal"></output>
+              <input id="season" type="range" min="41" max="100" value="43"
+            /></label>
+          </div>
+          <div id="champ" class="inset" aria-live="polite"></div>
+          <div id="ranking"></div>
+          <div class="row">
+            <button id="viewChampion">Inspect winner's layout</button
+            ><button id="viewCore">Inspect mixed quadrants</button>
+          </div>
+          <p class="note">
+            The bars compare this stage’s leader to a few reference plans. The study includes 40 layouts and 12
+            extra 64-Tower challengers at a cumulative spending limit of 160 times the single-upgrade ceiling. Bars
+            show median income. The headline uses the median ratio between paired villages. Close finishes can
+            reverse on fresh rolls. The layout viewer opens the same plots at level 1.
+          </p>
+        </article>
+        <article>
+          <div class="row">
+            <h2>Who gets there first from $0?</h2>
+            <span class="tag">512 paired starts</span>
+          </div>
+          <p class="note">
+            The same nine villages earn everything from a free stand. Collect every ten seconds, with up to three
+            paid actions each time. Each plan hires all staff and pays for every Vault upgrade. By default, all
+            shops reach 40 before saving for the first Vault.
+          </p>
+          <label
+            ><input type="checkbox" id="early" /> Start saving earlier when further shop upgrades would delay the
+            Vault</label
+          >
+          <div class="twins">
+            <label
+              >Vault spending strategy<select id="pace">
+                <option value="patient">Invest for three Vault fees ahead</option>
+                <option value="regular">Invest for the next Vault fee</option>
+                <option value="away">Every 8 hours · generous storage</option>
+                <option value="tight">Every 8 hours · tight storage</option>
+              </select></label
+            >
+            <label
+              >Race to unlock Tower level <output id="goalVal"></output>
+              <input id="goal" type="range" min="41" max="100" value="100"
+            /></label>
+          </div>
+          <div class="inset" aria-live="polite" id="finish"></div>
+          <div class="scroll" id="elapsed"></div>
+          <p class="note">
+            Uses the milestone choice above. During Vault progression, income is continuous and all planned
+            purchases can be made at once. Both eight-hour tests plan for three fees. The generous Vault holds eight
+            times the next fee. The tight one holds exactly one fee. Each row shows median elapsed hours from the
+            start.
+          </p>
+        </article>
+        <article>
+          <h2>How big can the numbers get?</h2>
+          <div class="twins">
+            <label
+              >Ordinary Tower level<select id="absurd">
+                <option>41</option>
+                <option>50</option>
+                <option>100</option>
+                <option selected>1000</option>
+                <option>10000</option>
+                <option>1000000</option>
+              </select></label
+            >
+            <div class="inset" id="exponents" aria-live="polite"></div>
+          </div>
+          <p class="note">
+            This projects one Tower without perks and the corresponding Vault. A 3×3 shop jumps every six levels, a
+            4×4 shop every five, a 5×5 shop every four under the size setting. Both schedules grow by the same
+            factor over 60 levels. The playable game currently ends at level 40.
+          </p>
+        </article>
+        <details>
+          <summary>Compare two earlier Vault designs with the 40% perk</summary>
+          <article>
+            <div class="row">
+              <h2>A. Price unlocks with the original perk</h2>
+              <span class="tag">2,000 histories per plan</span>
+            </div>
+            <p class="note">
+              Now only 40% of Towers roll Sponsorship, and keep the entire bonus. Each Vault tier raises the maximum
+              price of one shop upgrade. Cheaper shops can reach their next five-level jump sooner. Follow one
+              village over ten tiers with all prior purchases preserved.
+            </p>
+            <div class="twins">
+              <label>Keep this village<select id="path"></select></label>
+              <label
+                >Highest ordinary Tower level <output id="stepVal"></output
+                ><input id="tier" type="range" min="0" max="9" value="2"
+              /></label>
+            </div>
+            <div class="inset" id="stepSummary"></div>
+            <div id="mix"></div>
+            <div class="legend">
+              <span><i class="dot" style="background: #e6b42e"></i>Lemonade</span
+              ><span><i class="dot" style="background: #3772ad"></i>Towers</span
+              ><span><i class="dot" style="background: #9aaea4"></i>Other shops</span>
+            </div>
+            <p class="note">
+              Bars show mean shares of village income. The dollar values show median total income per second.
+              Cumulative shop budget equals 160 times the current price limit. These are spending stages, with no
+              elapsed time or Vault fee simulated in A.
+            </p>
+          </article>
+          <article>
+            <div class="row">
+              <h2>B. Unlock five levels at a time</h2>
+              <span class="tag">4,096 rolls per plan</span>
+            </div>
+            <p class="note">
+              With the same 40% rule, all shops unlock together. The next Vault costs 16 ordinary Tower upgrades at
+              the level limit. After level 30 the new prices track ordinary output growth. Test what a cash cap does
+              while you're away.
+            </p>
+            <div class="twins">
+              <label
+                >Storage as a multiple of the fee <output id="storeVal"></output
+                ><input id="capacity" type="range" min="16" max="320" step="8" value="200"
+              /></label>
+              <label
+                >Hours away <output id="hoursVal"></output
+                ><input id="hours" type="range" min="1" max="24" value="8"
+              /></label>
+            </div>
+            <div class="scroll" id="idle"></div>
+            <p class="note">
+              Assumes an empty Vault, equal levels of 30 or above, and no spending while away. Stored income is
+              relative to 64 ordinary Towers under the same cap. The last column is a separate late-game projection
+              with immediate reinvestment in the most efficient group.
+            </p>
+          </article>
+        </details>
+      </section>
+      <section id="notes" hidden>
+        <div class="eyebrow">04 / Experimental rules</div>
+        <h1>Ten perks, one field.</h1>
+        <p class="lead">
+          The current game has eight perks. The proposal replaces Shared Space, expands Lunch Rush and introduces
+          two new perks. The rates of new perks are test settings. No live game data or saves are changed.
+        </p>
+        <article>
+          <h2>The original four ideas</h2>
+          <p>
+            In this version a Pizza with Lunch Rush also speeds up Towers and Factories by 15%. Only Factories can
+            give the construction discount. Coffee extends Tower Rush Hours to 12 minutes. The Tower gives its bonus
+            away to smaller shops. Compare the two “Four ideas” settings under Layouts.
+          </p>
+          <p>
+            In the proposal below, Lunch Rush also lets Coffee boost the larger businesses. Market and Factory
+            discounts include upgrades. The three Sponsorship settings test who should get the bonus and how often.
+          </p>
+        </article>
+        <article>
+          <h2>Ten-perk proposal</h2>
+          <div id="rules" class="scroll"></div>
+          <p class="note">
+            The free stand has Lucky Lemon only. Paid shops roll each eligible perk independently. The five-tile
+            range measures the shortest distance between plot edges. The same bonus applies at most once to each
+            recipient.
+          </p>
+        </article>
+        <article>
+          <div class="row">
+            <h2>Legendary chance on each paid purchase</h2>
+            <button id="lucky" aria-pressed="false">Near Lucky Lemon</button>
+          </div>
+          <div id="odds" class="scroll"></div>
+          <p class="note">
+            The lifetime counter belongs to each business type. Successful drops are 10× in 90% of cases, 25× in 9%,
+            and 100× in 1%. Lucky Lemon raises each base chance by half. For example, the first paid Lemonade Stand
+            goes from 5% to 7.5% in range. Moving a shop preserves its existing perks.
+          </p>
+        </article>
+        <article>
+          <h2>What the tests cover</h2>
+          <p>
+            The fixed field, matched spending, active play and Vault tests answer different questions. Use the same
+            test for both sides of a comparison. Candidate designs come from automated searches and hand-built
+            districts. Each passed the game's placement checks.
+          </p>
+          <p>
+            Sharing passes the highest nearby sponsored Tower multiplier to each non-Tower once. A Tower never
+            receives another Tower’s multiplier. The guaranteed variant tests smaller bonuses without a Sponsorship
+            roll.
+          </p>
+          <p>
+            See the <a href="README.md">full study</a> for assumptions, independent checks, legal moves, strategy
+            comparisons, and reproduction commands.
+          </p>
+        </article>
+      </section>
+    </main>
+    <footer class="wrap">
+      Lemon Bay &nbsp; / &nbsp; Local simulation &nbsp; · &nbsp; No connection to saved villages
+    </footer>
+    <script src="lab/data.js"></script>
+    <script src="lab/lab.js"></script>
+  </body>
+</html>

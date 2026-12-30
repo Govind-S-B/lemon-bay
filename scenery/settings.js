@@ -15,6 +15,6 @@ export const settings = {
   verge: { seed: 1191, height: 1, density: 1 },
   shore: { seed: 3402, width: 1, rockSize: 1, rotation: 0, speed: 1 },
   falls: { seed: 962, width: 1, height: 1, speed: 1, x: 14.45, z: -36.2, rotation: 45 },
-  trail: { seed: 850, z: -1.85, rise: 1, width: 1 },
+  trail: { seed: 850, z: -1.85, rise: 1, width: 1.9 },
   light: { x: -0.18, z: -0.74, strength: 1 },
 };

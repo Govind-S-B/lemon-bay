@@ -10,7 +10,7 @@ hooks.deregister();
 
 const town = buildTown({ time: { value: 0 }, sun: { value: new T.Vector2(-0.18, -0.74) } });
 const pose = () =>
-  [...Object.values(town.models), ...Object.values(town.residents)].map(({ root: o }) => [
+  [...Object.values(town.templates), ...Object.values(town.residents)].map(({ root: o }) => [
     o.visible,
     ...o.position.toArray(),
     o.rotation.x,
@@ -39,11 +39,11 @@ function capture(t, mode, maxSamples = 4) {
       blitFramebuffer(...args) {
         assert.ok(read && live.has(read));
         assert.equal(draw, null);
-        assert.deepEqual(args, [0, 0, 1280, 256, 0, 0, 1280, 256, 1, 'NEAREST']);
+        assert.deepEqual(args, [0, 0, 2048, 256, 0, 0, 2048, 256, 1, 'NEAREST']);
         copies.push(read);
       },
       texStorage2D(_, levels, type, w, h) {
-        assert.ok(w !== 1280 || h !== 256, 'portrait resolve should go directly to canvas');
+        assert.ok(w !== 2048 || h !== 256, 'portrait resolve should go directly to canvas');
       },
       readPixels() {
         assert.fail('synchronous readback');
@@ -71,7 +71,7 @@ function capture(t, mode, maxSamples = 4) {
       return {
         drawImage(canvas, ...rect) {
           assert.equal(canvas, source);
-          const width = rows.length ? 1024 : 1280;
+          const width = rows.length ? 1024 : 2048;
           assert.deepEqual(rect, [0, 0, width, 256, 0, rows.length * 256, width, 256]);
           assert.equal(read, null);
           assert.equal(draw, null);
@@ -81,7 +81,7 @@ function capture(t, mode, maxSamples = 4) {
       };
     },
     toDataURL() {
-      assert.deepEqual([sheet.width, sheet.height], [1280, 768]);
+      assert.deepEqual([sheet.width, sheet.height], [2048, 512]);
       fallback++;
       return 'data:mock';
     },
@@ -99,7 +99,7 @@ function capture(t, mode, maxSamples = 4) {
   const canvases = [source, sheet];
   globalThis.document = { createElement: () => canvases.shift() };
   const renderer = new WebGLRenderer({ canvas: portraitCanvas(), alpha: true, depth: false });
-  assert.deepEqual([source.width, source.height], [1280, 256]);
+  assert.deepEqual([source.width, source.height], [2048, 256]);
   renderer.autoClear = false;
   renderer.setClearColor(0x123456, 0.25);
   const prev = new T.WebGLRenderTarget(8, 8);
@@ -118,8 +118,8 @@ function capture(t, mode, maxSamples = 4) {
     assert.deepEqual(renderer.getClearColor(new T.Color()), before);
     assert.ok(copies.every((o) => !live.has(o)));
   }
-  assert.equal(copies.length, 3);
-  assert.deepEqual(rows, [0, 256, 512]);
+  assert.equal(copies.length, 2);
+  assert.deepEqual(rows, [0, 256]);
   renderer.setSize(432, 768);
   return {
     result,

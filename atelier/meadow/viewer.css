@@ -1,0 +1,65 @@
+@font-face { font-family: Bay; src: url(../../vendor/fonts/bay-display.woff2) format('woff2'); font-display: swap }
+@font-face { font-family: Nunito; src: url(../../vendor/fonts/nunito-800.woff2) format('woff2'); font-weight:800; font-display: swap }
+:root { color-scheme: dark; --gold:#ffda83; --light:#fff9e3; --bottom:max(20px,env(safe-area-inset-bottom)) }
+* { box-sizing: border-box }
+body { margin:0; background:#21392d; color:var(--light); font:800 15px Nunito,system-ui,sans-serif; overflow:hidden; overscroll-behavior:none }
+[hidden] { display:none!important }
+main,#arrival { position:fixed; inset:0 }
+main { touch-action:none; cursor:grab }
+main:active { cursor:grabbing }
+canvas { display:block; position:absolute; inset:0 }
+#arrival { display:grid; place-content:center; justify-items:center; align-content:center; gap:14px; font:24px Bay,system-ui; text-align:center; background:#21392d; padding:30px }
+#arrival img { filter:drop-shadow(0 5px 10px #142016) }
+.sprites,.reader { position:absolute; width:0; height:0; overflow:hidden }
+#tools,#status { user-select:none; -webkit-user-select:none; position:fixed; left:50%; bottom:var(--bottom); transform:translateX(-50%); white-space:nowrap }
+.glass { background:rgba(26,49,39,.954); border:1px solid rgba(255,255,231,.21); border-radius:24px; box-shadow:0 5px 18px #10271442,0 2px 3px #06150936,inset 0 1px 1px #ffffff12 }
+.toolbar,#views { display:flex; align-items:center; gap:2px }
+.toolbar { padding:6px; border-radius:28px }
+button { display:flex; justify-content:center; align-items:center; flex:none; position:relative; font:inherit; color:inherit; background:none; padding:0; width:41px; height:41px; border:0; border-radius:20px; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation }
+button svg { display:block; width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.95; stroke-linecap:round; stroke-linejoin:round; pointer-events:none }
+button:focus-visible { outline:2px solid var(--gold); outline-offset:1px }
+.rule { margin:0 6px; width:1px; height:21px; background:#eaffd02e }
+#picker { gap:10px; width:auto; padding:0 13px 0 14px; font:18px Bay,Nunito,system-ui }
+.caret { width:14px; height:14px; color:var(--gold); stroke-width:2.35 }
+#picker[aria-expanded=true] .caret { transform:rotate(180deg) }
+#views button[aria-pressed=true] { color:#303e2c; background:var(--gold); box-shadow:inset 0 -2px 0 #cca04e,0 2px 3px #00150533 }
+#clean svg,#motion svg { width:18px; height:18px }
+#styles { position:absolute; bottom:calc(100% + 10px); left:0; overflow:auto; max-height:calc(100dvh - var(--bottom) - 88px - env(safe-area-inset-top)); width:264px; max-width:100%; padding:6px; border-radius:21px; overscroll-behavior:contain; scrollbar-width:thin }
+#styles button { border-radius:15px; width:100%; height:auto; padding:9px 12px; flex-direction:column; gap:1px; align-items:flex-start; text-align:left }
+#styles strong { font:17px Bay,Nunito,system-ui; letter-spacing:.12px }
+#styles span { font-size:12px; color:#d5e1c8 }
+#styles button[aria-pressed=true] { background:#ffffff15 }
+#styles button[aria-pressed=true] strong { color:var(--gold) }
+#styles button[aria-pressed=true]::after { content:''; position:absolute; right:16px; top:17px; width:10px; height:5px; border:solid var(--gold); border-width:0 0 2px 2px; transform:rotate(-45deg) }
+#styles hr { margin:5px 10px; border:0; border-top:1px solid #eaffd02e }
+#status { font-size:14px; padding:9px 16px; bottom:calc(var(--bottom) + 68px); pointer-events:none }
+@media(hover:hover) {
+  button:hover { background:#ffffff17 }
+  #styles[hidden]+.toolbar [data-tip]:is(:hover,:focus-visible)::after {
+    content:attr(data-tip); position:absolute; bottom:calc(100% + 16px); left:50%; transform:translateX(-50%);
+    background:#183025f5; box-shadow:0 3px 12px #0a180f33; color:var(--light); border-radius:11px; padding:6px 10px; font-size:13px; pointer-events:none
+  }
+}
+@media(max-width:600px), (max-height:520px) {
+  :root { --bottom:max(10px, env(safe-area-inset-bottom)) }
+  .toolbar,#views { gap:0 }
+  .toolbar { padding:4px }
+  button { width:clamp(33px,7.8vw,40px); height:38px }
+  button svg { width:19px; height:19px }
+  #picker { font-size:16px; gap:4px; padding:0 7px }
+  .rule { margin:0 3px }
+  #status { bottom:calc(var(--bottom) + 58px) }
+}
+@media(max-width:444px) {
+  #tools { max-width:calc(100vw - 8px) }
+  .toolbar .rule { display:none }
+  #views { flex:1 }
+  #tools .toolbar button:not(#picker) { width:calc((100vw - 120px) / 9); min-width:22px }
+  #picker { font-size:15px; gap:2px; padding:0 5px }
+  #views button[aria-pressed=true] { height:32px }
+}
+@media(max-width:369px) {
+  #tools .toolbar button:not(#picker) { width:calc((100vw - 108px) / 9) }
+  #picker { padding:0 3px }
+  button svg { width:17px; height:17px }
+}

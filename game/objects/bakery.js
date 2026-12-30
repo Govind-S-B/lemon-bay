@@ -1,7 +1,8 @@
 // A timber bakehouse with a firebrick oven built into its gable.
+import { Quaternion } from 'three';
 import { boardWidth as board, workshop, flagstone, reveal, panel } from './cladding.js';
 import { slab, ware } from './plaster.js';
-import { group, joint, box, beam, rod, lathe, relief, LAMP } from './kit.js';
+import { group, joint, box, beam, rod, lathe, relief, drum, band, ball, LAMP } from './kit.js';
 import { sweep } from './sculpt.js';
 import {
   roofColors,
@@ -18,7 +19,7 @@ import {
 } from './timberline.js';
 import { glow, smoke } from './effects.js';
 import { loaf } from './produce.js';
-import { smooth } from '../../scenery/core.js';
+import { smooth, mix, clamp, vec } from '../../scenery/core.js';
 
 const peak = -0.483,
   high = 2.58,
@@ -174,7 +175,7 @@ function entry(p) {
   for (const y of [0.538, 0.826]) box(slider, 0xc4894a, 0.072, y, 0.053, 0.026, 0.023, 0.067, 0.004, FOLDED);
 }
 
-function furnace(p) {
+function furnace(p, topping, root) {
   const kiln = group(p, peak, ovenY, 0);
   arch(kiln);
   const w = 1.37,
@@ -225,7 +226,7 @@ function furnace(p) {
   }
   const light = glow(kiln, 0, 0.379, 0.768, 1.758);
   const peel = joint(kiln);
-  peel.name = 'Bread peel';
+  peel.name = topping ? 'Pizza peel' : 'Bread peel';
   const paddle = group(peel);
   paddle.rotation.x = -Math.PI / 2;
   relief(
@@ -252,14 +253,28 @@ function furnace(p) {
   );
   rod(peel, bark, [0, 0.0, 0.196], [0, 0.022, 0.802], 0.031, WOODGRAIN, 0.025, 10);
   const bread = joint(peel, 0, 0.021, 0.012);
-  bread.name = 'Baking loaf';
-  loaf(bread, 0, 0, -0.019, 0.522, true).rotation.y = 0.096;
-  return (t, phase) => {
-    const rise = smooth(0.024, 0.107, phase) * (1 - smooth(0.817, 0.877, phase));
-    const draw = smooth(0.521, 0.736, phase) * (1 - smooth(0.883, 0.999, phase));
-    peel.position.set(0, 0.141, 0.089 + draw * 0.941);
+  bread.name = topping ? 'Baking pizza' : 'Baking loaf';
+  if (topping) topping(bread);
+  else loaf(bread, 0, 0, -0.019, 0.522, true).rotation.y = 0.096;
+  // Fit a second grip on the shaft while a cook is on duty.
+  const sleeve = topping && joint(peel);
+  if (sleeve) {
+    sleeve.visible = false;
+    rod(sleeve, bark, [0, 0.021, 0.784], [0, 0.03, 1.01], 0.031, WOODGRAIN, 0.034, 10);
+  }
+  const garnish = topping && seasoning(root, peel);
+  return (t, phase, service) => {
+    const draw = service ? service.draw : smooth(0.521, 0.736, phase) * (1 - smooth(0.883, 0.999, phase));
+    if (sleeve) sleeve.visible = !!service;
+    peel.position.set(0, 0.141, service ? 0.261 + service.extension : 0.089 + draw * 0.941);
+    peel.rotation.x = service ? 0.064 * service.grip : 0;
     carriage.position.z = 0.342 * smooth(0.45, 1, draw);
-    bread.scale.set(0.001 + rise, 0.001 + rise * (0.471 + smooth(0.13, 0.58, phase) * 0.528), 0.001 + rise);
+    if (service) bread.scale.setScalar(1);
+    else {
+      const rise = smooth(0.024, 0.107, phase) * (1 - smooth(0.817, 0.877, phase));
+      bread.scale.set(0.001 + rise, 0.001 + rise * (0.471 + smooth(0.13, 0.58, phase) * 0.528), 0.001 + rise);
+    }
+    if (garnish) garnish(service);
     ember.scale.y = 0.875 + Math.cos(t * 9.14) * 0.097 + Math.sin(12.319 * t) * 0.108;
     light(0.456 + 0.052 * Math.cos(t * 8.31));
   };
@@ -309,7 +324,88 @@ function flue(p, roof) {
   return smoke(p, x, 3.313, z, 0.46);
 }
 
-export function bakery(root) {
+// The cook steps onto a low boardwalk in front of the oven and spoons
+// grated cheese from the crock while the peel rests on its guides.
+function seasoning(root, peel) {
+  const bench = joint(root);
+  bench.visible = false;
+  slab(bench, bark, -0.017, 0.004, 1.44, 1.202, 0.149, 1.039, 0.106, WOODGRAIN, 0.014);
+  for (let i = 0; i < 4; i++) {
+    const z = 1.041 + 0.262 * i;
+    slab(bench, i % 2 ? 0xc48953 : 0xc99058, -0.017, 0.148, z, 1.244, 0.063, 0.258, 0.045, WOODGRAIN, 0.009);
+    for (const side of [-1, 1])
+      drum(bench, 0x7f5c45, -0.017 + side * 0.554, 0.211, z, 0.015, 0.006, 0.015, FOLDED, 7);
+  }
+  drum(bench, 0x236f61, -0.052, 0.761, 0.783, 0.106, 0.1, 0.134, FOLDED, 14);
+  band(bench, 0x459378, -0.052, 0.81, 0.783, 0.141, 0.031, 0.023, FOLDED, 14);
+  ball(bench, 0xffedbb, -0.052, 0.81, 0.783, 0.122, 0.032, 0.118, WHITEWASH);
+  const spoon = joint(bench);
+  spoon.name = 'Parmesan spoon';
+  rod(spoon, bark, [-0.033, 0, 0], [0.305, 0, 0], 0.021, WOODGRAIN, 0.015, 9);
+  ball(spoon, oak, 0.321, 0, 0, 0.079, 0.026, 0.066, WOODGRAIN);
+  const tilt = new Quaternion();
+  const onPie = vec();
+  const pinches = Array.from({ length: 3 }, (_, i) => {
+    const pinch = joint(bench);
+    pinch.name = 'Grated parmesan';
+    for (let j = 0; j < 4; j++) {
+      const a = (j * 3 + i) * 2.4;
+      ball(
+        pinch,
+        0xfff3cf,
+        0.034 * Math.sin(a),
+        0.009 * (j % 2),
+        0.034 * Math.cos(a),
+        0.014,
+        0.011,
+        0.018,
+        WHITEWASH,
+        0,
+      );
+    }
+    return pinch;
+  });
+  return (service) => {
+    bench.visible = !!service;
+    if (!service) return;
+    const { lift, reach, tap, shake, sprinkle, cheese } = service;
+    spoon.position.set(
+      -0.199 - 0.009 * lift + 0.334 * reach,
+      0.823 + 0.021 * lift - 0.041 * reach + 0.012 * tap,
+      1.105 + 0.105 * lift + 0.102 * reach,
+    );
+    spoon.rotation.set(
+      0,
+      1.122 - 0.452 * reach + 0.051 * shake,
+      0.202 * lift + 0.423 * reach + 0.076 * tap,
+      'YXZ',
+    );
+    // Roll about the shaft after positioning the bowl.
+    const halfAngle = -0.901 * shake + 0.153 * tap;
+    spoon.quaternion.multiply(tilt.set(Math.sin(halfAngle), 0, 0, Math.cos(halfAngle)));
+    // Each pinch rides the spoon, falls, then travels back with the blade
+    // until the cheese melts into the crust inside the oven.
+    for (let i = 0; i < pinches.length; i++) {
+      const piece = pinches[i];
+      piece.visible = cheese > 0;
+      if (!piece.visible) continue;
+      const fall = clamp((sprinkle - i) / 0.619);
+      const p = piece.position;
+      p.set(0.298 + 0.024 * i, 0.024 + 0.019 * cheese, 0)
+        .applyQuaternion(spoon.quaternion)
+        .add(spoon.position);
+      onPie
+        .set(0.111 - 0.047 * i, 0.039 + 0.048 * cheese, 0.03 + 0.052 * i)
+        .applyQuaternion(peel.quaternion)
+        .add(peel.position);
+      // Only the oven assembly is mirrored.
+      p.set(mix(p.x, -peak - onPie.x, fall), mix(p.y, ovenY + onPie.y, fall * fall), mix(p.z, onPie.z, fall));
+      piece.scale.set(1 + 1.05 * fall, 1, 1 + 1.05 * fall);
+    }
+  };
+}
+
+export function bakery(root, topping) {
   // The oven serves the +Z lane. Mirror the floor plan so the flue
   // breaks the sunlit slope and the peel comes out by the near corner.
   const house = group(root);
@@ -317,10 +413,10 @@ export function bakery(root) {
   const roof = walls(house);
   landing(house);
   entry(house);
-  const bake = furnace(house);
+  const bake = furnace(house, topping, root);
   const haze = flue(house, roof);
-  return (t, { phase }) => {
-    bake(t, phase);
+  return (t, { phase, service }) => {
+    bake(t, phase, service);
     haze(t);
   };
 }

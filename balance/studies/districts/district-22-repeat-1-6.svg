@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 528 528" width="528" height="528">
+<title>22 by 22 repeating district. Each shop shows its left and top offsets in tiles.</title>
+<rect width="100%" height="100%" fill="#f7fafb"/>
+<g text-anchor="middle" font-family="Arial,sans-serif" fill="#142f40"><rect x="1" y="1" rx="5" width="118" height="118" fill="#b9d4f2"/><text x="60" y="57" font-size="15">Tower</text><text x="60" y="73" font-size="11">0, 0</text>
+<rect x="121" y="1" rx="5" width="70" height="70" fill="#ffe990"/><text x="156" y="33" font-size="12">Lemonade</text><text x="156" y="49" font-size="11">5, 0</text>
+<rect x="193" y="1" rx="5" width="118" height="118" fill="#b9d4f2"/><text x="252" y="57" font-size="15">Tower</text><text x="252" y="73" font-size="11">8, 0</text>
+<rect x="313" y="1" rx="5" width="70" height="70" fill="#ffe990"/><text x="348" y="33" font-size="12">Lemonade</text><text x="348" y="49" font-size="11">13, 0</text>
+<rect x="385" y="1" rx="5" width="70" height="70" fill="#ffe990"/><text x="420" y="33" font-size="12">Lemonade</text><text x="420" y="49" font-size="11">16, 0</text>
+<rect x="457" y="1" rx="5" width="70" height="70" fill="#ffe990"/><text x="492" y="33" font-size="12">Lemonade</text><text x="492" y="49" font-size="11">19, 0</text>
+<rect x="121" y="73" rx="5" width="70" height="70" fill="#cddadd"/><text x="156" y="105" font-size="12">News</text><text x="156" y="121" font-size="11">5, 3</text>
+<rect x="313" y="73" rx="5" width="70" height="70" fill="#cddadd"/><text x="348" y="105" font-size="12">News</text><text x="348" y="121" font-size="11">13, 3</text>
+<rect x="385" y="73" rx="5" width="70" height="70" fill="#cddadd"/><text x="420" y="105" font-size="12">News</text><text x="420" y="121" font-size="11">16, 3</text>
+<rect x="457" y="73" rx="5" width="70" height="70" fill="#ffe990"/><text x="492" y="105" font-size="12">Lemonade</text><text x="492" y="121" font-size="11">19, 3</text>
+<rect x="1" y="121" rx="5" width="94" height="94" fill="#f6cfab"/><text x="48" y="165" font-size="15">Coffee</text><text x="48" y="181" font-size="11">0, 5</text>
+<rect x="193" y="121" rx="5" width="118" height="118" fill="#e1cef1"/><text x="252" y="177" font-size="15">Factory</text><text x="252" y="193" font-size="11">8, 5</text>
+<rect x="97" y="145" rx="5" width="94" height="94" fill="#f5bebe"/><text x="144" y="189" font-size="15">Pizza</text><text x="144" y="205" font-size="11">4, 6</text>
+<rect x="313" y="145" rx="5" width="118" height="118" fill="#b9d4f2"/><text x="372" y="201" font-size="15">Tower</text><text x="372" y="217" font-size="11">13, 6</text>
+<rect x="433" y="145" rx="5" width="94" height="94" fill="#f6cfab"/><text x="480" y="189" font-size="15">Coffee</text><text x="480" y="205" font-size="11">18, 6</text>
+<rect x="1" y="217" rx="5" width="94" height="94" fill="#f6cfab"/><text x="48" y="261" font-size="15">Coffee</text><text x="48" y="277" font-size="11">0, 9</text>
+<rect x="97" y="241" rx="5" width="94" height="94" fill="#b4e3cc"/><text x="144" y="285" font-size="15">Market</text><text x="144" y="301" font-size="11">4, 10</text>
+<rect x="193" y="241" rx="5" width="118" height="118" fill="#b9d4f2"/><text x="252" y="297" font-size="15">Tower</text><text x="252" y="313" font-size="11">8, 10</text>
+<rect x="433" y="241" rx="5" width="94" height="94" fill="#f6cfab"/><text x="480" y="285" font-size="15">Coffee</text><text x="480" y="301" font-size="11">18, 10</text>
+<rect x="313" y="265" rx="5" width="118" height="118" fill="#b9d4f2"/><text x="372" y="321" font-size="15">Tower</text><text x="372" y="337" font-size="11">13, 11</text>
+<rect x="1" y="313" rx="5" width="70" height="70" fill="#ffe990"/><text x="36" y="345" font-size="12">Lemonade</text><text x="36" y="361" font-size="11">0, 13</text>
+<rect x="73" y="337" rx="5" width="118" height="118" fill="#b9d4f2"/><text x="132" y="393" font-size="15">Tower</text><text x="132" y="409" font-size="11">3, 14</text>
+<rect x="433" y="337" rx="5" width="94" height="94" fill="#f6cfab"/><text x="480" y="381" font-size="15">Coffee</text><text x="480" y="397" font-size="11">18, 14</text>
+<rect x="193" y="361" rx="5" width="94" height="94" fill="#f6cfab"/><text x="240" y="405" font-size="15">Coffee</text><text x="240" y="421" font-size="11">8, 15</text>
+<rect x="1" y="385" rx="5" width="70" height="70" fill="#ffe990"/><text x="36" y="417" font-size="12">Lemonade</text><text x="36" y="433" font-size="11">0, 16</text>
+<rect x="289" y="385" rx="5" width="70" height="70" fill="#cddadd"/><text x="324" y="417" font-size="12">News</text><text x="324" y="433" font-size="11">12, 16</text>
+<rect x="361" y="385" rx="5" width="70" height="70" fill="#cddadd"/><text x="396" y="417" font-size="12">News</text><text x="396" y="433" font-size="11">15, 16</text>
+<rect x="433" y="433" rx="5" width="94" height="94" fill="#f5bebe"/><text x="480" y="477" font-size="15">Pizza</text><text x="480" y="493" font-size="11">18, 18</text>
+<rect x="1" y="457" rx="5" width="70" height="70" fill="#ffe990"/><text x="36" y="489" font-size="12">Lemonade</text><text x="36" y="505" font-size="11">0, 19</text>
+<rect x="73" y="457" rx="5" width="70" height="70" fill="#ffe990"/><text x="108" y="489" font-size="12">Lemonade</text><text x="108" y="505" font-size="11">3, 19</text>
+<rect x="145" y="457" rx="5" width="70" height="70" fill="#cddadd"/><text x="180" y="489" font-size="12">News</text><text x="180" y="505" font-size="11">6, 19</text>
+<rect x="217" y="457" rx="5" width="70" height="70" fill="#cddadd"/><text x="252" y="489" font-size="12">News</text><text x="252" y="505" font-size="11">9, 19</text>
+<rect x="289" y="457" rx="5" width="70" height="70" fill="#cddadd"/><text x="324" y="489" font-size="12">News</text><text x="324" y="505" font-size="11">12, 19</text>
+<rect x="361" y="457" rx="5" width="70" height="70" fill="#ffe990"/><text x="396" y="489" font-size="12">Lemonade</text><text x="396" y="505" font-size="11">15, 19</text></g>
+</svg>

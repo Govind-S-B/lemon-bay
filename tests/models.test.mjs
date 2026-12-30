@@ -1,10 +1,10 @@
 import { test, assert, mapThree } from './fixtures.mjs';
-import { act, advance, capacity, catalog, ids, newCompany } from '../game/economy.js';
+import { act, advance, capacity, catalog, ids, newCompany } from '../atelier/simulation.js';
 
 // Resolve the browser import map without installing a different Three build.
 const hooks = mapThree();
 const T = await import('three');
-const { buildTown } = await import('../game/town.js');
+const { buildTown } = await import('../atelier/workshops.js');
 const { FACE } = await import('../game/objects/kit.js');
 const { people } = await import('../game/actors/cast.js');
 hooks.deregister();

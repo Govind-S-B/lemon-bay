@@ -3,8 +3,8 @@ import { test, assert, mapThree, mockGL, canvasFor } from './fixtures.mjs';
 const hook = mapThree();
 const T = await import('three');
 const { WebGLRenderer } = await import('../engine.js');
-const { buildTown } = await import('../game/town.js');
-const { newCompany, catalog, act, advance } = await import('../game/economy.js');
+const { buildTown } = await import('../atelier/workshops.js');
+const { newCompany, catalog, act, advance } = await import('../atelier/simulation.js');
 const { packPoints } = await import('../game/pack.js');
 hook.deregister();
 

@@ -133,7 +133,7 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
       return;
     if (young) {
       // Leave space between the roots and the sloping trail walls.
-      if (x < -26 && Math.abs(z - land.trailZ(x)) < 3.18 + 0.74 * scale) return;
+      if (x < -26 && (Math.abs(z - land.trailZ(x)) < 3.18 + 0.74 * scale || land.road.distance(x, z) < 3.38)) return;
       // Keep young trunks off existing shrubs and steep or exposed stone.
       if (visit(low, x, z, (t) => (t.x - x) ** 2 + (t.z - z) ** 2 < (0.44 * scale + 0.66 * t.w) ** 2)) return;
       const slope = Math.hypot(
@@ -205,15 +205,19 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
       kind = shade > 0.671 ? 4 : 7;
       if (Math.cos(turn - Math.PI * 0.25) * side < 0) turn += Math.PI;
     }
-    land.terrace(stem);
+    // Thin the existing grove after choosing the mature trees. Rejecting
+    // candidates earlier would reseed the entire forest around the bay.
+    const cleared = x < -25 && land.road.distance(x, z) < 3.27;
+    if (!cleared) land.terrace(stem);
     const warmth = (noise(x * 0.116 + 2.14, z * 0.112 + 12.48) - 0.5) * 0.183;
     plant(x, y - 0.073, z, scale * (1 - 0.282 * shade), height * (1 - 0.246 * shade), {
       rng: growth,
       kind,
       turn,
+      cleared,
       warmth: warmth - 0.043 * shade,
     });
-    land.shade(x, z, 1.052 * scale, 0.564);
+    if (!cleared) land.shade(x, z, 1.052 * scale, 0.564);
   }
   // Low shrubs at the feet of the older trees. Drift in groups and
   // let the turf show through between clusters.
@@ -251,8 +255,9 @@ export function woodland(o, land, falls, plant, buried, modelCount) {
     if (x > 0 && x < 25.12 + 1.76 * w + 0.77 * (y + w) && z > -26.5) return;
     if (Math.abs(u) < 28 && v < 9 && v > -33 && buried(x, y, z, w)) return;
     put(low, x, z, { x, z, w });
-    land.shade(x, z, 1.71 * w, 0.448);
-    plant(x, y - 0.097, z, w, w * small(0.693, 1.047), { shrub: true, rng: small });
+    const cleared = x < -24 && land.road.distance(x, z) < 1.83 + w;
+    if (!cleared) land.shade(x, z, 1.71 * w, 0.448);
+    plant(x, y - 0.097, z, w, w * small(0.693, 1.047), { shrub: true, rng: small, cleared });
   }
   for (let i = 0; i < 208; i++) {
     const side = i % 3,

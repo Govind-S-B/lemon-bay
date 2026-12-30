@@ -9,6 +9,7 @@ import {
   rgb,
   blend,
   random,
+  smooth,
   rad,
   cylinder,
   vec,
@@ -629,14 +630,14 @@ export function trail(group, pal, land, stone, o) {
     s = new Shape();
   const bark = rgb(0x865333);
   let prev;
-  for (let i = 0; i < 29; i++) {
+  // End the split rails at the retaining wall. The lower end of the
+  // trail opens across the full width of the carriage meadow.
+  for (let i = 3; i < 29; i++) {
     const x = -25.46 - i * 1.32,
-      z = land.trailZ(x) - 0.84 * o.width,
+      z = land.trailZ(x) - 0.94 * o.width - 0.96 * smooth(-30, -25, x),
       y = land.ground(x, z);
     const p = vec(x, y, z);
-    if (!i) stone.put(r, x, y, z, 0.51, 0.92, 0.49, 0.05, rgb(0xa59992), true);
-    else
-      cylinder(s, p.clone().add(vec(0, -0.13, 0)), p.clone().add(vec(0.042, 0.77, 0.02)), 0.11, 0.09, bark);
+    cylinder(s, p.clone().add(vec(0, -0.13, 0)), p.clone().add(vec(0.042, 0.77, 0.02)), 0.11, 0.09, bark);
     if (prev)
       for (const dy of [0.22, 0.56]) {
         cylinder(
@@ -651,13 +652,14 @@ export function trail(group, pal, land, stone, o) {
       }
     prev = p;
   }
+  r(); // Keep the cuts of the remaining stones after removing the end post.
   for (let i = 0; i < 37; i++) {
     const x = -27 - i * 1.03;
     const z = land.trailZ(x);
     for (const side of [-1, 1]) {
-      const pz = z + side * r(1.47, 2.1) * o.width;
+      const pz = z + side * (r(1.47, 2.1) + 0.82 * (o.width - 1));
       const top = land.ground(x, pz);
-      if (i < 3) continue;
+      if (i < 3 || (side > 0 && i < 9)) continue;
       const height = (0.55 + land.ramp(x) * 0.47) * r(0.7, 1.24);
       stone.put(
         r,
@@ -671,7 +673,7 @@ export function trail(group, pal, land, stone, o) {
         rgb(0x786568),
         true,
       );
-      // Keep the old stepping stones and gravel in place when removing
+      // Keep the stepping stones in place when removing
       // the ten random draws that planted a tuft on each retaining block.
       for (let j = 0; j < 10; j++) r();
     }
@@ -680,22 +682,19 @@ export function trail(group, pal, land, stone, o) {
       stone.put(
         r,
         x,
-        land.ground(x, pz) - 0.21,
+        land.ground(x, pz) - 0.273,
         pz,
         r(0.35, 0.53),
         0.29,
-        r(0.44, 0.8) * o.width,
+        r(0.44, 0.8) * 1.22,
         r(-0.26, 0.26),
         rgb(0xc39863),
         true,
       );
     }
-    for (let j = 0; j < 13; j++) {
-      const pz = z + r(-1.25, 1.25) * o.width,
-        px = x + r(-0.65, 0.65),
-        w = r(0.033, 0.148);
-      stone.put(r, px, land.ground(px, pz) - 0.012, pz, w, w * 0.6, w * 0.72, r(0, TAU), rgb(0xc59e6c));
-    }
+    // Skip the former 13 pebbles (position, size, rotation and cut)
+    // so the next row keeps its original paving and retaining blocks.
+    for (let j = 0; j < 13 * 5; j++) r();
   }
   s.add(group, pal.solid, 'Hill trail • split-rail fence');
 }

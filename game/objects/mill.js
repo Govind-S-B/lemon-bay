@@ -1,5 +1,5 @@
 import { TAU, smooth } from '../../scenery/core.js';
-import { group, joint, box, beam, rod, drum, STONE } from './kit.js';
+import { group, joint, box, beam, rod, drum, lathe, ball, STONE } from './kit.js';
 import { surface, sweep } from './sculpt.js';
 import { sack } from './produce.js';
 import { workshop, reveal, slot, panel } from './cladding.js';
@@ -121,10 +121,8 @@ function trestles(root) {
 function stair(root) {
   // The landing wraps the corner. Nine equal rises leave the door
   // clear of the top step. Both stringers bear on the lower sill.
-  const top = -0.418,
-    foot = -1.892,
-    n = 9,
-    tread = (top - foot) / n;
+  const { top, bottom: foot, steps: n } = loadingBay;
+  const tread = (top - foot) / n;
   slab(root, pine, 0.783, floor - 0.132, -0.489, 0.756, 0.13, 1.346, 0.121, WOODGRAIN);
   slab(root, pine, 1.451, floor - 0.131, -0.123, 0.675, 0.131, 0.612, 0.093, WOODGRAIN);
   for (const z of [0.079, -0.341]) {
@@ -167,15 +165,46 @@ function stair(root) {
     [1.728, 0.426, foot, 0.031],
     [1.728, 0.071, foot, 0.031],
   ];
-  sweep(root, ash, path, FOLDED, { normal: [1, 0, 0], shape: 0.72, tension: 0.206, steps: 3 });
+  // Open just the central span for the grain bin. The service stair has
+  // a lower handhold, within reach of the workers on each tread.
+  const closed = joint(root),
+    working = joint(root);
+  working.visible = false;
+  const handrail = (parent, points) =>
+    sweep(parent, ash, points, FOLDED, { normal: [1, 0, 0], shape: 0.72, tension: 0.206, steps: 3 });
+  handrail(closed, path);
+  const lower = ([x, y, z, r]) => [x, y - (y !== floor && y > 0.38 ? loadingBay.lower : 0), z, r];
+  handrail(
+    working,
+    [
+      ...path.slice(0, 4),
+      [1.102, rail, 0.115, 0.031],
+      [1.135, rail - 0.029, 0.115, 0.031],
+      [1.135, floor, 0.115, 0.031],
+    ].map(lower),
+  );
+  handrail(
+    working,
+    [
+      [1.664, floor, 0.087, 0.03],
+      [1.664, rail - 0.112, 0.087, 0.031],
+      [1.678, rail - 0.054, 0.071, 0.031],
+      ...path.slice(6),
+    ].map(lower),
+  );
   for (const [x, z, y, h] of [
     [1.135, 0.115, floor, rail],
     [1.701, 0.079, floor, rail],
     [1.728, top, floor, rail - 0.02],
     [1.728, (foot + top) / 2, floor / 2, rail - floor / 2],
   ]) {
-    rod(root, ash, [x, y - 0.042, z], [x, h, z], 0.026, FOLDED, 0.026, 8);
+    rod(closed, ash, [x, y - 0.042, z], [x, h, z], 0.026, FOLDED, 0.026, 8);
+    if (z < 0) rod(working, ash, [x, y - 0.042, z], [x, h - loadingBay.lower, z], 0.026, FOLDED, 0.026, 8);
   }
+  return (staffed) => {
+    closed.visible = !staffed;
+    working.visible = staffed;
+  };
 }
 
 function water(root) {
@@ -375,7 +404,8 @@ function grinder(root) {
   const stone = joint(axle);
   stone.name = 'Grinding wheel';
   drum(stone, 0x8d786b, 0, 0, 0, 0.183, 0.179, 0.183, STONE, 14, 0.014);
-  for (const side of [-1, 1]) drum(stone, 0x55413d, 0, side * 0.094, 0, 0.065, 0.033, 0.065, FOLDED, 10, 0.006);
+  for (const side of [-1, 1])
+    drum(stone, 0x55413d, 0, side * 0.094, 0, 0.065, 0.033, 0.065, FOLDED, 10, 0.006);
   member(runner, larch, 0, 0.077, -0.267, 0.288, 0.139, 0.05);
   const chute = group(p, 0, 0.676, 0, angle);
   const tilt = 0.228,
@@ -402,6 +432,7 @@ function grinder(root) {
   sack(bag, 0, 0, 0, 0.654, 0, true);
   const drop = 0.02 - Math.sin(tilt) * len;
   const meal = joint(chute, 0, drop, start + Math.cos(tilt) * len);
+  meal.name = 'Ground flour';
   sweep(
     meal,
     0xfce9ba,
@@ -415,14 +446,211 @@ function grinder(root) {
     WHITEWASH,
     { sides: 7, steps: 2 },
   );
-  return (t, phase) => {
+  return (t, phase, service) => {
     // The crown gear turns the runner four times per three wheel turns.
     runner.rotation.y = (t * speed * 4) / 3;
     stone.rotation.y = (-runner.rotation.y * 0.283) / 0.183;
     bag.scale.y = 0.494 + 0.452 * (smooth(0.027, 0.875, phase) - smooth(0.916, 0.998, phase));
     meal.scale.y = (chute.position.y + drop - bag.position.y - 0.493 * bag.scale.y) / 0.32;
-    meal.scale.x = 0.902 + 0.109 * Math.sin(t * 16.836);
-    meal.visible = phase > 0.056 && phase < 0.884;
+    // When someone is working, the flour follows the grain down the chute.
+    // The state of the sack and the ledger still use the production clock.
+    const output = service ? service.flour * (service.working ?? 1) : 1;
+    meal.scale.x = (0.902 + 0.109 * Math.sin(t * 16.836)) * Math.max(0.01, output);
+    meal.visible = service ? output > 0.01 : phase > 0.056 && phase < 0.884;
+  };
+}
+
+// The miller's route starts at the first tread. The measure stands on the
+// loft shelf and empties into the small hopper on the far side of the deck.
+export const loadingBay = {
+  lower: 0.128,
+  bottom: -1.892,
+  top: -0.418,
+  steps: 9,
+  floor,
+  shelf: [0.604, 1.924, -0.424],
+  hopper: 1.402,
+};
+
+function grainFeed(root) {
+  const feed = joint(root);
+  feed.name = 'Grain feed';
+  feed.visible = false;
+  const [x, y, z] = loadingBay.shelf;
+  // A board extends the bench through the open half of the sliding sash.
+  slab(feed, pine, 0.465, y - 0.111, z, 0.533, 0.05, 0.376, 0.046, WOODGRAIN);
+  for (const side of [-1, 1])
+    brace(feed, bark, [0.359, 1.675, z + side * 0.146], [0.653, y - 0.103, z + side * 0.146], 0.042);
+  const nozzle = group(feed, 0.498, y + 0.183, z);
+  member(nozzle, bark, -0.195, 0.187, 0, 0.149, 0.242, 0.258);
+  const gate = group(nozzle, 0, 0, 0);
+  gate.rotation.z = 0.552;
+  drum(gate, 0xb87c43, 0, 0.119, 0, 0.054, 0.247, 0.114, WOODGRAIN, 10, 0.012);
+  drum(gate, iron, 0, 0.016, 0, 0.059, 0.04, 0.069, FOLDED, 10, 0.004);
+  const measure = joint(feed, x, y, z);
+  measure.name = 'Grain measure';
+  lathe(
+    measure,
+    0xb85f2a,
+    0,
+    0,
+    0,
+    [
+      [0, -0.061],
+      [0.081, -0.061],
+      [0.091, -0.056],
+      [0.11, 0.047],
+      [0.11, 0.061],
+      [0.096, 0.061],
+      [0.079, -0.053],
+      [0, -0.053],
+    ],
+    WOODGRAIN,
+    12,
+  );
+  for (const [h, r] of [
+    [0.047, 0.112],
+    [-0.039, 0.096],
+  ])
+    lathe(
+      measure,
+      0xfdc471,
+      0,
+      h,
+      0,
+      [
+        [r - 0.006, -0.011],
+        [r + 0.005, -0.011],
+        [r + 0.005, 0.011],
+        [r - 0.006, 0.011],
+      ],
+      FOLDED,
+      12,
+    );
+  for (const side of [-1, 1])
+    rod(measure, ebon, [0.093 * side, 0, 0], [0.158 * side, 0, 0], 0.025, WOODGRAIN, 0.025, 8);
+  const grain = joint(measure, 0, -0.052, 0);
+  grain.name = 'Wheat';
+  drum(grain, 0xffbf38, 0, 0.055, 0, 0.081, 0.11, 0.097, WHITEWASH, 12, 0.006);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4,
+      r = 0.028 * Math.sqrt(i);
+    ball(
+      grain,
+      i % 2 ? 0xffdc6e : 0xf4a22b,
+      r * Math.cos(a),
+      0.12 - 0.163 * r,
+      r * Math.sin(a),
+      0.024,
+      0.016,
+      0.032,
+      WHITEWASH,
+      0,
+    ).rotation.y = a;
+  }
+
+  // Catch the grain inside the guard rail. The wooden chute directs it
+  // past the central axle to the rotating stone below.
+  const bin = group(feed, loadingBay.hopper, 1.566, 0.172);
+  const amber = 0xc57e36;
+  for (const s of [-1, 1]) {
+    member(bin, larch, s * 0.152, 0.064, 0, 0.035, 0.237, 0.231).rotation.z = -s * 0.402;
+    member(bin, spruce, s * 0.202, 0.18, 0, 0.03, 0.047, 0.349);
+  }
+  member(bin, ebon, 0, 0.043, 0, 0.277, 0.081, 0.181);
+  member(bin, pine, 0, 0.079, -0.108, 0.349, 0.194, 0.033).rotation.x = -0.524;
+  member(bin, larch, 0, 0.116, 0.119, 0.338, 0.122, 0.034).rotation.x = 0.331;
+  member(bin, pine, 0, 0.181, 0.151, 0.422, 0.047, 0.043);
+  member(bin, pine, 0, 0.181, -0.151, 0.422, 0.047, 0.043);
+  const heap = joint(bin, 0, 0.074, -0.029);
+  ball(heap, 0xfbc13d, 0, 0, 0, 0.121, 0.063, 0.093, WHITEWASH, 1);
+  const slide = group(bin, 0, 0.043, 0.077);
+  slide.rotation.x = 0.544;
+  member(slide, amber, 0, 0, 0.379, 0.173, 0.042, 0.759);
+  for (const s of [-1, 1]) member(slide, bark, s * 0.096, 0.041, 0.379, 0.027, 0.104, 0.766);
+  // Small groups roll down the channel, then free-fall onto the bedstone.
+  // Keep the leading and trailing edges visible as the measure empties.
+  const kernels = Array.from({ length: 7 }, (_, i) => {
+    const handful = joint(feed);
+    for (let j = 0; j < 10; j++) {
+      const a = i * 0.688 + j * 2.4;
+      ball(
+        handful,
+        j % 2 ? 0xffde65 : 0xf3ad28,
+        0.048 * Math.sin(a),
+        0.012 * Math.cos(a),
+        0.049 * Math.cos(j * 1.977),
+        0.028,
+        0.024,
+        0.033,
+        WHITEWASH,
+        0,
+      );
+    }
+    return handful;
+  });
+
+  function stream(parent, x, y, z, fall) {
+    const q = joint(parent, x, y, z);
+    drum(q, 0xffc443, 0, -fall / 2, 0, 0.032, fall, 0.026, WHITEWASH, 8, 0.007);
+    for (let i = 0; i < 6; i++) {
+      const a = i * 2.4;
+      ball(
+        q,
+        i % 2 ? 0xffdf7d : 0xe4912c,
+        0.028 * Math.cos(a),
+        (-fall * (i + 0.5)) / 6,
+        0.028 * Math.sin(a),
+        0.013,
+        0.023,
+        0.014,
+        WHITEWASH,
+        0,
+      );
+    }
+    return (amount, time) => {
+      q.visible = amount > 0.015;
+      if (q.visible) {
+        q.rotation.y = time * 14;
+        q.scale.set(amount, 1, amount);
+      }
+    };
+  }
+  const filling = stream(gate, 0, 0, 0, 0.21);
+  const pour = joint(feed);
+  const pouring = stream(pour, 0, 0, 0, 0.206);
+  return (job) => {
+    feed.visible = !!job;
+    if (!job) return;
+    const { t, cup, fill, supply, tip, discharge } = job;
+    measure.position.set(cup.x, cup.y, cup.z);
+    measure.rotation.set(cup.tilt, cup.yaw, 0, 'YXZ');
+    grain.visible = fill > 0.01;
+    if (grain.visible) grain.scale.y = fill;
+    heap.visible = job.bin > 0.01;
+    if (heap.visible) heap.scale.y = job.bin;
+    filling(supply, t);
+    pour.position.set(
+      cup.x,
+      cup.y + 0.044 * Math.cos(cup.tilt) - 0.097 * Math.sin(cup.tilt),
+      cup.z + 0.044 * Math.sin(cup.tilt) + 0.097 * Math.cos(cup.tilt),
+    );
+    pouring(tip, t);
+    for (let i = 0; i < kernels.length; i++) {
+      const packet = kernels[i],
+        age = discharge - i * 0.093;
+      packet.visible = age >= 0 && age < 0.653;
+      if (!packet.visible) continue;
+      const travel = Math.min(1, age / 0.42),
+        fall = Math.max(0, (age - 0.42) / 0.233);
+      const d = travel * (0.527 + 0.473 * travel);
+      packet.position.set(
+        loadingBay.hopper + 0.014 * Math.sin(i * 3 + 4 * d),
+        1.658 - 0.393 * d - 0.629 * fall * fall,
+        0.271 + 0.65 * d + 0.048 * fall,
+      );
+      packet.rotation.x = 0.544 + 2.27 * fall;
+    }
   };
 }
 
@@ -430,13 +658,16 @@ export function mill(root) {
   const p = group(root, ox, 0, oz, Math.PI / 2);
   trestles(root);
   gable(p);
-  stair(root);
+  const rail = stair(root);
   const flow = water(root),
     turn = wheel(root),
-    grind = grinder(root);
-  return (t, { phase }) => {
+    grind = grinder(root),
+    feed = grainFeed(root);
+  return (t, { phase, service }) => {
     flow(t);
     turn(t);
-    grind(t, phase);
+    grind(t, phase, service);
+    rail(!!service);
+    feed(service);
   };
 }

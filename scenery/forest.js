@@ -153,7 +153,7 @@ export function forest(group, pal, land, falls, o, stone, grass, buried, rendere
     z,
     size,
     height,
-    { rng, shrub = false, bank = false, kind, turn, warmth = 0, shade = 0 },
+    { rng, shrub = false, bank = false, kind, turn, warmth = 0, shade = 0, cleared = false },
   ) {
     const types = shrub ? shrubs : trees;
     const type = types[kind ?? Math.floor(rng(0, types.length))],
@@ -189,6 +189,10 @@ export function forest(group, pal, land, falls, o, stone, grass, buried, rendere
     const sx = size * rng(0.85, 1.15),
       sz = size * rng(0.86, 1.14);
     if (shrub && y + height * 3.123 < land.ground(x, z)) return;
+    // Choose each specimen before clearing the coach road. The same
+    // random sequence then gives the rest of the bay its original trees.
+    const stem = stemFor(type, x, z);
+    if (cleared) return;
     crowns.put(type.body, x, y, z, sx, height, sz, angle, tone);
     // The lower rings of the trunk follow the ground tangent. They
     // share the meadow height function even on the steeper shoulders.
@@ -200,7 +204,6 @@ export function forest(group, pal, land, falls, o, stone, grass, buried, rendere
       const sink = Math.min(0.39, Math.hypot(dx, dz) * 0.182) * size;
       slope = [dx, dz, sink];
     }
-    const stem = stemFor(type, x, z);
     wood.put(stem.wood, x, y, z, sx, height, sz, angle, slope);
     if (stem.buds) shoots.put(stem.buds, x, y, z, sx, height, sz, angle, [1.16, 1.204, 1.077]);
   }
