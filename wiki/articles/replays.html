@@ -8,48 +8,39 @@
   <link rel="icon" type="image/svg+xml" href="../../game/crest.svg?v=3">
   <script>document.documentElement.classList.add('js');try{if(localStorage.getItem('lbWikiTheme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
   <link rel="stylesheet" href="../assets/wiki.css">
-  <script defer src="../assets/wiki.js"></script>
+  <script defer src="../assets/wiki.js?v=2"></script>
 </head>
 <body id="top">
   <a class="skip" href="#article">Skip to article</a>
-  <header class="mast" id="mast"><div class="topbar"><a class="brand" href="../index.html">Lemon Bay Wiki</a><a href="../articles/all-pages.html">All Pages</a></div></header>
+  <header class="mast" id="mast"><div class="topbar"><a class="brand" href="../index.html">Lemon Bay Wiki</a><a href="all-pages.html">All Pages</a></div></header>
   <div class="frame">
     <aside id="browse" aria-label="Wiki navigation"></aside><button class="screen" aria-label="Close browse menu" data-close-nav tabindex="-1" hidden></button>
-    <main id="article" tabindex="-1" class="">
-      <article><nav class="crumb" aria-label="Breadcrumb"><a href="../index.html">Home</a><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><a href="../articles/developer-console.html">Developer Console</a><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><span>Replays</span></nav><h1>Replays</h1><div class="phone-tools">
-      <details><summary><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h.1M4 12h.1M4 18h.1M8 6h12M8 12h12M8 18h12"/></svg>On this page<svg class="ico caret" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><nav class="on-this-page small-toc" aria-label="On this page"><b><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h.1M4 12h.1M4 18h.1M8 6h12M8 12h12M8 18h12"/></svg>On this page</b>
-    <ol><li><a href="#start">Where to start</a></li><li><a href="#events">What you’ll see</a></li></ol>
-  </nav></details>
-      <details><summary><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h10a1 1 0 0 1 1 1v15H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm11 3h4v12a1 1 0 0 1-1 1h-3M8 9h4m-4 4h4m-4 4h3"/></svg>Quick facts<svg class="ico caret" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><section class="fact-card" aria-label="Quick facts">
-    <div class="fact-art"><img class="art " src="../../game/crest.svg?v=3" width="40" height="40" alt=""><b>Replays</b></div>
-    <dl><div><dt>Find it in</dt><dd>My villages</dd></div><div><dt>Speed</dt><dd>0.25× to 86,400×</dd></div><div><dt>Skip waits</dt><dd>On at first</dd></div><div><dt>Exit</dt><dd>Esc</dd></div></dl>
-  </section></details>
-    </div><div class="prose"><p class="lead">A <strong>replay</strong> lets you watch your village grow from the first free stand. You can see when you got a Legendary, what you spent on a shop or which move changed your income. Watching a decision again leaves your village as it is.</p>
-<figure class="shot  " style="--shot-max:1000px">
-      <a href="../assets/images/replay.avif" class="photo" data-enlarge aria-label="Enlarge screenshot. The caption shows what happened when the second stand opened. Pause and step back to compare the balance before and after buying it."><img src="../assets/images/replay.avif" alt="The caption shows what happened when the second stand opened. Pause and step back to compare the balance before and after buying it." width="1280" height="857" decoding="async" fetchpriority="high"><span><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M4 14v6h6M20 4l-6 6M4 20l6-6"/></svg></span></a>
+    <main id="article" tabindex="-1">
+      <article><nav class="crumb" aria-label="Breadcrumb"><a href="../index.html">Home</a><a href="developer-console.html">Developer Console</a><span>Replays</span></nav><h1>Replays</h1>
+<div class="prose"><p class="lead">A <strong>replay</strong> lets you watch your village grow from the first free stand. You can see when you got a Legendary, what you spent on a shop or which move changed your income. Watching a decision again leaves your village as it is.</p>
+<figure class="shot" style="--shot-max:1000px">
+      <a href="../assets/images/replay.avif" class="photo"><img src="../assets/images/replay.avif" alt="The caption shows what happened when the second stand opened. Pause and step back to compare the balance before and after buying it." width="1280" height="857" decoding="async" fetchpriority="high"></a>
       <figcaption>The caption shows what happened when the second stand opened. Pause and step back to compare the balance before and after buying it.</figcaption></figure>
-<h2 id="start">Where to start<a class="anchor" aria-label="Link to Where to start" href="#start"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
-<p>Open <strong>My villages</strong> through <a href="../articles/commands.html#open">Commands</a>. Choose <strong>Replay</strong> beside the village to start at the beginning. For a particular Vault level, choose <strong>Records</strong> first and tap the level in the table.</p>
-<div class="table-box article-table" role="region" aria-label="Control, What it does" tabindex="0"><table><thead><tr><th scope="col">Control</th><th scope="col">What it does</th></tr></thead><tbody><tr><th scope="row">Pause or Play</th><td>Stop or continue watching.</td></tr>
-<tr><th scope="row">Previous action</th><td>Go back to the last decision. Press again to go back one more.</td></tr>
-<tr><th scope="row">Next action</th><td>Jump to the next decision.</td></tr>
-<tr><th scope="row">Slider</th><td>Go straight to a time in the recording.</td></tr>
-<tr><th scope="row">Speed</th><td>Slow down to a quarter of normal speed or go as fast as a day per second.</td></tr>
-<tr><th scope="row">Skip waits</th><td>Shorten the time between decisions.</td></tr>
-<tr><th scope="row">Restart</th><td>Watch from the start again after the replay finishes.</td></tr>
-<tr><th scope="row">Exit replay or Esc</th><td>Go back to your live village.</td></tr></tbody></table></div>
+<h2 id="start">Where to start</h2>
+<p>Open <strong>My villages</strong> through <a href="commands.html#open">Commands</a>. Choose <strong>Replay</strong> beside the village to start at the beginning. For a particular Vault level, choose <strong>Records</strong> first and tap the level in the table.</p>
+<div class="table-box article-table" role="region" aria-label="Control, What it does" tabindex="0"><table><thead><tr><th scope="col">Control<th scope="col">What it does</tr></thead><tbody><tr><th scope="row">Pause or Play<td>Stop or continue watching.</tr>
+<tr><th scope="row">Previous action<td>Go back to the last decision. Press again to go back one more.</tr>
+<tr><th scope="row">Next action<td>Jump to the next decision.</tr>
+<tr><th scope="row">Slider<td>Go straight to a time in the recording.</tr>
+<tr><th scope="row">Speed<td>Slow down to a quarter of normal speed or go as fast as a day per second.</tr>
+<tr><th scope="row">Skip waits<td>Shorten the time between decisions.</tr>
+<tr><th scope="row">Restart<td>Watch from the start again after the replay finishes.</tr>
+<tr><th scope="row">Exit replay or Esc<td>Go back to your live village.</tr></tbody></table></div>
 <p>Leave <strong>Skip waits</strong> on to see what you bought. Turn it off to see how long it took to save for each purchase. Recordings longer than a minute start at 10× speed. Shorter ones start at normal speed.</p>
-<h2 id="events">What you’ll see<a class="anchor" aria-label="Link to What you’ll see" href="#events"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+<h2 id="events">What you’ll see</h2>
 <p>You’ll see the shops you built, the perks they came with, sales between purchases and the bonuses you won in Rush Hour. You won’t see every camera movement or each tap on the mini-game board.</p>
-<p>Watching a purchase won’t use up a spot in <a href="../articles/next-3.html">Next 3</a>. Watching a win won’t start the bonus again. Your live village catches up when you return.</p>
+<p>Watching a purchase won’t use up a spot in <a href="next-3.html">Next 3</a>. Watching a win won’t start the bonus again. Your live village catches up when you return.</p>
 </div></article>
       <aside class="rail" aria-label="Article reference"><section class="fact-card" aria-label="Quick facts">
     <div class="fact-art"><img class="art " src="../../game/crest.svg?v=3" width="40" height="40" alt=""><b>Replays</b></div>
     <dl><div><dt>Find it in</dt><dd>My villages</dd></div><div><dt>Speed</dt><dd>0.25× to 86,400×</dd></div><div><dt>Skip waits</dt><dd>On at first</dd></div><div><dt>Exit</dt><dd>Esc</dd></div></dl>
-  </section><nav class="on-this-page " aria-label="On this page"><b><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h.1M4 12h.1M4 18h.1M8 6h12M8 12h12M8 18h12"/></svg>On this page</b>
-    <ol><li><a href="#start">Where to start</a></li><li><a href="#events">What you’ll see</a></li></ol>
-  </nav></aside>
-      <footer><div><a href="../articles/glossary.html">Glossary</a> <a href="../articles/all-pages.html">All Pages</a> <a href="../articles/developer-console.html">Developer Console</a></div><a href="#top">Back to top <svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></a></footer>
+  </section></aside>
+      <footer><a href="#top">Back to top</a></footer>
     </main>
   </div>
   <dialog id="viewer" aria-label="Screenshot viewer"></dialog>

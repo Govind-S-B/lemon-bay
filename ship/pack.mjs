@@ -633,3 +633,12 @@ for (const [label, paths] of [['Initial', startup], ['Complete game', files.keys
 
 // The wiki is a separate static site. Keep it out of the game graph and size totals.
 cpSync(join(root, 'wiki'), join(dir, 'wiki'), { recursive: true });
+
+// Keep editable scripts and styles in source, ship compact static files.
+for (const name of ['wiki.css', 'wiki.js', 'search-index.js']) {
+  const path = 'wiki/assets/' + name;
+  const { code } = await transform(source(path), {
+    loader: name.endsWith('.css') ? 'css' : 'js', minify: true, charset: 'utf8',
+  });
+  writeFileSync(join(dir, path), code);
+}

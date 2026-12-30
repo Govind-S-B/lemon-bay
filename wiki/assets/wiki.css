@@ -311,7 +311,7 @@ thead th:first-child,tbody th{position:sticky;left:0;z-index:1}
 @media(max-width:870px){
   :root{--gutter:clamp(19px,4vw,36px);--mast:65px}
   main{display:block;max-width:785px;margin:auto}
-  .rail{display:none}
+  .js .rail{display:none}
   .phone-tools:has(details){display:flex;gap:8px 14px;flex-wrap:wrap;margin:7px 0 17px}
   .phone-tools summary{display:flex;align-items:center;gap:7px;min-height:36px;font:800 .88rem/1.2 var(--bold);color:var(--link)}
   .phone-tools details[open]{width:100%}

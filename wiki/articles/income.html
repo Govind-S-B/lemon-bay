@@ -8,61 +8,52 @@
   <link rel="icon" type="image/svg+xml" href="../../game/crest.svg?v=3">
   <script>document.documentElement.classList.add('js');try{if(localStorage.getItem('lbWikiTheme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
   <link rel="stylesheet" href="../assets/wiki.css">
-  <script defer src="../assets/wiki.js"></script>
+  <script defer src="../assets/wiki.js?v=2"></script>
 </head>
 <body id="top">
   <a class="skip" href="#article">Skip to article</a>
-  <header class="mast" id="mast"><div class="topbar"><a class="brand" href="../index.html">Lemon Bay Wiki</a><a href="../articles/all-pages.html">All Pages</a></div></header>
+  <header class="mast" id="mast"><div class="topbar"><a class="brand" href="../index.html">Lemon Bay Wiki</a><a href="all-pages.html">All Pages</a></div></header>
   <div class="frame">
     <aside id="browse" aria-label="Wiki navigation"></aside><button class="screen" aria-label="Close browse menu" data-close-nav tabindex="-1" hidden></button>
-    <main id="article" tabindex="-1" class="">
-      <article><nav class="crumb" aria-label="Breadcrumb"><a href="../index.html">Home</a><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><a href="../articles/money.html">Money</a><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><span>Sales and Income</span></nav><h1>Sales and Income</h1><div class="phone-tools">
-      <details><summary><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h.1M4 12h.1M4 18h.1M8 6h12M8 12h12M8 18h12"/></svg>On this page<svg class="ico caret" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><nav class="on-this-page small-toc" aria-label="On this page"><b><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h.1M4 12h.1M4 18h.1M8 6h12M8 12h12M8 18h12"/></svg>On this page</b>
-    <ol><li><a href="#rates">How much each shop earns</a></li><li><a href="#changes">Why your income changes</a></li><li><a href="#bonuses">Faster sales and bigger sales</a></li><li><a href="#progress">Changes in the middle of a sale</a></li><li><a href="#million">A million dollars and Vault 2</a></li></ol>
-  </nav></details>
-      <details><summary><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h10a1 1 0 0 1 1 1v15H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm11 3h4v12a1 1 0 0 1-1 1h-3M8 9h4m-4 4h4m-4 4h3"/></svg>Quick facts<svg class="ico caret" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><section class="fact-card" aria-label="Quick facts">
-    <div class="fact-art"><img class="art " src="../../game/mint.svg" width="40" height="40" alt=""><b>Sales and Income</b></div>
-    <dl><div><dt>Shown under</dt><dd>Lemon Bay</dd></div><div><dt>Paid when</dt><dd>A sale finishes</dd></div><div><dt>Full shop</dt><dd>$0/s until collected</dd></div></dl>
-  </section></details>
-    </div><div class="prose"><p class="lead">The number under <strong>Lemon Bay</strong> is your village’s income per second. Use it to compare two upgrades or try out a new spot for a shop. Each shop pays you when it finishes a sale.</p>
-<h2 id="rates">How much each shop earns<a class="anchor" aria-label="Link to How much each shop earns" href="#rates"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+    <main id="article" tabindex="-1">
+      <article><nav class="crumb" aria-label="Breadcrumb"><a href="../index.html">Home</a><a href="money.html">Money</a><span>Sales and Income</span></nav><h1>Sales and Income</h1>
+<div class="prose"><p class="lead">The number under <strong>Lemon Bay</strong> is your village’s income per second. Use it to compare two upgrades or try out a new spot for a shop. Each shop pays you when it finishes a sale.</p>
+<h2 id="rates">How much each shop earns</h2>
 <p>A Pizza Shop earns $64 every eight seconds. Divide $64 by eight and you get <strong>$8/s</strong>. You get the whole $64 at the end of those eight seconds.</p>
-<div class="table-box numeric" role="region" aria-label="First minute after opening, with room in the Vault" tabindex="0"><table><caption>First minute after opening, with room in the Vault</caption><thead><tr><th scope="col">Business</th><th scope="col">Sale</th><th scope="col">Wait</th><th scope="col">Income</th><th scope="col">In a minute</th></tr></thead><tbody><tr><th scope="row"><a href="../articles/lemonade-stand.html" class="biz"><span class="portrait " style="--x:0%;--y:0%" aria-hidden="true"></span><span>Lemonade Stand</span></a></th><td><span class="amount">$1</span></td><td>3s</td><td>$0.33/s</td><td><span class="amount">$20</span></td></tr>
-<tr><th scope="row"><a href="../articles/newspaper-stall.html" class="biz"><span class="portrait " style="--x:25%;--y:0%" aria-hidden="true"></span><span>Newspaper Stall</span></a></th><td><span class="amount">$9</span></td><td>5s</td><td>$1.8/s</td><td><span class="amount">$108</span></td></tr>
-<tr><th scope="row"><a href="../articles/pizza-shop.html" class="biz"><span class="portrait " style="--x:50%;--y:0%" aria-hidden="true"></span><span>Pizza Shop</span></a></th><td><span class="amount">$64</span></td><td>8s</td><td>$8/s</td><td><span class="amount">$448</span></td></tr>
-<tr><th scope="row"><a href="../articles/coffee-shop.html" class="biz"><span class="portrait " style="--x:75%;--y:0%" aria-hidden="true"></span><span>Coffee Shop</span></a></th><td><span class="amount">$480</span></td><td>12s</td><td>$40/s</td><td><span class="amount">$2,400</span></td></tr>
-<tr><th scope="row"><a href="../articles/supermarket.html" class="biz"><span class="portrait " style="--x:100%;--y:0%" aria-hidden="true"></span><span>Supermarket</span></a></th><td><span class="amount">$3,600</span></td><td>18s</td><td>$200/s</td><td><span class="amount">$10,800</span></td></tr>
-<tr><th scope="row"><a href="../articles/factory.html" class="biz"><span class="portrait " style="--x:0%;--y:100%" aria-hidden="true"></span><span>Factory</span></a></th><td><span class="amount">$28,000</span></td><td>26s</td><td>$1,076.9/s</td><td><span class="amount">$56,000</span></td></tr>
-<tr><th scope="row"><a href="../articles/corporate-tower.html" class="biz"><span class="portrait " style="--x:25%;--y:100%" aria-hidden="true"></span><span>Corporate Tower</span></a></th><td><span class="amount">$220,000</span></td><td>40s</td><td>$5,500/s</td><td><span class="amount">$220,000</span></td></tr></tbody></table></div>
+<div class="table-box numeric" role="region" aria-label="First minute after opening, with room in the Vault" tabindex="0"><table><caption>First minute after opening, with room in the Vault</caption><thead><tr><th scope="col">Business<th scope="col">Sale<th scope="col">Wait<th scope="col">Income<th scope="col">In a minute</tr></thead><tbody><tr><th scope="row"><a href="lemonade-stand.html" class="biz"><span class="portrait" style="--x:0%;--y:0%" aria-hidden="true"></span><span>Lemonade Stand</span></a><td>$1<td>3s<td>$0.33/s<td>$20</tr>
+<tr><th scope="row"><a href="newspaper-stall.html" class="biz"><span class="portrait" style="--x:25%;--y:0%" aria-hidden="true"></span><span>Newspaper Stall</span></a><td>$9<td>5s<td>$1.8/s<td>$108</tr>
+<tr><th scope="row"><a href="pizza-shop.html" class="biz"><span class="portrait" style="--x:50%;--y:0%" aria-hidden="true"></span><span>Pizza Shop</span></a><td>$64<td>8s<td>$8/s<td>$448</tr>
+<tr><th scope="row"><a href="coffee-shop.html" class="biz"><span class="portrait" style="--x:75%;--y:0%" aria-hidden="true"></span><span>Coffee Shop</span></a><td>$480<td>12s<td>$40/s<td>$2,400</tr>
+<tr><th scope="row"><a href="supermarket.html" class="biz"><span class="portrait" style="--x:100%;--y:0%" aria-hidden="true"></span><span>Supermarket</span></a><td>$3,600<td>18s<td>$200/s<td>$10,800</tr>
+<tr><th scope="row"><a href="factory.html" class="biz"><span class="portrait" style="--x:0%;--y:100%" aria-hidden="true"></span><span>Factory</span></a><td>$28,000<td>26s<td>$1,076.9/s<td>$56,000</tr>
+<tr><th scope="row"><a href="corporate-tower.html" class="biz"><span class="portrait" style="--x:25%;--y:100%" aria-hidden="true"></span><span>Corporate Tower</span></a><td>$220,000<td>40s<td>$5,500/s<td>$220,000</tr></tbody></table></div>
 <p>This is what a new level 1 shop earns in its first minute with someone collecting, enough room in the Vault and no perks. Only finished sales count. A Tower finishes one sale in its first minute and is halfway through the next one.</p>
 <p>The game adds the full amounts before shortening them for the screen. Three stands each show $0.33/s. Together they earn $1/s.</p>
-<h2 id="changes">Why your income changes<a class="anchor" aria-label="Link to Why your income changes" href="#changes"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+<h2 id="changes">Why your income changes</h2>
 <ul><li><strong>A till fills up.</strong> That shop stops selling, so its earnings disappear from the total. Collect and they come back.</li><li><strong>You hire someone.</strong> The shop still makes the same sales. You’ll see its income under <strong>Crew deposits</strong> too.</li><li><strong>You move a shop.</strong> A neighbour can gain or lose a perk. Check the changes above the nearby roofs.</li><li><strong>You’re choosing a spot.</strong> The number at the top left shows what you’d earn if you built there. Cancel to see your current income again.</li><li><strong>Your Vault fills up.</strong> Staffed shops keep making sales. Your balance stops growing until you make room.</li></ul>
-<h2 id="bonuses">Faster sales and bigger sales<a class="anchor" aria-label="Link to Faster sales and bigger sales" href="#bonuses"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
-<p><a href="../articles/lunch-rush.html">Lunch Rush</a> lets a Pizza Shop make the same $64 in 6.4 seconds instead of eight. That brings it from $8/s to $10/s.</p>
-<p><a href="../articles/local-supply.html">Local Supply</a> increases a Supermarket’s sale from $3,600 to $4,320. It still takes 18 seconds and the till still holds $14,400. That leaves room for only part of the fourth sale.</p>
-<h2 id="progress">Changes in the middle of a sale<a class="anchor" aria-label="Link to Changes in the middle of a sale" href="#progress"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+<h2 id="bonuses">Faster sales and bigger sales</h2>
+<p><a href="lunch-rush.html">Lunch Rush</a> lets a Pizza Shop make the same $64 in 6.4 seconds instead of eight. That brings it from $8/s to $10/s.</p>
+<p><a href="local-supply.html">Local Supply</a> increases a Supermarket’s sale from $3,600 to $4,320. It still takes 18 seconds and the till still holds $14,400. That leaves room for only part of the fourth sale.</p>
+<h2 id="progress">Changes in the middle of a sale</h2>
 <p>Collect whenever you like. The shop keeps working on the sale that’s already in progress. Upgrading also keeps the share of the sale you’ve finished.</p>
 <p>For example, your Pizza Shop is halfway through an eight-second sale. You move a Coffee Shop with Lunch Rush next to it. The new wait is 6.4 seconds, so the remaining half takes <strong>3.2 seconds</strong>.</p>
 <p>The price you get depends on the bonuses you have when that sale finishes. The dollars already in the till stay the same.</p>
-<h2 id="million">A million dollars and Vault 2<a class="anchor" aria-label="Link to A million dollars and Vault 2" href="#million"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
-<div class="table-box numeric earning-times" role="region" aria-label="Business, Sales for $1 million, Time for $1 million, Time for Vault 2" tabindex="0"><table><thead><tr><th scope="col">Business</th><th scope="col">Sales for $1 million</th><th scope="col">Time for $1 million</th><th scope="col">Time for Vault 2</th></tr></thead><tbody><tr><th scope="row"><a href="../articles/lemonade-stand.html" class="biz"><span class="portrait " style="--x:0%;--y:0%" aria-hidden="true"></span><span>Lemonade Stand</span></a></th><td>1,000,000</td><td>34d 17h 20m</td><td>890d 13h 3m 12s</td></tr>
-<tr><th scope="row"><a href="../articles/newspaper-stall.html" class="biz"><span class="portrait " style="--x:25%;--y:0%" aria-hidden="true"></span><span>Newspaper Stall</span></a></th><td>111,112</td><td>6d 10h 19m 20s</td><td>164d 21h 58m 25s</td></tr>
-<tr><th scope="row"><a href="../articles/pizza-shop.html" class="biz"><span class="portrait " style="--x:50%;--y:0%" aria-hidden="true"></span><span>Pizza Shop</span></a></th><td>15,625</td><td>1d 10h 43m 20s</td><td>37d 2h 32m 40s</td></tr>
-<tr><th scope="row"><a href="../articles/coffee-shop.html" class="biz"><span class="portrait " style="--x:75%;--y:0%" aria-hidden="true"></span><span>Coffee Shop</span></a></th><td>2,084</td><td>6h 56m 48s</td><td>7d 10h 6m 36s</td></tr>
-<tr><th scope="row"><a href="../articles/supermarket.html" class="biz"><span class="portrait " style="--x:100%;--y:0%" aria-hidden="true"></span><span>Supermarket</span></a></th><td>278</td><td>1h 23m 24s</td><td>1d 11h 37m 30s</td></tr>
-<tr><th scope="row"><a href="../articles/factory.html" class="biz"><span class="portrait " style="--x:0%;--y:100%" aria-hidden="true"></span><span>Factory</span></a></th><td>36</td><td>15m 36s</td><td>6h 36m 56s</td></tr>
-<tr><th scope="row"><a href="../articles/corporate-tower.html" class="biz"><span class="portrait " style="--x:25%;--y:100%" aria-hidden="true"></span><span>Corporate Tower</span></a></th><td>5</td><td>3m 20s</td><td>1h 18m</td></tr></tbody></table></div>
+<h2 id="million">A million dollars and Vault 2</h2>
+<div class="table-box numeric earning-times" role="region" aria-label="Business, Sales for $1 million, Time for $1 million, Time for Vault 2" tabindex="0"><table><thead><tr><th scope="col">Business<th scope="col">Sales for $1 million<th scope="col">Time for $1 million<th scope="col">Time for Vault 2</tr></thead><tbody><tr><th scope="row"><a href="lemonade-stand.html" class="biz"><span class="portrait" style="--x:0%;--y:0%" aria-hidden="true"></span><span>Lemonade Stand</span></a><td>1,000,000<td>34d 17h 20m<td>890d 13h 3m 12s</tr>
+<tr><th scope="row"><a href="newspaper-stall.html" class="biz"><span class="portrait" style="--x:25%;--y:0%" aria-hidden="true"></span><span>Newspaper Stall</span></a><td>111,112<td>6d 10h 19m 20s<td>164d 21h 58m 25s</tr>
+<tr><th scope="row"><a href="pizza-shop.html" class="biz"><span class="portrait" style="--x:50%;--y:0%" aria-hidden="true"></span><span>Pizza Shop</span></a><td>15,625<td>1d 10h 43m 20s<td>37d 2h 32m 40s</tr>
+<tr><th scope="row"><a href="coffee-shop.html" class="biz"><span class="portrait" style="--x:75%;--y:0%" aria-hidden="true"></span><span>Coffee Shop</span></a><td>2,084<td>6h 56m 48s<td>7d 10h 6m 36s</tr>
+<tr><th scope="row"><a href="supermarket.html" class="biz"><span class="portrait" style="--x:100%;--y:0%" aria-hidden="true"></span><span>Supermarket</span></a><td>278<td>1h 23m 24s<td>1d 11h 37m 30s</tr>
+<tr><th scope="row"><a href="factory.html" class="biz"><span class="portrait" style="--x:0%;--y:100%" aria-hidden="true"></span><span>Factory</span></a><td>36<td>15m 36s<td>6h 36m 56s</tr>
+<tr><th scope="row"><a href="corporate-tower.html" class="biz"><span class="portrait" style="--x:25%;--y:100%" aria-hidden="true"></span><span>Corporate Tower</span></a><td>5<td>3m 20s<td>1h 18m</tr></tbody></table></div>
 <p>This table shows how long each level 1 business would take on its own, with someone collecting, no bonuses and enough room in the Vault. Each row starts from $0. The last column is the time to earn <strong>$25,647,664</strong> for Vault 2.</p>
 <p>Only completed sales count. At a Factory you need 36 sales of $28,000 for a million dollars. You’ll have $1,008,000 after 15 minutes and 36 seconds. Your other shops and any upgrades can bring that time down.</p>
 </div></article>
       <aside class="rail" aria-label="Article reference"><section class="fact-card" aria-label="Quick facts">
     <div class="fact-art"><img class="art " src="../../game/mint.svg" width="40" height="40" alt=""><b>Sales and Income</b></div>
     <dl><div><dt>Shown under</dt><dd>Lemon Bay</dd></div><div><dt>Paid when</dt><dd>A sale finishes</dd></div><div><dt>Full shop</dt><dd>$0/s until collected</dd></div></dl>
-  </section><nav class="on-this-page " aria-label="On this page"><b><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h.1M4 12h.1M4 18h.1M8 6h12M8 12h12M8 18h12"/></svg>On this page</b>
-    <ol><li><a href="#rates">How much each shop earns</a></li><li><a href="#changes">Why your income changes</a></li><li><a href="#bonuses">Faster sales and bigger sales</a></li><li><a href="#progress">Changes in the middle of a sale</a></li><li><a href="#million">A million dollars and Vault 2</a></li></ol>
-  </nav></aside>
-      <footer><div><a href="../articles/glossary.html">Glossary</a> <a href="../articles/all-pages.html">All Pages</a> <a href="../articles/developer-console.html">Developer Console</a></div><a href="#top">Back to top <svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></a></footer>
+  </section></aside>
+      <footer><a href="#top">Back to top</a></footer>
     </main>
   </div>
   <dialog id="viewer" aria-label="Screenshot viewer"></dialog>

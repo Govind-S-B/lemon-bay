@@ -8,66 +8,62 @@
   <link rel="icon" type="image/svg+xml" href="../../game/crest.svg?v=3">
   <script>document.documentElement.classList.add('js');try{if(localStorage.getItem('lbWikiTheme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
   <link rel="stylesheet" href="../assets/wiki.css">
-  <script defer src="../assets/wiki.js"></script>
+  <script defer src="../assets/wiki.js?v=2"></script>
 </head>
 <body id="top">
   <a class="skip" href="#article">Skip to article</a>
-  <header class="mast" id="mast"><div class="topbar"><a class="brand" href="../index.html">Lemon Bay Wiki</a><a href="../articles/all-pages.html">All Pages</a></div></header>
+  <header class="mast" id="mast"><div class="topbar"><a class="brand" href="../index.html">Lemon Bay Wiki</a><a href="all-pages.html">All Pages</a></div></header>
   <div class="frame">
     <aside id="browse" aria-label="Wiki navigation"></aside><button class="screen" aria-label="Close browse menu" data-close-nav tabindex="-1" hidden></button>
-    <main id="article" tabindex="-1" class="">
-      <article><nav class="crumb" aria-label="Breadcrumb"><a href="../index.html">Home</a><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><a href="../articles/developer-console.html">Developer Console</a><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><span>Commands</span></nav><h1>Commands</h1><div class="phone-tools">
-      <details><summary><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h.1M4 12h.1M4 18h.1M8 6h12M8 12h12M8 18h12"/></svg>On this page<svg class="ico caret" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><nav class="on-this-page small-toc" aria-label="On this page"><b><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h.1M4 12h.1M4 18h.1M8 6h12M8 12h12M8 18h12"/></svg>On this page</b>
-    <ol><li><a href="#open">Open My villages</a></li><li><a href="#setup">Choose a village</a></li><li><a href="#read">Inspect a saved game</a></li><li><a href="#history">Find a particular action</a></li><li><a href="#replay">Watch a replay</a></li><li><a href="#rank">Compare villages</a></li><li><a href="#manage">Start, switch or archive</a></li><li><a href="#delete">Older saves and deletion</a></li><li><a href="#performance">Performance</a></li></ol>
-  </nav></details>
-
-    </div><div class="prose"><p class="lead">The <strong>Developer console</strong> is where you can open My villages, inspect a save, watch a replay or check performance. These commands run in the browser tab where <strong>Lemon Bay is running</strong>. The wiki itself has no access to your villages.</p>
-<h2 id="open">Open My villages<a class="anchor" aria-label="Link to Open My villages" href="#open"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+    <main id="article" tabindex="-1">
+      <article><nav class="crumb" aria-label="Breadcrumb"><a href="../index.html">Home</a><a href="developer-console.html">Developer Console</a><span>Commands</span></nav><h1>Commands</h1>
+<div class="prose"><p class="lead">The <strong>Developer console</strong> is where you can open My villages, inspect a save, watch a replay or check performance. These commands run in the browser tab where <strong>Lemon Bay is running</strong>. The wiki itself has no access to your villages.</p>
+<h2 id="open">Open My villages</h2>
 <p>Finish any Rush Hour round first. Opening the village manager closes the game panel you’re in. On the game tab, open the browser’s developer tools, choose <strong>Console</strong> and run this line.</p>
 <pre tabindex="0"><code>lemonDebug.saves.open()</code></pre>
-<figure class="shot  " style="--shot-max:879px">
-      <a href="../assets/images/villages.avif" class="photo" data-enlarge aria-label="Enlarge screenshot. Choose New village to start another run, Records to see your numbers, Replay to watch the village grow or Leaderboard to compare villages."><img src="../assets/images/villages.avif" alt="Choose New village to start another run, Records to see your numbers, Replay to watch the village grow or Leaderboard to compare villages." width="1020" height="620" decoding="async" fetchpriority="high"><span><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M4 14v6h6M20 4l-6 6M4 20l6-6"/></svg></span></a>
+<figure class="shot" style="--shot-max:879px">
+      <a href="../assets/images/villages.avif" class="photo"><img src="../assets/images/villages.avif" alt="Choose New village to start another run, Records to see your numbers, Replay to watch the village grow or Leaderboard to compare villages." width="1020" height="620" decoding="async" fetchpriority="high"></a>
       <figcaption>Choose New village to start another run, Records to see your numbers, Replay to watch the village grow or Leaderboard to compare villages.</figcaption></figure>
 <p>If you just want the buttons in the picture, that’s the only command you need. The rest of this page is for working with saves and measurements directly.</p>
-<h2 id="setup">Choose a village<a class="anchor" aria-label="Link to Choose a village" href="#setup"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+<h2 id="setup">Choose a village</h2>
 <p>Run the next two lines once in the console. The examples below use <strong>s</strong> for the save commands and <strong>id</strong> for the village you’re playing when you run them.</p>
 <pre tabindex="0"><code>const s = lemonDebug.saves</code></pre>
 <pre tabindex="0"><code>const id = s.id</code></pre>
 <p>List your villages with their full IDs, names and status.</p>
 <pre tabindex="0"><code>await s.list()</code></pre>
 <p>The value of <strong>id</strong> stays the same if you switch villages. Use <strong>s.id</strong> to read the current one again. For another village, use the full ID in quotes in place of <strong>id</strong>. The short number in My villages is only for recognising a save.</p>
-<h2 id="read">Inspect a saved game<a class="anchor" aria-label="Link to Inspect a saved game" href="#read"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+<h2 id="read">Inspect a saved game</h2>
 <p>Read a village’s balance, businesses and perks. Changing the result in the console won’t change the village you’re playing.</p>
 <pre tabindex="0"><code>await s.state(id)</code></pre>
 <p>Read lifetime records and the <strong>vaults</strong> list, with a row for each Vault level.</p>
 <pre tabindex="0"><code>await s.stats(id)</code></pre>
 <p>The <strong>historyBytes</strong> number covers recorded actions and their page summaries. The complete save takes up more room because it also keeps the village itself, Vault records and other details.</p>
-<h2 id="history">Find a particular action<a class="anchor" aria-label="Link to Find a particular action" href="#history"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+<h2 id="history">Find a particular action</h2>
 <p>List the actions for that village, or narrow them down. The second example finds demolished shops so you can check which perks and how much money they had before you took them down.</p>
 <pre tabindex="0"><code>await s.history(id)</code></pre>
 <pre tabindex="0"><code>await s.history(id, { action: 'demolish' })</code></pre>
 <pre tabindex="0"><code>await s.history(id, { action: 'build', kind: 'pizza', vault: 1, from: 0, to: 600000 })</code></pre>
-<div class="table-box " role="region" aria-label="Filter, What to put in it" tabindex="0"><table><thead><tr><th scope="col">Filter</th><th scope="col">What to put in it</th></tr></thead><tbody><tr><th scope="row">action</th><td>build, place, hire, toggle, collect, invest, demolish, rush, rush-win or upgrade-vault</td></tr>
-<tr><th scope="row">kind</th><td><code>press</code> for Lemonade Stand, <code>news</code> for Newspaper Stall, <code>pizza</code> for Pizza Shop, <code>coffee</code> for Coffee Shop, <code>market</code> for Supermarket, <code>factory</code> for Factory, <code>tower</code> for Corporate Tower, <code>vault</code> for Town Hall</td></tr>
-<tr><th scope="row">vault</th><td>The Vault level when the decision was made.</td></tr>
-<tr><th scope="row">from and to</th><td>Start and end of the interval in elapsed milliseconds, both included.</td></tr></tbody></table></div>
+<div class="table-box " role="region" aria-label="Filter, What to put in it" tabindex="0"><table><thead><tr><th scope="col">Filter<th scope="col">What to put in it</tr></thead><tbody><tr><th scope="row">action<td>build, place, hire, toggle, collect, invest, demolish, rush, rush-win or upgrade-vault</tr>
+<tr><th scope="row">kind<td><code>press</code> for Lemonade Stand, <code>news</code> for Newspaper Stall, <code>pizza</code> for Pizza Shop, <code>coffee</code> for Coffee Shop, <code>market</code> for Supermarket, <code>factory</code> for Factory, <code>tower</code> for Corporate Tower, <code>vault</code> for Town Hall</tr>
+<tr><th scope="row">vault<td>The Vault level when the decision was made.</tr>
+<tr><th scope="row">from and to<td>Start and end of the interval in elapsed milliseconds, both included.</tr></tbody></table></div>
 <p>The last example finds Pizza Shops built during the first ten minutes at Vault 1. Times start at zero for the whole village. Time spent archived doesn’t count.</p>
 <p>Use an action number or an elapsed time to see what the village looked like then. Zero is the empty village before your first action. These examples show the village just after action 10 and one minute into the game.</p>
 <pre tabindex="0"><code>await s.at(id, 10)</code></pre>
 <pre tabindex="0"><code>await s.atTime(id, 60000)</code></pre>
-<h2 id="replay">Watch a replay<a class="anchor" aria-label="Link to Watch a replay" href="#replay"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+<h2 id="replay">Watch a replay</h2>
 <p>Choose one starting point. The village must have reached the action or Vault level you ask for.</p>
 <pre tabindex="0"><code>await s.replay(id)</code></pre>
 <pre tabindex="0"><code>await s.replay(id, { index: 10 })</code></pre>
 <pre tabindex="0"><code>await s.replay(id, { vault: 3 })</code></pre>
 <p>The first starts from the beginning, the second at action 10 and the third at Vault 3. Press <strong>Esc</strong> or <strong>Exit replay</strong> to go back.</p>
-<h2 id="rank">Compare villages<a class="anchor" aria-label="Link to Compare villages" href="#rank"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+<h2 id="rank">Compare villages</h2>
 <p>Compare whole villages by peak income. The second example looks only at Vault 2. The third puts the fastest completed runs through Vault 1 first.</p>
 <pre tabindex="0"><code>await s.leaderboard('peakRate')</code></pre>
 <pre tabindex="0"><code>await s.leaderboard('peakRate', { vault: 2 })</code></pre>
 <pre tabindex="0"><code>await s.leaderboard('elapsedMs', { vault: 1, ascending: true, completedOnly: true })</code></pre>
 <p>Use a numeric field from the records. Useful ones include <strong>peakBalance</strong>, <strong>earned</strong>, <strong>averageBankedRate</strong>, <strong>peakAutoRate</strong>, <strong>peakLevel</strong>, <strong>peakBuildings</strong>, <strong>peakEmployees</strong>, <strong>activeMs</strong> and <strong>passiveMs</strong>.</p>
-<h2 id="manage">Start, switch or archive<a class="anchor" aria-label="Link to Start, switch or archive" href="#manage"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+<h2 id="manage">Start, switch or archive</h2>
 <p>These commands change which village you play or whether it keeps earning. Run only the one you want.</p>
 <p>Start a fresh village named Glade and keep the old one earning offline.</p>
 <pre tabindex="0"><code>await s.newGame('Glade')</code></pre>
@@ -75,7 +71,7 @@
 <pre tabindex="0"><code>await s.load(id)</code></pre>
 <p>Pause a village. If you’re playing it now, the game starts a fresh village.</p>
 <pre tabindex="0"><code>await s.archive(id)</code></pre>
-<h2 id="delete">Older saves and deletion<a class="anchor" aria-label="Link to Older saves and deletion" href="#delete"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+<h2 id="delete">Older saves and deletion</h2>
 <p><strong>Deletion is permanent.</strong> It removes the selected village and its history. Check the name and full ID in the confirmation. If you just want to set a village aside, use Archive.</p>
 <p>For a village in the main list, including an incompatible version 5 save, this asks you to confirm removal of the village identified by <strong>id</strong>.</p>
 <pre tabindex="0"><code>await s.delete(id)</code></pre>
@@ -83,7 +79,7 @@
 <pre tabindex="0"><code>s.legacy()</code></pre>
 <p>To request deletion of one of those older files, replace the quoted text with its exact key. You’ll see a confirmation for that file.</p>
 <pre tabindex="0"><code>s.deleteLegacy('exact key from the list')</code></pre>
-<h2 id="performance">Performance<a class="anchor" aria-label="Link to Performance" href="#performance"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+<h2 id="performance">Performance</h2>
 <p>Start monitoring the running game. You can leave the console and play without reloading.</p>
 <pre tabindex="0"><code>await lemonDebug.start()</code></pre>
 <p>Get the current measurements while monitoring continues.</p>
@@ -92,10 +88,8 @@
 <pre tabindex="0"><code>lemonDebug.stop()</code></pre>
 <p>The report includes visible time, frame rate, CPU time per frame, available GPU measurements, memory when supported, startup time and canvas size. A missing GPU reading means the browser couldn’t report it.</p>
 </div></article>
-      <aside class="rail" aria-label="Article reference"><nav class="on-this-page " aria-label="On this page"><b><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h.1M4 12h.1M4 18h.1M8 6h12M8 12h12M8 18h12"/></svg>On this page</b>
-    <ol><li><a href="#open">Open My villages</a></li><li><a href="#setup">Choose a village</a></li><li><a href="#read">Inspect a saved game</a></li><li><a href="#history">Find a particular action</a></li><li><a href="#replay">Watch a replay</a></li><li><a href="#rank">Compare villages</a></li><li><a href="#manage">Start, switch or archive</a></li><li><a href="#delete">Older saves and deletion</a></li><li><a href="#performance">Performance</a></li></ol>
-  </nav></aside>
-      <footer><div><a href="../articles/glossary.html">Glossary</a> <a href="../articles/all-pages.html">All Pages</a> <a href="../articles/developer-console.html">Developer Console</a></div><a href="#top">Back to top <svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></a></footer>
+      <aside class="rail" aria-label="Article reference"></aside>
+      <footer><a href="#top">Back to top</a></footer>
     </main>
   </div>
   <dialog id="viewer" aria-label="Screenshot viewer"></dialog>

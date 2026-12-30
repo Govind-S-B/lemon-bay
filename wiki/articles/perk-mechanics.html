@@ -8,43 +8,37 @@
   <link rel="icon" type="image/svg+xml" href="../../game/crest.svg?v=3">
   <script>document.documentElement.classList.add('js');try{if(localStorage.getItem('lbWikiTheme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
   <link rel="stylesheet" href="../assets/wiki.css">
-  <script defer src="../assets/wiki.js"></script>
+  <script defer src="../assets/wiki.js?v=2"></script>
 </head>
 <body id="top">
   <a class="skip" href="#article">Skip to article</a>
-  <header class="mast" id="mast"><div class="topbar"><a class="brand" href="../index.html">Lemon Bay Wiki</a><a href="../articles/all-pages.html">All Pages</a></div></header>
+  <header class="mast" id="mast"><div class="topbar"><a class="brand" href="../index.html">Lemon Bay Wiki</a><a href="all-pages.html">All Pages</a></div></header>
   <div class="frame">
     <aside id="browse" aria-label="Wiki navigation"></aside><button class="screen" aria-label="Close browse menu" data-close-nav tabindex="-1" hidden></button>
-    <main id="article" tabindex="-1" class="">
-      <article><nav class="crumb" aria-label="Breadcrumb"><a href="../index.html">Home</a><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><a href="../articles/perks.html">Perks</a><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg><span>Perk Mechanics</span></nav><h1>Perk Mechanics</h1><div class="phone-tools">
-      <details><summary><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h.1M4 12h.1M4 18h.1M8 6h12M8 12h12M8 18h12"/></svg>On this page<svg class="ico caret" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><nav class="on-this-page small-toc" aria-label="On this page"><b><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h.1M4 12h.1M4 18h.1M8 6h12M8 12h12M8 18h12"/></svg>On this page</b>
-    <ol><li><a href="#owned">Checking a shop’s perks</a></li><li><a href="#sharing">Which neighbour needs the perk?</a></li><li><a href="#together">Using more than one perk</a></li></ol>
-  </nav></details>
-
-    </div><div class="prose"><p class="lead">A shop can have a perk of its own, get the benefit from a neighbour, or both. The line under each perk tells you which is happening.</p>
-<h2 id="owned">Checking a shop’s perks<a class="anchor" aria-label="Link to Checking a shop’s perks" href="#owned"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+    <main id="article" tabindex="-1">
+      <article><nav class="crumb" aria-label="Breadcrumb"><a href="../index.html">Home</a><a href="perks.html">Perks</a><span>Perk Mechanics</span></nav><h1>Perk Mechanics</h1>
+<div class="prose"><p class="lead">A shop can have a perk of its own, get the benefit from a neighbour, or both. The line under each perk tells you which is happening.</p>
+<h2 id="owned">Checking a shop’s perks</h2>
 <p>Open a shop and scroll to <strong>Perks</strong>. Tap a perk to see which neighbours are close enough to help. The small line under the name tells you where the bonus comes from.</p>
 <figure class="shot compact " style="--shot-max:520px">
-      <a href="../assets/images/tower-perks.avif" class="photo" data-enlarge aria-label="Enlarge screenshot. Look under Lunch Rush, Morning Edition and Industrial Supply. All three say From a nearby shop. The 6/6 under Corporate Sponsorship means the Tower has all six kinds of neighbour."><img src="../assets/images/tower-perks.avif" alt="Look under Lunch Rush, Morning Edition and Industrial Supply. All three say From a nearby shop. The 6/6 under Corporate Sponsorship means the Tower has all six kinds of neighbour." width="981" height="1142" decoding="async" fetchpriority="high"><span><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M4 14v6h6M20 4l-6 6M4 20l6-6"/></svg></span></a>
+      <a href="../assets/images/tower-perks.avif" class="photo"><img src="../assets/images/tower-perks.avif" alt="Look under Lunch Rush, Morning Edition and Industrial Supply. All three say From a nearby shop. The 6/6 under Corporate Sponsorship means the Tower has all six kinds of neighbour." width="981" height="1142" decoding="async" fetchpriority="high"></a>
       <figcaption>Look under Lunch Rush, Morning Edition and Industrial Supply. All three say From a nearby shop. The 6/6 under Corporate Sponsorship means the Tower has all six kinds of neighbour.</figcaption></figure>
-<div class="table-box article-table" role="region" aria-label="What you see, What it means" tabindex="0"><table><thead><tr><th scope="col">What you see</th><th scope="col">What it means</th></tr></thead><tbody><tr><th scope="row">Active</th><td>The shop came with this perk and you’re getting the bonus.</td></tr>
-<tr><th scope="row">Inactive</th><td>You have the perk. Bring the right neighbour closer to get it working.</td></tr>
-<tr><th scope="row">From a nearby shop</th><td>You’re getting the bonus from a neighbour. You may lose it if you move away.</td></tr>
-<tr><th scope="row">Helps nearby shops</th><td>The shop is helping its neighbours without getting that bonus itself.</td></tr>
-<tr><th scope="row">1 of 3 or 2 of 3 stands</th><td>You’re part of the way to a Lemonade Row. Bring another stand closer.</td></tr>
-<tr><th scope="row">Permanent</th><td>You’ll keep this Legendary bonus as long as you keep the shop.</td></tr>
-<tr><th scope="row">A timer</th><td>This is how long your Rush Hour bonus has left.</td></tr>
-<tr><th scope="row">No perks yet</th><td>You can still get bonuses from neighbours or win at Rush Hour.</td></tr></tbody></table></div>
-<h2 id="sharing">Which neighbour needs the perk?<a class="anchor" aria-label="Link to Which neighbour needs the perk?" href="#sharing"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
+<div class="table-box article-table" role="region" aria-label="What you see, What it means" tabindex="0"><table><thead><tr><th scope="col">What you see<th scope="col">What it means</tr></thead><tbody><tr><th scope="row">Active<td>The shop came with this perk and you’re getting the bonus.</tr>
+<tr><th scope="row">Inactive<td>You have the perk. Bring the right neighbour closer to get it working.</tr>
+<tr><th scope="row">From a nearby shop<td>You’re getting the bonus from a neighbour. You may lose it if you move away.</tr>
+<tr><th scope="row">Helps nearby shops<td>The shop is helping its neighbours without getting that bonus itself.</tr>
+<tr><th scope="row">1 of 3 or 2 of 3 stands<td>You’re part of the way to a Lemonade Row. Bring another stand closer.</tr>
+<tr><th scope="row">Permanent<td>You’ll keep this Legendary bonus as long as you keep the shop.</tr>
+<tr><th scope="row">A timer<td>This is how long your Rush Hour bonus has left.</tr>
+<tr><th scope="row">No perks yet<td>You can still get bonuses from neighbours or win at Rush Hour.</tr></tbody></table></div>
+<h2 id="sharing">Which neighbour needs the perk?</h2>
 <p>Say your Pizza Shop came with Lunch Rush. You put a Coffee Shop beside it and both sell faster. Now you’d like the same bonus at your Factory.</p>
 <p>Put the Factory close to the <strong>Pizza Shop</strong>. The Coffee Shop is enjoying the bonus, but it can’t pass it along. If you forget which shop had the perk to begin with, look for <strong>From a nearby shop</strong> on the other one.</p>
-<h2 id="together">Using more than one perk<a class="anchor" aria-label="Link to Using more than one perk" href="#together"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-3-2 2-2a4 4 0 0 1 6 6l-2 2m-6 4-2 2a4 4 0 0 1-6-6l2-2"/></svg></a></h2>
-<p>You can have several perks working at once. A Newspaper Stall can save a Tower 15% on upgrades and a Factory can save it another 10%. Together, that’s 25% off. A second Factory with the same discount won’t save you any more. See <a href="../articles/stacking.html">Combining Perks</a> for sale and discount examples.</p>
+<h2 id="together">Using more than one perk</h2>
+<p>You can have several perks working at once. A Newspaper Stall can save a Tower 15% on upgrades and a Factory can save it another 10%. Together, that’s 25% off. A second Factory with the same discount won’t save you any more. See <a href="stacking.html">Combining Perks</a> for sale and discount examples.</p>
 </div></article>
-      <aside class="rail" aria-label="Article reference"><nav class="on-this-page " aria-label="On this page"><b><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h.1M4 12h.1M4 18h.1M8 6h12M8 12h12M8 18h12"/></svg>On this page</b>
-    <ol><li><a href="#owned">Checking a shop’s perks</a></li><li><a href="#sharing">Which neighbour needs the perk?</a></li><li><a href="#together">Using more than one perk</a></li></ol>
-  </nav></aside>
-      <footer><div><a href="../articles/glossary.html">Glossary</a> <a href="../articles/all-pages.html">All Pages</a> <a href="../articles/developer-console.html">Developer Console</a></div><a href="#top">Back to top <svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></a></footer>
+      <aside class="rail" aria-label="Article reference"></aside>
+      <footer><a href="#top">Back to top</a></footer>
     </main>
   </div>
   <dialog id="viewer" aria-label="Screenshot viewer"></dialog>
