@@ -10,7 +10,6 @@ import {
   siteProduction,
   saleAmount,
   saleStats,
-  tillFull,
   quote,
   placementQuote,
 } from './economy.js';
@@ -43,13 +42,13 @@ function amount({ effect, percent, factor }, types = 0) {
   return factor ? factor + '×' : (effect === 'upgrade' ? '−' : '+') + percent + '%';
 }
 const effectText = (recipe, types) => amount(recipe, types) + ' ' + metrics[recipe.effect];
-export function badge(recipe, numbers = false, types) {
+export function badge(recipe) {
   const style = recipe.duration
     ? 'timed'
     : recipe === corporateSponsorship
       ? 'sale perk-sponsorship'
       : recipe.effect;
-  return `<span aria-hidden="true" class="perk perk-${style}">${recipe.duration ? bolt : icon(glyphs[recipe.effect])}${numbers ? amount(recipe, types) : ''}</span>`;
+  return `<span aria-hidden="true" class="perk perk-${style}">${recipe.duration ? bolt : icon(glyphs[recipe.effect])}</span>`;
 }
 const names = (state, ids) => {
   const others = ids.slice(0, 2).map((key) => escape(state.sites[key].name));
@@ -273,7 +272,7 @@ function inspectionFacts(state, id, group) {
     : 'Pair a Supermarket with a Factory. Both earn more per sale.');
 }
 
-export function inspectionMarkup(state, preview, boost) {
+export function inspectionMarkup(state, preview) {
   const { id, group, combo } = preview;
   const choices = combo.groups
     .map((item, i) =>
@@ -285,8 +284,8 @@ export function inspectionMarkup(state, preview, boost) {
   const { recipe } = group;
   let detail = result(state, id, group);
   if (recipe.source) {
-    const base = quote(state, recipe.source, boost);
-    const nearby = placementQuote(state, recipe.source, boost, { luck: recipe.percent });
+    const base = quote(state, recipe.source);
+    const nearby = placementQuote(state, recipe.source, 1, { luck: recipe.percent });
     detail = oddsText(base.chance) + ' → ' + oddsText(nearby.chance);
   }
   return `<div class="inspect-title"><b>${escape(state.sites[id].name)}</b><span>${range}</span>
@@ -423,17 +422,12 @@ export function comboNotice(link) {
   return notices.join(' · ');
 }
 
-// Persistent pins can open an inspection. During placement the ghost
-// owns the gesture and all map annotations are transparent to input.
-export function comboPins(container, state, numbers = false) {
+// Range and inspection markers leave all gestures to the map.
+export function comboPins(container, state) {
   const pins = new Map();
-  let layout;
   return {
     update(preview) {
-      const current = preview ? null : combos(state);
-      if (current && current === layout) return;
-      layout = current;
-      const link = preview?.combo;
+      const link = preview.combo;
       const next = new Map();
       function mark(id, marker, groups = []) {
         next.set(id, { marker, groups });
@@ -447,13 +441,7 @@ export function comboPins(container, state, numbers = false) {
         }
         mark(id, 'active', list);
       }
-      if (layout) {
-        for (const id of layout.keys()) {
-          // Timed rewards already have a countdown pin.
-          const benefits = buildingPerks(state, id).filter((g) => g.active && !g.until);
-          if (benefits.length) mark(id, 'earning', benefits);
-        }
-      } else if (preview?.inspect) {
+      if (preview.inspect) {
         const { group, id } = preview;
         mark(id, 'inspected', [group]);
         for (const partner of group.partners) mark(partner, group.active ? 'active' : 'near', [group]);
@@ -489,13 +477,11 @@ export function comboPins(container, state, numbers = false) {
         if (!pin) {
           pin = document.createElement('button');
           pin.dataset.id = id;
+          pin.disabled = true;
           pins.set(id, pin);
           container.append(pin);
         }
-        pin.dataset.do = groups.some(({ recipe }) => recipe.factor) ? 'open' : 'inspect';
-        const numeric = numbers && !!layout;
-        pin.disabled = !layout;
-        pin.className = marker + (numeric ? ' numeric' : '');
+        pin.className = marker;
         const label =
           marker === 'possible'
             ? 'Possible perk partner'
@@ -506,7 +492,7 @@ export function comboPins(container, state, numbers = false) {
                 )
                 .join(' · ')}`;
         pin.setAttribute('aria-label', label);
-        const visible = numeric ? groups : groups.slice(0, 3);
+        const visible = groups.slice(0, 3);
         const markup =
           marker === 'possible'
             ? '?'
@@ -514,15 +500,13 @@ export function comboPins(container, state, numbers = false) {
               ? '2/3'
               : marker === 'losing'
                 ? 'At risk'
-                : visible.map(({ recipe, sponsorTypes }) => badge(recipe, numeric, sponsorTypes)).join('');
+                : visible.map(({ recipe }) => badge(recipe)).join('');
         if (pin.innerHTML !== markup) pin.innerHTML = markup;
       }
     },
     position(project, zoom) {
       const scale = Math.min(1, innerHeight / (zoom * 44));
       for (const [id, pin] of pins) {
-        pin.hidden = !!layout && tillFull(state.sites[id]);
-        if (pin.hidden) continue;
         const [x, y] = project(id);
         pin.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-100%) scale(${Math.max(scale, 0.55)})`;
       }

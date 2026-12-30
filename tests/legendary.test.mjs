@@ -7,7 +7,7 @@ import { vaultTerms } from '../game/progression.js';
 import { company } from '../game/company.js';
 import { memoryStorage } from '../game/storage.js';
 import { oddsText, panelMarkup } from '../game/panels.js';
-import { showcase } from '../atelier/showcase.js';
+import { villageWith, coachVillage } from './villages.mjs';
 
 const ordinary = { random: () => 0.99 };
 const starter = [-10.5, -10.5];
@@ -239,42 +239,30 @@ test('a stale tab refreshes the saved legendary without consuming a second roll'
   assert.equal(draw.mock.callCount(), 0);
 });
 
-test('only the isolated legendary preview boosts new rolls', () => {
-  const trial = showcase('legendary');
-  assert.deepEqual(Object.values(trial.state.sites).slice(1).map((s) => s.perks.legendary ?? 1), [1, 100, 10, 25]);
-  assert.equal(trial.boost, 20);
-  assert.equal(quote(trial.state, 'press', trial.boost).chance, 1);
-  const id = trial.purchase('build', 'press', lot);
-  assert.ok(trial.state.sites[id].perks.legendary >= 10);
-  assert.equal(showcase('legendary', 1).boost, 1);
-  assert.equal(showcase('legendary', -4).boost, 20);
-  assert.equal(showcase('businesses', 1000).boost, 1);
-  assert.equal(quote(trial.state, 'press').chance, 0.05);
-  assert.equal(trial.canSave(), false);
-  assert.equal(trial.state.boost, undefined);
-});
-
-test('the optional Tower preview has one 100× sale with two sponsored types ready to collect', (t) => {
-  t.mock.method(Date, 'now', () => 1e8);
-  const preview = showcase('legendary', 1, new URLSearchParams('shop=tower'));
-  const { state } = preview;
-  const id = Object.keys(state.sites).find((id) => state.sites[id].kind === 'tower');
+test('a 100× Tower banks a sale with two sponsored types exactly once', () => {
+  const state = villageWith([
+    ['press', -16.5, -12.5],
+    ['press', -12.5, -7.5],
+    ['coffee', -7, -12],
+    ['news', -11.5, -16.5],
+  ]);
+  const id = act(state, 'build', 'tower', [-18.5, -18.5], { random: () => 0 });
+  advance(state, catalog.tower.cycle * 1000);
   assert.equal(state.sites[id].perks.legendary, 100);
   assert.equal(siteProduction(state.sites[id]).batch, 22_000_000n);
   assert.equal(siteProduction(state.sites[id]).capacity, 66_000_000n);
   const sponsored = 22_000_000n * 131n ** 2n / 100n ** 2n;
   assert.equal(saleStats(state, id).batch, sponsored);
   const before = state.coins;
-  assert.equal(preview.purchase('collect', id), sponsored);
+  assert.equal(act(state, 'collect', id), sponsored);
   assert.equal(state.coins, before + sponsored);
-  assert.equal(preview.purchase('collect', id), 0n);
-  assert.equal(preview.canSave(), false);
+  assert.equal(act(state, 'collect', id), 0n);
 });
 
 test('shop forecasts rolls separately from base stats while crew stays neutral', () => {
   const plain = (html) => html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
   const s = village();
-  for (const state of [newCompany(0), s, showcase('perks').state]) {
+  for (const state of [newCompany(0), s, coachVillage(0, true)]) {
     const shop = panelMarkup(state, 'shop');
     assert.doesNotMatch(plain(shop), /legendary|synerg|Avg sale|\bbase\b|%|odds/i);
     assert.equal(shop.match(/class="capacity"/g).length, shops.length);

@@ -9,7 +9,7 @@ const { person } = await import('../game/objects/person.js');
 const { uniform } = await import('../game/actors/uniform.js');
 const { groundContact } = await import('../game/actors/feet.js');
 const { performanceFor } = await import('../game/actors/movement.js');
-const { employeeScale } = await import('../game/actors/work.js');
+const { employeeScale } = await import('../game/actors/duty.js');
 const { towerShift } = await import('../game/actors/tower.js');
 hooks.deregister();
 

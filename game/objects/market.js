@@ -2,7 +2,7 @@ import { mix, smooth, vec, clamp, TAU } from '../../scenery/core.js';
 import { rings } from './sculpt.js';
 import { group, joint, box, rod, ball, LEAF } from './kit.js';
 import { fruitHouse, barrow, pickingBasket } from './farm.js';
-import { lemon, berry, parcel } from './produce.js';
+import { lemon, berry, breadBasket } from './produce.js';
 import { slab, ware, ease } from './plaster.js';
 import { spruce, pine, bark, WOODGRAIN, WHITEWASH } from './timberline.js';
 
@@ -225,7 +225,7 @@ export function market(root) {
   display(root, 1.359, -0.703, 0.432, 2.018, [0x8eaa3c, 0xed8a22]);
   const bread = group(root, 1.306, 0.008, 0.683, 1.317);
   bread.scale.setScalar(1.217);
-  parcel(bread, 'works');
+  breadBasket(bread);
   const restock = stocking(root);
   const hamper = joint(root, 1.294, 0, 1.356);
   const berries = pickingBasket(group(hamper, -1.294, 0, -1.356));

@@ -18,7 +18,6 @@ import {
   WHITEWASH,
 } from './timberline.js';
 import { glow, smoke } from './effects.js';
-import { loaf } from './produce.js';
 import { smooth, mix, clamp, vec } from '../../scenery/core.js';
 
 const peak = -0.483,
@@ -226,7 +225,7 @@ function furnace(p, topping, root) {
   }
   const light = glow(kiln, 0, 0.379, 0.768, 1.758);
   const peel = joint(kiln);
-  peel.name = topping ? 'Pizza peel' : 'Bread peel';
+  peel.name = 'Pizza peel';
   const paddle = group(peel);
   paddle.rotation.x = -Math.PI / 2;
   relief(
@@ -253,19 +252,16 @@ function furnace(p, topping, root) {
   );
   rod(peel, bark, [0, 0.0, 0.196], [0, 0.022, 0.802], 0.031, WOODGRAIN, 0.025, 10);
   const bread = joint(peel, 0, 0.021, 0.012);
-  bread.name = topping ? 'Baking pizza' : 'Baking loaf';
-  if (topping) topping(bread);
-  else loaf(bread, 0, 0, -0.019, 0.522, true).rotation.y = 0.096;
+  bread.name = 'Baking pizza';
+  topping(bread);
   // Fit a second grip on the shaft while a cook is on duty.
-  const sleeve = topping && joint(peel);
-  if (sleeve) {
-    sleeve.visible = false;
-    rod(sleeve, bark, [0, 0.021, 0.784], [0, 0.03, 1.01], 0.031, WOODGRAIN, 0.034, 10);
-  }
-  const garnish = topping && seasoning(root, peel);
+  const sleeve = joint(peel);
+  sleeve.visible = false;
+  rod(sleeve, bark, [0, 0.021, 0.784], [0, 0.03, 1.01], 0.031, WOODGRAIN, 0.034, 10);
+  const garnish = seasoning(root, peel);
   return (t, phase, service) => {
     const draw = service ? service.draw : smooth(0.521, 0.736, phase) * (1 - smooth(0.883, 0.999, phase));
-    if (sleeve) sleeve.visible = !!service;
+    sleeve.visible = !!service;
     peel.position.set(0, 0.141, service ? 0.261 + service.extension : 0.089 + draw * 0.941);
     peel.rotation.x = service ? 0.064 * service.grip : 0;
     carriage.position.z = 0.342 * smooth(0.45, 1, draw);
@@ -274,7 +270,7 @@ function furnace(p, topping, root) {
       const rise = smooth(0.024, 0.107, phase) * (1 - smooth(0.817, 0.877, phase));
       bread.scale.set(0.001 + rise, 0.001 + rise * (0.471 + smooth(0.13, 0.58, phase) * 0.528), 0.001 + rise);
     }
-    if (garnish) garnish(service);
+    garnish(service);
     ember.scale.y = 0.875 + Math.cos(t * 9.14) * 0.097 + Math.sin(12.319 * t) * 0.108;
     light(0.456 + 0.052 * Math.cos(t * 8.31));
   };

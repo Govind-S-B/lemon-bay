@@ -22,7 +22,7 @@ function quad(uniforms, fragmentShader, depthWrite = false) {
 // Map continuous full-frame UVs onto overlapping array layers. The
 // seam sits one pixel inside both layers for uninterrupted linear filtering.
 // At odd widths the last layer contains padding, so clamp to the final centre.
-export const sampling = `
+const sampling = `
   uniform vec3 page;
   vec3 tile(vec2 uv) {
     float x=min(uv.x*page.x,page.x-.5);
@@ -65,8 +65,8 @@ const contacts =
     gl_FragColor=vec4(color,surface.a);
   }`;
 
-// Apply the same finish after compositing the moving water. Shadow samples
-// and leaf silhouettes now get the same falloff, even on a bright waterline.
+// Apply the same finish after compositing the moving grass. Shadow samples
+// and leaf silhouettes now get the same falloff, even in bright sun.
 // Alpha in the opaque passes gives the material's edge hardness.
 const finish =
   sampling +
@@ -103,12 +103,12 @@ const finish =
   }`;
 
 // Resolve the static illustration once per camera move. Reuse the finished
-// color and its exact scene depth while water continues to move every frame.
+// color and its exact scene depth while grass moves every frame.
 export function sceneRenderer(
   renderer,
   scene,
   camera,
-  { water, cull, bedDepth },
+  { air, motion, cull },
   feedback,
   town,
   samples = 4,
@@ -137,13 +137,10 @@ export function sceneRenderer(
       pass(origin, Math.min(width, origin + band));
     }
   }
-  // Reuse static depth for the stream's transparent contact with the banks.
-  bedDepth.value = cache.depthTexture;
   const painted = new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
   painted.texture.sheets = 1;
   painted.texture.wrapS = painted.texture.wrapT = T.RepeatWrapping;
   const page = { value: new T.Vector3(1, 2, 0.25) };
-  if (bedDepth.page) bedDepth.page.value = page.value;
   const uniforms = {
     page,
     image: { value: cache.texture },
@@ -160,7 +157,6 @@ export function sceneRenderer(
     single = new T.Vector3(1, 1, 1);
   const soften = quad({ ...uniforms, image: output, page: lastPage }, finish);
   const offset = { value: new T.Vector4(0, 0, 1, 0) };
-  bedDepth.crop.value = offset.value;
   const slope = { value: 0 };
   const layer = { value: -1 };
   const screen = quad(
@@ -242,20 +238,13 @@ export function sceneRenderer(
     }`,
     true,
   );
-  // Unlike the stream, moving plants use the depth test without sampling
-  // cached depth. Stationary buildings can stay in the painted backdrop.
-  const motion = water.userData.motion;
-  // On the fixed camera a point projects down to z - .623 y.
-  // Keep a margin around the full playable field and its tallest roof.
-  // The river shader may read cached depth only outside that envelope.
-  const separated = town?.models && water.userData.waterline > 26 &&
-    water.userData.channel?.every(([left, , , near, low]) => near - left - 1.24 * low < -58);
+  // Moving plants use the depth test, so stationary buildings can stay cached.
   let paintedLight;
   const overlay = new T.Scene(),
     controls = new T.Scene();
-  overlay.add(water);
+  overlay.add(air);
   controls.add(feedback);
-  // Terrain, trees and water keep their world transforms. Animation,
+  // Terrain, trees and grass keep their world transforms. Animation,
   // detail levels and visible instance prefixes change independently.
   for (const layer of [scene, overlay]) {
     layer.updateMatrixWorld();
@@ -271,7 +260,7 @@ export function sceneRenderer(
   let shiftZoom,
     valid = false,
     still = false,
-    flowing = false,
+    animated = false,
     sliding = false,
     held = false;
   // A pan is a translation of the entire illustration. Keep a small
@@ -286,7 +275,7 @@ export function sceneRenderer(
     offset.value.set(x, y, scale, (b[14] - a[14]) / 2);
     return true;
   }
-  // A locked, dry view already holds each resolved colour tile. Redraw
+  // A stationary view already holds each resolved colour tile. Redraw
   // only the old and new extents of live paint. The shadows have their
   // own, slower clock, so keep their bounds until the next projection.
   const footprint = new T.Sphere();
@@ -297,18 +286,14 @@ export function sceneRenderer(
     live = rectangles(),
     old = rectangles();
   // A stationary camera only needs to redraw the area reached by the
-  // windblown meadow or the stream, including the full range of motion.
-  const wet = rectangles();
-  let stamp, ready, bounded, waterOnly, dry;
+  // windblown meadow, including the full range of motion.
+  const meadow = rectangles();
+  let stamp, ready, bounded, wasMeadowOnly;
   function projectMotion() {
-    const { waterline, littoral } = water.userData;
-    const channel = motion ? motion.patches : water.userData.channel;
     const { x: w, y: h } = size,
       stride = page.value.y;
     const m = vp.elements;
     if (
-      !channel ||
-      (!motion && (!littoral || waterline == null)) ||
       m[0] <= 0 ||
       m[1] >= 0 ||
       m[5] <= 0 ||
@@ -322,31 +307,12 @@ export function sceneRenderer(
       up = (m[5] * h) / 2;
     for (let i = 0; i < sheets; i++) {
       const o = i * stride,
-        box = wet[i],
+        box = meadow[i],
         n = stride + 2;
       box[0] = w;
       box[1] = h;
       box[2] = box[3] = 0;
-      if (!motion) {
-        // A visible vertex satisfies x-z >= left and z >= the local
-        // coastline. Find the lowest x+z under those constraints. Further
-        // columns cannot improve it once x+waterline passes that minimum.
-        const left = (o - 2 - x0) / ax;
-        let sum = Infinity;
-        for (let j = Math.max(0, Math.floor(2 * (84 + left + waterline))); j < littoral.length; j++) {
-          const x = j * 0.5 - 84,
-            z = littoral[j];
-          if (x + waterline >= sum) break;
-          if (x + 0.5 >= left + z) sum = Math.min(sum, Math.max(x + z, left + 2 * z));
-        }
-        const top = Math.ceil(y0 + ay * sum - 0.068 * up) + 2;
-        if (top > 0) {
-          box[0] = box[1] = 0;
-          box[2] = n;
-          box[3] = top;
-        }
-      }
-      for (const [l, r, b, t, low, high] of channel) {
+      for (const [l, r, b, t, low, high] of motion.patches) {
         const a = Math.floor(x0 + ax * l) - o - 2,
           c = Math.ceil(x0 + ax * r) - o + 2;
         const d = Math.floor(y0 + ay * t + up * low) - 2,
@@ -435,20 +401,20 @@ export function sceneRenderer(
         const join = k < 2 ? Math.min : Math.max;
         const next = join(lit[i][k], live[i][k]);
         live[i][k] = join(old[i][k], next);
-        if (flowing) live[i][k] = join(live[i][k], wet[i][k]);
+        if (animated) live[i][k] = join(live[i][k], meadow[i][k]);
         old[i][k] = next;
       }
     const previous = ready;
     ready = true;
     return previous;
   }
-  // A dry view can stay in the compositor through payouts and pointer
+  // A still view can stay in the compositor through payouts and pointer
   // hovers. Release offscreen targets only once we actually suspend.
   let parked = false, pending = 0;
   // While a press is still below the drag threshold, prepare the first
   // overscan offscreen. The native resting image stays in the compositor.
   draw.prime = () => {
-    if (parked && valid && still && !flowing && !renderer.lost) {
+    if (parked && valid && still && !animated && !renderer.lost) {
       draw(false, true, false, true);
       if (!parked) {
         renderer.setRenderTarget(null);
@@ -466,7 +432,7 @@ export function sceneRenderer(
     pending = 0;
     parked = true;
   };
-  // In a dry pan the final illustration is sufficient. Keep the grid fixed,
+  // When panning over still ground the final illustration is sufficient. Keep the grid fixed,
   // recycle its outgoing pixels, and use two freed bands as temporary space.
   // A change of scale or a live overlay requests a fresh colour/depth pair.
   let moving, ox, oy, previousX, previousY, job, halo, blur, room;
@@ -623,16 +589,14 @@ export function sceneRenderer(
     sliding = pan;
     if (moved) {
       last.copy(vp);
-      flowing = water.children.some((m) => m.visible && (!m.isMesh || frustum.intersectsObject(m)));
-      bounded = flowing && projectMotion();
+      bounded = !motion.patches.length || projectMotion();
       // A single wide sphere can straddle the village even when every
       // moving patch misses the screen. Let that view go to sleep.
-      dry = !flowing || (bounded && wet.every((box) => box[2] <= box[0]));
-      if (motion && dry) flowing = false;
+      animated = motion.patches.length > 0 && (!bounded || meadow.some((box) => box[2] > box[0]));
     }
     // Keep fractional zoom reuse and two-finger translation on their
     // original path. Even a slow pinch must not rebuild a full atlas.
-    const plain = pan && !pinching && previousTop === camera.top && !showTown && !flowing && !markers && !reset &&
+    const plain = pan && !pinching && previousTop === camera.top && !showTown && !animated && !markers && !reset &&
       camera.top < 15 && Math.min(size.x, size.y) > 144;
     previousTop = camera.top;
     if (moving && plain && moving === camera.top && !wakingDrag) return scroll();
@@ -743,15 +707,14 @@ export function sceneRenderer(
           lastPage.value = page.value;
           moving = camera.top;
           ox = oy = previousX = previousY = 0;
-          still = ready = waterOnly = job = false;
+          still = ready = wasMeadowOnly = job = false;
           if (prime) return;
           return scroll();
         }
       }
     }
     if (prime) return;
-    if (light && !paintedLight && !pan && (!repaint || repaintLight) &&
-      (!flowing || motion || (bounded && separated && camera.top >= 9 && size.y > 8 * camera.top))) {
+    if (light && !paintedLight && !pan && (!repaint || repaintLight)) {
       // Add the static colour and depth to the existing illustration.
       // Only the time-independent casters are present in the baked light.
       cache.resolveDepthBuffer = true;
@@ -784,20 +747,18 @@ export function sceneRenderer(
       Object.assign(restore.children[0].material.uniforms, light);
       paintedLight = light;
     }
-    // Water stays in front of the unmodified background. Include all
-    // town geometry when visible here, preserving the original depth.
     const lighting = paintedLight || (!repaint && bounded && light);
     const clipped = dirtyRegions(lighting && !markers && cache.band && renderer.getContext, lighting);
-    const quiet = !showTown && dry && !markers && !pan;
+    const quiet = !showTown && !animated && !markers && !pan;
     if (quiet && still && !repaint)
       return town?.villageBounds && !frustum.intersectsSphere(town.villageBounds);
     still = quiet;
-    const waves = bounded && !dry && !showTown && !markers && !pan && cache.band && renderer.getContext;
-    const clip = clipped ? live : waves && waterOnly && !repaint ? wet : null;
-    waterOnly = waves;
+    const meadowOnly = bounded && animated && !showTown && !markers && !pan && cache.band && renderer.getContext;
+    const clip = clipped ? live : meadowOnly && wasMeadowOnly && !repaint ? meadow : null;
+    wasMeadowOnly = meadowOnly;
     const gl = clip && renderer.getContext();
     if (gl) gl.enable(gl.SCISSOR_TEST);
-    if (!showTown && !flowing && !markers && !pan) {
+    if (quiet) {
       output.value = painted.texture;
       lastPage.value = single;
     } else {
@@ -821,18 +782,12 @@ export function sceneRenderer(
         paint(paintedLight ? restore : screen);
         layer.value = -1;
         renderer.autoClear = false;
-        const patch = motion && bounded && cache.band && wet[origin / page.value.y];
-        if (flowing && (!patch || patch[2] > patch[0])) {
-          const uv = offset.value,
-            x = uv.x;
-          uv.x += (origin * uv.z) / cache.width;
-          if (motion) {
-            frustum.setFromProjectionMatrix(vp);
-            if (cache.band) renderer.clipBand(frustum);
-            motion.cull(frustum, origin / page.value.y);
-            renderer.render(overlay, camera, null, frustum);
-          } else renderer.render(overlay, camera);
-          uv.x = x;
+        const patch = bounded && cache.band && meadow[origin / page.value.y];
+        if (animated && (!patch || patch[2] > patch[0])) {
+          frustum.setFromProjectionMatrix(vp);
+          if (cache.band) renderer.clipBand(frustum);
+          motion.cull(frustum, origin / page.value.y);
+          renderer.render(overlay, camera, null, frustum);
         }
         if (showTown && focus) town.drawFollowing(renderer, camera, focus);
         else if (showTown) renderer.render(town.scene, camera, null, null, paintedLight ? false : undefined);

@@ -1,4 +1,4 @@
-import { test, assert, mapThree, mockGL, canvasFor } from './fixtures.mjs';
+import { test, assert, sceneryFixture, mapThree, mockGL, canvasFor } from './fixtures.mjs';
 
 const hooks = mapThree();
 const T = await import('three');
@@ -11,7 +11,7 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} != ${b}`);
 for (const sheets of [2, 3, 4, 5, 6, 7, 8])
   test(
     sheets +
-      ' camera bands cover every destination once and retain bed depth on both pan directions and resize',
+      ' camera bands cover every destination once and retain terrain depth on both pan directions and resize',
     () => {
       let draw, read, tex, store, viewport, scissor, clip, depth, color, rt, dx, dy, sceneDepth;
       let screens = 0,
@@ -134,16 +134,14 @@ for (const sheets of [2, 3, 4, 5, 6, 7, 8])
       const renderer = new WebGLRenderer({ canvas, depth: false });
       renderer.sceneBands = sheets;
       const scene = new T.Scene(),
-        water = new T.Group(),
+        meadow = sceneryFixture(T, true),
         camera = new T.OrthographicCamera(-32, 32, 24, -24, 0.1, 260);
       scene.background = new T.Color(0x122117);
-      water.add(new T.Group()); // The overlay stays active even when no workshop fills that band.
-      const bedDepth = { crop: {}, page: {} };
-      const paint = sceneRenderer(renderer, scene, camera, { water, cull() {}, bedDepth }, new T.Group());
+      const paint = sceneRenderer(renderer, scene, camera, meadow, new T.Group());
       const pitch = (48.6 * Math.PI) / 180,
         r = 130 * Math.cos(pitch) * Math.SQRT1_2,
         render = renderer.render;
-      let originalCrop;
+      let restoreOrigin;
       renderer.render = (s, c, ...rest) => {
         const active = renderer.getRenderTarget(),
           w = canvas.width,
@@ -163,7 +161,7 @@ for (const sheets of [2, 3, 4, 5, 6, 7, 8])
             near(viewport[0], -origin);
             assert.deepEqual(viewport.slice(1), [0, w, h]);
             if (s.children[0]?.material?.uniforms?.offset) {
-              const o = bedDepth.crop.value;
+              const o = s.children[0].material.uniforms.offset.value;
               if (sceneDepth) {
                 dx = Math.round(o.x * w);
                 dy = Math.round(o.y * h);
@@ -180,11 +178,11 @@ for (const sheets of [2, 3, 4, 5, 6, 7, 8])
                 }
               } else {
                 screens++;
-                originalCrop = o.clone();
+                restoreOrigin = origin;
               }
-            } else if (s.children[0] === water) {
+            } else if (s.children[0] === meadow.air) {
               overlays++;
-              near(bedDepth.crop.value.x, originalCrop.x + (origin * originalCrop.z) / w);
+              assert.equal(origin, restoreOrigin);
             }
           }
         }

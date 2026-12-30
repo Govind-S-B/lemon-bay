@@ -429,7 +429,7 @@ function grinder(root) {
   );
   const bag = joint(root, 0.716, 0.028, 1.569, 0.723);
   bag.name = 'Flour bag';
-  sack(bag, 0, 0, 0, 0.654, 0, true);
+  sack(bag, 0, 0, 0, 0.654);
   const drop = 0.02 - Math.sin(tilt) * len;
   const meal = joint(chute, 0, drop, start + Math.cos(tilt) * len);
   meal.name = 'Ground flour';

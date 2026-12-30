@@ -2,7 +2,7 @@ import { mix, smooth, TAU, vec } from '../../scenery/core.js';
 import { walkPath } from '../routes.js';
 import { holdAt } from '../objects/carry.js';
 import { ramp, turn, pulse } from './steps.js';
-import { employeeScale } from './work.js';
+import { employeeScale } from './duty.js';
 
 const home = [-0.018, 0.098, 1.48];
 const aisle = walkPath([

@@ -1,6 +1,5 @@
 import * as T from 'three';
 import { LIT, FLUME } from './timberline.js';
-import { lime, doorway } from './fresco.js';
 import { finishGeometry, pigment, weldCorners } from '../pack.js';
 import { TAU, vec } from '../../scenery/core.js';
 
@@ -17,9 +16,7 @@ export const groundDecal = {
 export const WOOD = 1,
   METAL = 2,
   GOLD = 3,
-  GLASS = 4,
   LAMP = 5,
-  VOLT = 6,
   LEAF = 7,
   SKIN = 8,
   HAIR = 9,
@@ -34,11 +31,9 @@ export const ink = 0x414257,
   steel = 0x9daabe,
   trim = 0xffcc53,
   brass = 0xd9872d,
-  dark = 0x673829,
   bark = 0x97502a,
   oak = 0xc4773e,
   pine = 0xe39b55,
-  rope = 0xffdda1,
   cream = 0xffedc0;
 
 export function group(parent, x = 0, y = 0, z = 0, turn = 0) {
@@ -119,7 +114,7 @@ export function timber(parent, c, x, y, z, w, h, d, edge = 0.048) {
 // The two geodesic meshes and their facet normals are independent of the
 // final radii. Split at edge midpoints before projecting onto the sphere.
 const balls = [];
-function sphere(detail, glass) {
+function sphere(detail) {
   const t = (1 + Math.sqrt(5)) / 2;
   const corners = [
     vec(-1, t, 0),
@@ -171,15 +166,14 @@ function sphere(detail, glass) {
     for (let j = i; j < i + 9; j += 3)
       n.fromArray(pos, j)
         .normalize()
-        .lerp(f, glass ? 0.32 : 0.796)
+        .lerp(f, 0.796)
         .normalize()
         .toArray(norm, j);
   }
   return [pos, norm];
 }
 export function ball(parent, c, x, y, z, rx, ry = rx, rz = rx, finish = 0, detail = 1) {
-  const glass = finish === GLASS;
-  const [pos, norm] = (balls[(detail ? 2 : 0) + glass] ??= sphere(detail, glass));
+  const [pos, norm] = (balls[detail ? 1 : 0] ??= sphere(detail));
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3));
@@ -427,8 +421,7 @@ export function batch(root, material) {
   // The actor and prop meshes stay entirely live, including cargo.
   let fixed = 0;
   if (!root.userData.joint || root.userData.decor) {
-    const animated = ({ userData: { finish: t } }) =>
-      t === LAMP || t === VOLT || (t >= lime && t <= doorway) || t === LIT || t === FLUME;
+    const animated = ({ userData: { finish: t } }) => t === LAMP || t === LIT || t === FLUME;
     for (const part of parts)
       if (!animated(part)) {
         const g = part.userData.shape;
@@ -503,11 +496,4 @@ export function batch(root, material) {
   mesh.name = 'Enamel & timber';
   mesh.layers.enable(1);
   root.add(mesh);
-}
-
-export function circle(n, fn, offset = 0) {
-  for (let i = 0; i < n; i++) {
-    const a = TAU * (i / n) + offset;
-    fn(Math.sin(a), Math.cos(a), a, i);
-  }
 }

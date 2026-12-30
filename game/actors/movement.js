@@ -54,7 +54,7 @@ export function actorDetail(renderer, _scene, camera, geometry, pass) {
   }
 }
 
-export function performanceFor(who, mesh, limbs, goods) {
+export function performanceFor(who, mesh, limbs) {
   const bones = mesh.skeleton;
   const bone = (name) => bones.getBoneByName(name);
   const hips = bone('Hips'),
@@ -304,6 +304,5 @@ export function performanceFor(who, mesh, limbs, goods) {
         wrist.rotation.x -= 0.198 * clap;
       }
     }
-    goods?.(limbs, carry, torso.rotation.x, sway, pendulum, bow, settle);
   };
 }

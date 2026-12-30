@@ -50,7 +50,7 @@ export function pizza(root) {
 
 const porcelain = 0xfff3d6,
   roast = 0x662d1a;
-export function teacup(p, x, y, z, size, art = false) {
+function teacup(p, x, y, z, size, art = false) {
   const q = group(p, x, y, z, Math.PI / 4);
   q.scale.setScalar(size);
   lathe(

@@ -187,46 +187,6 @@ function instanceSphere(mesh, i, result) {
   return result;
 }
 
-// Find the southernmost caster in both height projections. The solid
-// scenery is axis aligned. Before packing the instance sheet we can use
-// each individual sphere, including the tallest canopies in a group.
-export function coastLimit(model, sun) {
-  let end = -84;
-  const reach = Math.hypot(1, sun),
-    one = new T.Sphere();
-  function include(y, z, r) {
-    end = Math.max(end, z + r, z - y * sun + r * reach);
-  }
-  model.traverseVisible((m) => {
-    const g = m.geometry;
-    if (!g) return;
-    const { y, z } = m.position;
-    const scale = m.scale.x;
-    if (m.userData.instances) {
-      for (let i = 0; i < m.count; i++) {
-        const { center, radius } = instanceSphere(m, i, one);
-        include(y + center.y, z + center.z, radius);
-      }
-    } else if (g.attributes.elevation && z > 34) {
-      // A submerged triangle encodes zero below Y=-3. For all others,
-      // Z+4.1*(Y+3) bounds Z at the water side of this affine plane.
-      // Its maximum, even on clipped triangles, is at a source vertex.
-      const { position, elevation } = g.attributes;
-      const slope = Math.max(4.1, -sun);
-      for (let i = 0; i < elevation.count; i++) {
-        const h = y + (elevation.array[i] - 32768) * scale;
-        const v = z + position.array[2 * i + 1] * scale;
-        end = Math.max(end, v + slope * (h + 3) + 3 * Math.max(0, sun));
-      }
-    } else {
-      if (!g.boundingSphere) g.computeBoundingSphere();
-      const { center, radius } = g.boundingSphere;
-      include(y + center.y * scale, z + center.z * scale, radius * scale);
-    }
-  });
-  return end;
-}
-
 // Repeat modeled assets without duplicating their vertex buffers. Partition by
 // location so inspection only draws detail near the camera.
 export class Scatter {
@@ -397,7 +357,7 @@ export function instanceSheet(root, stream) {
 
 // Only the screen rectangle changes as the camera pans and zooms.
 // Nine bits per coordinate and five for the radius fit each instance in three bytes.
-// Keep the source order, including for overlapping shoreline plants.
+// Keep the source order, including for overlapping plants.
 export function visibleInstances(meshes, grass = false, onBound) {
   const sphere = new T.Sphere();
   // The sign bit marks visibility.

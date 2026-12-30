@@ -7,7 +7,7 @@ const { batch } = await import('../game/objects/kit.js');
 const { person } = await import('../game/objects/person.js');
 const { marketShift } = await import('../game/actors/market.js');
 const { performanceFor } = await import('../game/actors/movement.js');
-const { employeeScale } = await import('../game/actors/work.js');
+const { employeeScale } = await import('../game/actors/duty.js');
 hooks.deregister();
 
 test('the grocer slides out a scoop, carries the same three berries, tips them and returns it empty', () => {

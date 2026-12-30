@@ -2,7 +2,7 @@ import { test, assert, mapThree } from './fixtures.mjs';
 import { act, businesses, newCompany, townLot, shops, advance } from '../game/economy.js';
 import { looks as wardrobeSize } from '../game/actors/appearance.js';
 import { employeeFor } from '../game/art.js';
-import { showcase } from '../atelier/showcase.js';
+import { villageWith } from './villages.mjs';
 import { streets } from '../game/routes.js';
 import { population, locals } from '../game/actors/neighbours.js';
 
@@ -60,9 +60,12 @@ test('a hire retains a trade and a seeded look and has a different start from ei
     }
     assert.equal(looks.size, wardrobeSize);
   }
-  const { state, canSave } = showcase('street'),
-    town = buildTown({});
-  assert.equal(canSave(), false);
+  const state = villageWith([
+    ['press', -15.5, -6.5],
+    ['press', -11.5, -10.5],
+    ['press', -7.5, -14.5],
+  ], { vault: [-16, -16], sample: 0.12 });
+  const town = buildTown({});
   for (const walk of streets(state).visits)
     assert.ok(walk.every((leg) => leg.gesture !== 'drink' && !leg.order));
   town.update(0, state);
@@ -92,7 +95,7 @@ test('a hire retains a trade and a seeded look and has a different start from ei
 });
 
 test('all eight staff get a turn at the vault, visibly hand over the pouch and come back empty', () => {
-  const { state } = showcase('crew'),
+  const state = villageWith(),
     town = buildTown({});
   const saved = structuredClone(state),
     ids = businesses(state),

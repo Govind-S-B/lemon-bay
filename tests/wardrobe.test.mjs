@@ -5,9 +5,15 @@ import { appearance, looks } from '../game/actors/appearance.js';
 const hooks = mapThree();
 const T = await import('three');
 const { FACE } = await import('../game/objects/kit.js');
-const { fitting, employees, residents } = await import('../atelier/fitting.js');
+const { locals, neighbours } = await import('../game/actors/neighbours.js');
+const { wardrobe, person, people } = await import('../game/objects/person.js');
+const { groundContact } = await import('../game/actors/feet.js');
+const { performanceFor } = await import('../game/actors/movement.js');
 const { uniform } = await import('../game/actors/uniform.js');
 hooks.deregister();
+
+const residents = locals.map((id, i) => neighbours[i - 3] ?? { id, ...people[id] });
+const employees = Array.from({ length: looks }, (_, i) => employeeFor('press-' + (i + 1)));
 
 test('each face has a distinct first name and returning names use varied surnames', () => {
   const names = [...residents, ...employees].map((actor) => actor.name.split(' ')[0]);
@@ -82,34 +88,48 @@ function checkEyes(mesh, label) {
     }
 }
 
-test('every employee and villager can wear each uniform with visible eyes and a working rig', () => {
+test('villagers and every employee uniform have visible eyes and a working rig', () => {
   const scene = new T.Scene();
+  const cut = wardrobe(scene, {});
   for (const actor of [...residents, ...employees]) {
-    for (const role of residents.includes(actor) ? ['', ...shops] : shops) {
-      const model = fitting(scene, {}, actor, role);
+    for (const role of actor.variant == null ? [''] : shops) {
+      const model = role
+        ? cut(role, employeeFor(role + '-' + (actor.variant + 1)))
+        : person(scene, actor.id, {}, actor);
+      model.retain?.();
       const { root, who } = model;
       const mesh = root.getObjectByProperty('isSkinnedMesh', true);
       const { position, fiber } = mesh.geometry.attributes;
       const label = actor.name + ' ' + (role || 'everyday');
       assert.equal(who.name, actor.name);
-      if (actor.identity) {
+      if (role) {
+        const identity = { ...people[actor.face], ...appearance(actor.variant) };
         for (const key of ['skin', 'hair', 'scale', 'eyeHeight', 'eyeSpan', 'stride'])
-          assert.equal(who[key], actor.identity[key], label);
+          assert.equal(who[key], identity[key], label);
       }
       assert.ok(position.count < 65536, label);
       assert.ok(position.array.every(Number.isFinite) && fiber.array.every(Number.isFinite), label);
       checkEyes(mesh, label);
+      if (role) groundContact(root, who, model.limbs);
+      const animate = model.pose ?? performanceFor(who, mesh, model.limbs);
       for (const pose of [
         { walk: 1, stride: 1.3 },
         { wave: 1, attention: 1 },
       ]) {
-        model.pose(1.31, pose);
+        animate(1.31, pose);
         root.updateMatrixWorld(true);
         for (const bone of mesh.skeleton.bones)
           assert.ok(bone.matrixWorld.elements.every(Number.isFinite), label + ' ' + bone.name);
       }
-      model.dispose();
+      root.getObjectByName('Footfall').material.dispose();
+      if (role) model.release();
+      else {
+        root.removeFromParent();
+        mesh.geometry.dispose();
+        mesh.skeleton.dispose();
+      }
     }
   }
-  assert.equal(scene.children.length, 0);
+  assert.equal(scene.children.length, 1);
+  assert.equal(scene.children[0].children.length, 0);
 });

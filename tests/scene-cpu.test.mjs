@@ -1,10 +1,11 @@
+import { villageWith } from './villages.mjs';
 import { test, assert, mapThree, mockGL, canvasFor } from './fixtures.mjs';
 
 const hooks = mapThree();
 const T = await import('three');
 const { WebGLRenderer } = await import('../engine.js');
-const { buildTown } = await import('../atelier/workshops.js');
-const { newCompany, act, advance, catalog } = await import('../atelier/simulation.js');
+const { buildTown } = await import('../game/town.js');
+const { act, advance } = await import('../game/economy.js');
 hooks.deregister();
 
 test('samplers, winding and face marks track each draw across shared uniforms and a second pass', () => {
@@ -97,7 +98,7 @@ test('samplers, winding and face marks track each draw across shared uniforms an
 test('visible world transforms agree with a full refresh after a hire, move preview and landing', () => {
   const time = { value: 0 };
   const town = buildTown({ time, sun: { value: new T.Vector2(-0.18, -0.74) } });
-  const state = newCompany(0);
+  const state = villageWith(undefined, { staffed: false });
   const renderer = {
     autoClear: true,
     getClearAlpha() {
@@ -120,14 +121,12 @@ test('visible world transforms agree with a full refresh after a hire, move prev
     time.value = i / 60;
     advance(state, Math.round(time.value * 1000));
     if (i === 3) {
-      state.coins = 4000;
-      assert(act(state, 'place', 'works', catalog.works.plot));
-      for (const name of ['works', 'press', 'drill']) assert(act(state, 'hire', name));
+      for (const name of ['pizza-3', 'press-1', 'market-5']) assert(act(state, 'hire', name));
     }
-    const preview = i === 4 ? { id: 'mine', plot: [-8, -8] } : null;
+    const preview = i === 4 ? { id: 'factory-6', kind: 'factory', plot: [0.5, 0.5] } : null;
     if (i === 5) {
-      assert(act(state, 'place', 'mine', [-16, -18]));
-      town.land('mine', time.value);
+      assert(act(state, 'place', 'factory-6', [0.5, 0.5]));
+      town.land('factory-6', time.value);
     }
     town.update(time.value, state, preview, true);
     assert(town.prepare(renderer, frustum));

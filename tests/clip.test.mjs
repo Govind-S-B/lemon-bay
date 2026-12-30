@@ -1,4 +1,4 @@
-import { test, assert, mapThree, mockGL, canvasFor } from './fixtures.mjs';
+import { test, assert, sceneryFixture, mapThree, mockGL, canvasFor } from './fixtures.mjs';
 
 const hooks = mapThree();
 const T = await import('three');
@@ -11,7 +11,6 @@ test('locked colour restores both old and new extents, including delayed shadows
     box,
     draw,
     clips;
-  const noop = () => {};
   const gl = mockGL({
     COLOR_BUFFER_BIT: 1,
     DEPTH_BUFFER_BIT: 2,
@@ -86,7 +85,7 @@ test('locked colour restores both old and new extents, including delayed shadows
       renderer,
       new T.Scene(),
       camera,
-      { water: new T.Group(), cull: noop, bedDepth: { crop: {} } },
+      sceneryFixture(T),
       markers,
       town,
     );

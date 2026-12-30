@@ -370,16 +370,7 @@ test('entering just before last call gives one bounded round even if the coach d
   assert.equal(future.sites[id].perks.rushHour.until, s.time + RUSH_TIME);
 });
 
-test('an isolated Rush Hour preview never changes the normal arrival ranges', async () => {
-  const { showcase } = await import('../atelier/showcase.js');
-  const pre = showcase('rush', 1, new URLSearchParams('trip=arrive'));
-  assert.equal(offer(pre.state), null);
-  const { state, canSave } = showcase('rush', 1, new URLSearchParams('shop=factory&manual'));
-  assert.equal(canSave(), false);
-  const selected = offer(state);
-  assert.equal(state.sites[selected].kind, 'factory');
-  assert.equal(state.sites[selected].auto, false);
-  assert.equal(Object.values(state.sites).filter((s) => s.auto).length, 6);
+test('the first coach is scheduled three to five minutes after opening a stand', () => {
   const normal = newCompany(13000);
   act(normal, 'build', 'press', [0.5, 0.5], plain);
   assert.ok(normal.rush.first >= normal.time + 180000 && normal.rush.first < normal.time + 300000);

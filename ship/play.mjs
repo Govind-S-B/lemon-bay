@@ -10,9 +10,7 @@ const types = {
   '.css': 'text/css',
   '.html': 'text/html',
   '.svg': 'image/svg+xml',
-  '.webp': 'image/webp',
   '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf',
   '.txt': 'text/plain',
   '.LICENSE': 'text/plain',
 };
@@ -32,7 +30,6 @@ for (const entry of readdirSync(root, { recursive: true, withFileTypes: true }))
 const port = Number(process.argv[2] ?? 4175);
 createServer((req, res) => {
   let path = req.url.split('?', 1)[0];
-  if (path === '/atelier') return res.writeHead(302, { Location: '/atelier/' + req.url.slice(8) }).end();
   if (path.endsWith('/')) path += 'index.html';
   const item = files.get(path);
   if (!item) return res.writeHead(404).end();

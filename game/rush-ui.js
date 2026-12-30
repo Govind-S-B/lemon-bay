@@ -1,5 +1,5 @@
 import { icon } from './art.js';
-import { combos, tillFull } from './economy.js';
+import { tillFull } from './economy.js';
 import { offer, visitAge, OPEN, LAST_CALL, RUSH_TIME, RUSH_FACTOR } from './rush.js';
 
 // Reuse the cream collection pointer, but give the clock a red enamel
@@ -52,7 +52,7 @@ export function clockPosition({ width, height, buttons }, x, y, size, side, boos
   return { x: center, y: pinY, shift: side ? middle - x - half - 3 : 0 };
 }
 
-export function rushPins(hud, panel, state, numeric) {
+export function rushPins(hud, panel, state) {
   hud.insertAdjacentHTML(
     'beforeend',
     `
@@ -66,14 +66,14 @@ export function rushPins(hud, panel, state, numeric) {
   const pin = hud.querySelector('#rush-pin'),
     guide = hud.querySelector('#rush-guide');
   const markers = new Map();
-  let phase, id, name, revision, wasHidden, wasFollowing, hadIcons, lastSites;
+  let phase, id, name, revision, wasHidden, wasFollowing, lastSites;
   let loaded, bounds;
   const load = () =>
     (loaded ??= import('./arcade/play.js').catch((e) => {
       loaded = null;
       throw e;
     }));
-  function sync(project, blocked, following, view, zoom, dirty, coinScale, showIcons = true) {
+  function sync(project, blocked, following, view, zoom, dirty, coinScale) {
     const r = state.rush;
     if (!r && !phase && !markers.size) return false;
     const age = visitAge(state);
@@ -154,11 +154,9 @@ export function rushPins(hud, panel, state, numeric) {
       !dirty &&
       revision === view &&
       hidden === wasHidden &&
-      following === wasFollowing &&
-      showIcons === hadIcons
+      following === wasFollowing
     )
       return false;
-    hadIcons = showIcons;
     wasHidden = hidden;
     wasFollowing = following;
     revision = view;
@@ -170,7 +168,7 @@ export function rushPins(hud, panel, state, numeric) {
       bounds = {
         width: innerWidth,
         height: innerHeight,
-        buttons: Array.from(hud.querySelectorAll('.corner, #leave-preview, .toolbelt'), (el) =>
+        buttons: Array.from(hud.querySelectorAll('.corner, .toolbelt'), (el) =>
           el.getBoundingClientRect(),
         ).filter((box) => box.width),
       };
@@ -183,12 +181,7 @@ export function rushPins(hud, panel, state, numeric) {
       if (!hidden && !following) {
         const [x, y] = project(key);
         const size = Math.min(1.1, Math.max(0.88, innerHeight / (zoom * 61)));
-        const badges = Math.max(0.55, Math.min(1, innerHeight / (zoom * 44)));
-        const side = tillFull(site)
-          ? 40 * coinScale
-          : showIcons && (site.perks.legendary || combos(state).get(key)?.active)
-            ? (numeric ? 50 : 22) * badges
-            : 0;
+        const side = tillFull(site) ? 40 * coinScale : 0;
         const position = clockPosition(bounds, x, y, size, side, boost);
         if (position) {
           marker.shift = position.shift;

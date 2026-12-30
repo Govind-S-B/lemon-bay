@@ -1,8 +1,6 @@
-import { group, batch } from './kit.js';
+import { group } from './kit.js';
 import { copyFigure } from '../actors/pose.js';
-import { employeeScale, standShift } from '../actors/work.js';
 import { lemonadeShift } from '../actors/lemonade.js';
-import { order } from './orders.js';
 import { groundContact } from '../actors/feet.js';
 import { rig } from '../actors/surface.js';
 import { carveFace } from '../actors/faces.js';
@@ -14,19 +12,18 @@ import { outfit } from '../actors/clothes.js';
 import { headwear, uniform } from '../actors/uniform.js';
 import { people } from '../actors/cast.js';
 import { performanceFor } from '../actors/movement.js';
-import { deliveryProp } from './carry.js';
 
 import { marketShift } from '../actors/market.js';
 import { newsShift } from '../actors/news.js';
 import { factoryShift } from '../actors/factory.js';
-import { duty } from '../actors/duty.js';
+import { duty, employeeScale } from '../actors/duty.js';
 import { coffeeShift } from '../actors/coffee.js';
 import { pizzaShift } from '../actors/pizza.js';
 import { towerShift } from '../actors/tower.js';
 import { takings } from './purse.js';
 
 const shifts = {
-  press: standShift,
+  press: lemonadeShift,
   factory: factoryShift,
   news: newsShift,
   market: marketShift,
@@ -58,20 +55,16 @@ export function person(parent, id, material, profile) {
   }
   outfit(r, who, { hips, chest, head, flap, drape });
   const mesh = r.finish(who.name + ' • skin');
-  const torso = r.bones[chest];
   if (who.role) {
     // These procedural uniforms have their own topology. Reserve a
     // character slot beyond the seven precomputed vertex studies.
     mesh.geometry.userData.skySlot = 16;
     return { root, limbs, who };
   }
-  const goods = deliveryProp(torso, id);
-  const delivery = torso.getObjectByName('Delivery');
-  batch(delivery, material);
   groundContact(root, who, limbs);
-  const pose = performanceFor(who, mesh, limbs, goods);
+  const pose = performanceFor(who, mesh, limbs);
   pose(0);
-  return { root, pose, delivery, limbs, who };
+  return { root, pose, limbs, who };
 }
 
 // Each cut has its own silhouette and fitted clothes. Build the rig once
@@ -112,12 +105,10 @@ export function attendant(shop, source, kind, sequence) {
   groundContact(root, source.who, limbs, source.root.parent);
   root.scale.multiplyScalar(employeeScale / shop.scale.x);
   const options = { kind, sequence, shop, root, limbs, who: source.who, scale: root.scale.x };
-  const counter = shop.userData.juiceBar;
-  const job = counter ? lemonadeShift(options) : shifts[kind](options);
+  const job = shifts[kind](options);
   const body = root.getObjectByName('Spine');
   const purse = takings(body, limbs, mesh.material);
-  const goods = !counter && kind === 'press' ? order(body, mesh.material) : null;
-  const pose = performanceFor(source.who, mesh, limbs, goods);
+  const pose = performanceFor(source.who, mesh, limbs);
   const round = duty(options, job);
   let step;
   function move(t, active, plan) {

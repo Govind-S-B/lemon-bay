@@ -1,6 +1,7 @@
 import { hash, mix, random, smooth, TAU, clamp } from '../../scenery/core.js';
 import { pulse, ramp, turn } from './steps.js';
-import { employeeScale } from './work.js';
+
+export const employeeScale = 0.898;
 
 // Wait for a free-handed boundary between orders. The real ledger uses
 // wall-clock time, regardless of the length or availability of a footpath.

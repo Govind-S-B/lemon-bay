@@ -23,8 +23,7 @@ const root = realpathSync(src),
 if (existsSync(dir)) throw Error('Choose a new output directory. Already exists: ' + dir);
 const posix = (p) => p.split(sep).join('/');
 const read = (p) => readFileSync(join(root, p));
-const pages = ['index.html', 'atelier/index.html', 'atelier/wardrobe.html'];
-const home = read(pages[0]).toString();
+const home = read('index.html').toString();
 const map = home.match(/<script type="importmap">([\s\S]*?)<\/script>/);
 const alias = map ? JSON.parse(map[1]).imports : {};
 
@@ -43,7 +42,7 @@ if (args.includes('--mangle')) {
   // tokens, component selectors, built-ins and all untouched snippets.
   const fixed = ['main distance noise gl_Position gl_FragColor'];
   const blocks = [];
-  for (const file of globSync(['game/**/*.js', 'scenery/**/*.js', 'atelier/meadow/**/*.js', 'engine.js'], {
+  for (const file of globSync(['game/**/*.js', 'scenery/**/*.js', 'engine.js'], {
     cwd: root,
   }).sort()) {
     const code = read(file).toString();
@@ -443,14 +442,7 @@ const { outputFiles, metafile } = await build({
   outdir: dir,
   outbase: root,
   alias,
-  entryPoints: [
-    'main.js',
-    'atelier/gallery.js',
-    'atelier/wardrobe.js',
-    'styles.css',
-    'atelier/gallery.css',
-    'atelier/wardrobe.css',
-  ],
+  entryPoints: ['main.js', 'styles.css'],
   // Only shorten explicitly reviewed renderer and game members. A single
   // build keeps references consistent across chunks. Browser APIs, shader
   // bindings and persisted company fields retain their names.
@@ -478,26 +470,15 @@ const { outputFiles, metafile } = await build({
     {
       name: 'village',
       setup(ctx) {
-        // The game and gallery need the renderer and scenery. Mark those
-        // imports as shared with the lazy mix too, so esbuild can place all
-        // common code in one chunk, leaving alternate models out of main.
         if (args.includes('--webgl-enums')) {
           ctx.onLoad({ filter: /[/\\]engine\.js$/ }, ({ path }) => ({
             contents: enumReads(readFileSync(path, 'utf8')),
           }));
         }
-        const shared = ['scenery/render.js', 'scenery/index.js', 'engine.js']
-          .filter((file) => existsSync(join(root, file)))
-          .map((file) => "import '../" + file + "';")
-          .join('');
-        ctx.onLoad({ filter: /[/\\]atelier[/\\]sets\.js$/ }, ({ path }) => ({
-          contents: readFileSync(path, 'utf8') + '\n' + shared,
-        }));
-
         ctx.onResolve({ filter: /.*/ }, (arg) =>
           arg.kind === 'url-token' ? { path: arg.path, external: true } : null,
         );
-        ctx.onLoad({ filter: /[/\\](game|scenery|meadow)[/\\].*\.js$/ }, ({ path }) => shaders(path));
+        ctx.onLoad({ filter: /[/\\](game|scenery)[/\\].*\.js$/ }, ({ path }) => shaders(path));
       },
     },
   ],
@@ -509,8 +490,7 @@ const outputs = new Map(
     data,
   ]),
 );
-// Only this game's private UI variables occur in styles.css. The gallery's
-// runtime CSS properties and all DOM selectors keep their original names.
+// Shorten only private UI variables. DOM selectors keep their original names.
 function hudStyle(code) {
   const vars = [...new Set(code.match(/--[a-z-]+/g))];
   if (vars.length > 26 || vars.some((v) => v.length < 4)) return code;
@@ -563,8 +543,7 @@ for (const f of outputFiles) {
   );
 }
 
-// Give the browser the static shared chunks immediately. No design
-// preview or alternate village is needed on the normal game path.
+// Preload the game modules while leaving optional diagnostics lazy.
 function closure(file, seen = new Set()) {
   if (file && !seen.has(file)) {
     seen.add(file);
@@ -572,10 +551,9 @@ function closure(file, seen = new Set()) {
   }
   return seen;
 }
-for (const page of pages) {
-  let html = read(page)
-    .toString()
-    .replace(/<script type="importmap">[\s\S]*?<\/script>/, '');
+{
+  const page = 'index.html';
+  let html = home.replace(/<script type="importmap">[\s\S]*?<\/script>/, '');
   const deps = [];
   for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
     const p = posix(join(dirname(page), url.split(/[?#]/)[0]));
@@ -626,13 +604,13 @@ mkdirSync(dirname(dir), { recursive: true });
 mkdirSync(dir);
 const sizes = {};
 for (const [file, data] of files) {
-  const binary = /\.(woff2|webp)$/.test(file);
+  const binary = file.endsWith('.woff2');
   const br = binary
     ? data
     : brotliCompressSync(data, {
         params: {
           [z.BROTLI_PARAM_QUALITY]: fast ? 5 : 11,
-          [z.BROTLI_PARAM_MODE]: /\.ttf$/.test(file) ? z.BROTLI_MODE_FONT : z.BROTLI_MODE_TEXT,
+          [z.BROTLI_PARAM_MODE]: z.BROTLI_MODE_TEXT,
         },
       });
   const dest = join(dir, file + (plain || binary ? '' : '.br'));
@@ -643,9 +621,7 @@ for (const [file, data] of files) {
 
 console.table(sizes);
 for (const [label, paths] of [
-  ['Default village', closure(pages[0])],
-  ['Gallery', closure(pages[1])],
-  ['Fitting room', closure(pages[2])],
+  ['Glade', closure('index.html')],
   ['Complete site', files.keys()],
 ]) {
   const names = [...paths];

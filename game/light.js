@@ -2,7 +2,6 @@ import * as T from 'three';
 import { visibleMeshes } from '../scenery/core.js';
 import { groundDecal } from './objects/kit.js';
 import { finishes } from './objects/timberline.js';
-import { wash } from './objects/fresco.js';
 import { skylight, shelter, skyVertex } from './skylight.js';
 
 // Both projections store one byte of height. The largest byte is the nearest
@@ -123,7 +122,6 @@ const enamel =
   #endif
   const vec3 eye=vec3(.4676,.7501,.4676);
 
-  ${wash}
   ${finishes}
   // A pair of vertical ink marks, drawn directly on the curved cheek
   // surface. Keep them legible when an entire face is only a few pixels.
@@ -172,7 +170,6 @@ const enamel =
     vec3 base=C.rgb;
     float metal=step(1.5,type)*(1.-step(3.5,type));
     float gold=step(2.5,type)*(1.-step(3.5,type));
-    float glass=step(3.5,type)*(1.-step(4.5,type));
     float dapple=dot(fleck,vec4(.013,.024,.039,.037));
     if(type>.5 && type<1.5){
       // Long irregular strokes. The slow warp curls the grain round a
@@ -199,7 +196,7 @@ const enamel =
       dapple+=.182*chip.a+.096*chip.b+.069*chip.g+.056*film.b+.027*film.r;
       base+=vec3(.035,.019,-.024)*chip.a;
     }else if(skin||head)dapple=0.;
-    base*=1.+dapple*(1.-.66*metal-.84*glass);
+    base*=1.+dapple*(1.-.66*metal);
 
     float lit=1.-shade;
     float rim=1.-clamp(dot(eye,n),0.,1.);
@@ -214,8 +211,8 @@ const enamel =
     color+=vec3(.042,.056,.097)*pow(rim,3.)*(.26+.74*sky)*(1.-cover);
     float h=max(0.,dot(n,normalize(eye+l)));
     float hot=max(0.,dot(n,normalize(vec3(.86,.78,.6))));
-    color+=(.024+.197*metal+.219*glass)*pow(h,17.)*(.17+.83*lit);
-    color+=(.016+.213*metal+.284*glass)*pow(hot,55.)*(1.-cover);
+    color+=(.024+.197*metal)*pow(h,17.)*(.17+.83*lit);
+    color+=(.016+.213*metal)*pow(hot,55.)*(1.-cover);
     color+=metal*vec3(.114,.101,.104)*smoothstep(.446,.8,n.y)*(1.-cover);
     if(gold>.5){
       vec3 k=vec3(.812,.719,.568);
@@ -224,9 +221,8 @@ const enamel =
       color+=vec3(.078,.034,.0)*(1.-n.y*.42);
       color=min(color,k)+limit*(1.-exp(-max(vec3(0.),color-k)/limit));
     }
-    if(glass>.5)color+=vec3(.17,.13,.15)*rim+vec3(.11,.092,.08)*max(n.y,0.);
-    if(type>4.5 && type<6.5){
-      float flash=type>5.5?pow(.5+.5*cos(time*5.+sin(time*11.)),6.):.56+.18*sin(time*7.)+.1*sin(time*15.);
+    if(type>4.5 && type<5.5){
+      float flash=.56+.18*sin(time*7.)+.1*sin(time*15.);
       color=mix(base*.67,base,flash*.59+.41)+vec3(.14,.14,.07)*flash;
     }
     if(!actor && type<1.5)color+=base*vec3(.142,.132,.117)*max(n.x,0.);
@@ -293,7 +289,6 @@ const enamel =
       if(!portrait)fabric*=.753+.247*smoothstep(-.02,.252,P.y);
       color=fabric;
     }
-    if(type>15.5&&type<24.5)color=fresco(C.rgb,n,type,cover,shade);
     if(type>24.5){
       // The horizon atlas already occludes vertical cladding under its own eaves.
       // Use the ground shadow map primarily on the exposed pitches.

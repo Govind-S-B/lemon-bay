@@ -36,13 +36,13 @@ const trades = {
     [0x396572,0x1f434f,0xe69e34,0x363c48],
     [0x65516a,0x433446,0x4e7fa1,0x4f3e4e]],
 };
-export function uniform(role, variant, identity = appearance(variant)) {
+export function uniform(role, variant) {
   const colour = Math.floor(variant / 4) % 3;
   const [pattern, band, ...dyes] = trades[role];
   const [shirt, apron, scarf, cap] = dyes[(variant + colour) % 3];
   const coat = role === 'tower' || role === 'news' ? apron : shirt;
   return {
-    ...identity,
+    ...appearance(variant),
     role,
     pattern,
     cap,

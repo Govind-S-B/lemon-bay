@@ -2,12 +2,12 @@ import { test, assert, mapThree } from './fixtures.mjs';
 import { act, advance, newCompany, LIMIT } from '../game/economy.js';
 import { BAYS, PARK, OPEN, LAST_CALL, DEPART, GONE, offer, visitWait } from '../game/rush.js';
 import { streets } from '../game/routes.js';
-import { showcase } from '../atelier/showcase.js';
+import { coachVillage } from './villages.mjs';
 
 const hooks = mapThree();
 const T = await import('three');
 const { coachRoad } = await import('../scenery/road.js');
-const { landscape } = await import('../scenery/ground.js');
+const { landscape } = await import('../scenery/meadow/land.js');
 const { meadow, sod } = await import('../scenery/plants.js');
 const { trail } = await import('../scenery/stone.js');
 const { settings } = await import('../scenery/settings.js');
@@ -19,7 +19,7 @@ hooks.deregister();
 const road = coachRoad(settings.trail);
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, a + ' vs ' + b);
 
-const land = landscape(settings);
+const land = landscape();
 const wall = [];
 trail(
   new T.Group(),
@@ -303,7 +303,7 @@ test('the first visit creates four reusable rigs, unloads three guests and leave
 
 for (const [index, bay] of road.bays.entries())
   test(bay.name + ' arrival keeps people clear of the seven shops', () => {
-    const { state } = showcase('rush', 1, new URLSearchParams('shop=coffee&trip=arrive&bay=' + bay.name));
+    const state = coachVillage(index);
     assert.equal(state.rush.bay, index);
     const at = state.time,
       plan = streets(state);

@@ -1,3 +1,4 @@
+import { villageWith } from './villages.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
@@ -11,7 +12,7 @@ const T = await import('three');
 const { WebGLRenderer } = await import('../engine.js');
 const { lanes } = await import('../game/lanes.js');
 const { streets } = await import('../game/routes.js');
-const { newCompany, catalog, ids } = await import('../atelier/simulation.js');
+const { newCompany, ids } = await import('../game/economy.js');
 const { plot } = await import('../game/objects/details.js');
 const { batch } = await import('../game/objects/kit.js');
 hooks.deregister();
@@ -57,24 +58,17 @@ test('paving retains every visible stone in the original index order at every ba
   const camera = new T.OrthographicCamera(-32, 32, 24, -24, 0.1, 260);
   const vp = new T.Matrix4(),
     cuts = new T.Frustum();
-  const state = newCompany(0);
-  for (const layout of ['starter', 'full', 'wide', 'small']) {
-    if (layout === 'full') state.sites.works.plot = [...catalog.works.plot];
-    if (layout === 'wide') {
-      for (const [k, id] of ids.entries())
-        state.sites[id].plot = [
-          [-19.5, -19.5],
-          [-19, 19],
-          [19.5, -19.5],
-          [19, 19],
-          [0, 0],
-        ][k];
-    }
-    if (layout === 'small') {
-      state.sites.vault.plot = [0, 0];
-      state.sites.press.plot = [4.5, 0.5];
-      for (const id of ['works', 'mine', 'drill']) state.sites[id].plot = null;
-    }
+  for (const state of [
+    newCompany(0),
+    villageWith(),
+    villageWith([
+      ['press', -19.5, -19.5],
+      ['pizza', -19, 19],
+      ['market', 19, 19],
+      ['news', 19.5, -19.5],
+    ], { vault: [0, 0] }),
+    villageWith([['press', 4.5, 0.5]], { vault: [0, 0] }),
+  ]) {
     const stones = draw(streets(state));
     const mesh = stones.children[0],
       g = mesh.geometry;
@@ -175,7 +169,7 @@ test('flower and grass bounds retain packed points, original LOD and every inter
   const pitch = (48.6 * Math.PI) / 180,
     off = 130 * Math.cos(pitch) * Math.SQRT1_2;
   const material = new T.ShaderMaterial();
-  for (let k = 0; k < 5; k++) {
+  for (let k = 0; k < ids.length; k++) {
     const { renderer, draws } = fixture();
     const group = new T.Group();
     plot(group, 317 + 424 * k, {});

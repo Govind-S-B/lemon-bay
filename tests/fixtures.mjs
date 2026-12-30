@@ -28,3 +28,10 @@ export function mockGL(methods, fallback) {
 export function canvasFor(gl, size) {
   return { ...size, getContext: () => gl, addEventListener() {} };
 }
+
+// Isolate the cache and pan tests from the cost of generating the meadow.
+export function sceneryFixture(T, moving = false) {
+  const motion = { patches: [], cull() {} };
+  if (moving) motion.patches.push([-400, 400, -400, 400, 0, 1]);
+  return { air: new T.Group(), motion, cull() {} };
+}

@@ -24,16 +24,6 @@ const puff = `
     float a=opacity*(1.-smoothstep(-.12,.145,d));
     gl_FragColor=vec4(mix(vec3(.654,.612,.589),vec3(1.,.96,.843),.5+.57*st.y),a);
   }`;
-const glint = `
-  varying vec2 st;
-  uniform float opacity;
-  uniform vec3 tint;
-  void main(){
-    float d=length(st);
-    float halo=1.-smoothstep(.0,1.,d);
-    float star=pow(abs(st.x),.47)+pow(abs(st.y),.47);
-    gl_FragColor=vec4(tint,(halo*halo*.31+1.-smoothstep(.8,1.,star))*opacity);
-  }`;
 const light = `
   varying vec2 st;
   uniform float opacity;
@@ -106,14 +96,4 @@ export function glow(parent, x, y, z, size, color = vec(1, 0.49, 0.025)) {
   p.position.set(x, y, z);
   p.scale.setScalar(size);
   return (intensity) => (p.material.uniforms.opacity.value = intensity);
-}
-export function gleam(parent, x, y, z, size, offset = 0, color = vec(1, 0.904, 0.534)) {
-  const p = sprite(parent, glint, color);
-  p.position.set(x, y, z);
-  return (t) => {
-    const h = Math.max(0, Math.sin(TAU * ((0.276 * t + offset) % 1))) ** 8;
-    p.visible = h > 0.004;
-    p.scale.setScalar(size * (0.27 + 0.73 * h));
-    p.material.uniforms.opacity.value = h * 0.94;
-  };
 }

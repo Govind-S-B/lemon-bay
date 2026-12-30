@@ -1,10 +1,11 @@
+import { villageWith } from './villages.mjs';
 import { test, assert, mapThree, mockGL, canvasFor } from './fixtures.mjs';
 
 const hooks = mapThree();
 const T = await import('three');
-const { buildTown } = await import('../atelier/workshops.js');
+const { buildTown } = await import('../game/town.js');
 const { roofHeight, roofOpacity } = await import('../game/sight.js');
-const { newCompany, act, catalog } = await import('../atelier/simulation.js');
+const { newCompany, act, starterLot } = await import('../game/economy.js');
 const { WebGLRenderer } = await import('../engine.js');
 hooks.deregister();
 
@@ -33,7 +34,7 @@ const ray = (v, near, far) =>
 
 test('uploaded workshops retain exact triangles, roof profiles and resident occlusion', () => {
   const town = buildTown({});
-  town.update(0, newCompany(0));
+  town.update(0, villageWith());
   town.scene.updateMatrixWorld();
   const models = [...Object.values(town.models).map(({ root }) => root), town.lot];
   const meshes = [],
@@ -109,8 +110,8 @@ test('late road uploads release their CPU copies and a reset revives the sign ex
   const r = renderer();
   r.seal(town.scene);
   const s = newCompany(0);
-  assert.ok(act(s, 'place', 'works', catalog.works.plot));
-  const sign = ray(new T.Vector3(-8, 1, -8));
+  const plot = starterLot(s);
+  const sign = ray(new T.Vector3(plot[0], 1, plot[1]));
   function place(expected) {
     town.update(++time.value, s, null, true);
     assert.equal(town.prepare(r, { intersectsSphere: () => false }), false);
@@ -122,17 +123,19 @@ test('late road uploads release their CPU copies and a reset revives the sign ex
     assert.equal(mesh.geometry.attributes.position.array, null);
     assert.equal(town.hit(sign), expected);
   }
-  place('works');
-  assert.ok(act(s, 'pack', 'works'));
+  const first = act(s, 'build', 'press', plot);
+  place(first);
+  assert.ok(act(s, 'place', first, [8.5, 8.5]));
   place(undefined);
-  Object.assign(s, newCompany(0));
+  assert.ok(act(s, 'demolish', first));
   place('lot');
   const original = town.lot.children.slice();
   assert.ok(original.length);
   for (let i = 0; i < 3; i++) {
-    assert.ok(act(s, 'place', 'mine', catalog.works.plot));
-    place('mine');
-    assert.ok(act(s, 'pack', 'mine'));
+    const id = act(s, 'build', 'press', plot);
+    assert.ok(id);
+    place(id);
+    assert.ok(act(s, 'demolish', id));
     place('lot');
     assert.deepEqual(town.lot.children, original);
   }

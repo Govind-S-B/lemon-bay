@@ -1,11 +1,9 @@
 import { catalog, LIMIT, starterLot } from './economy.js';
-
 import { population } from './actors/neighbours.js';
 
 // Footprints are measured from the centre of each plot. A doorstep is a
 // preferred direction, never a condition for being allowed to build there.
 // Across the lane from each product, in multiples of the half-plot.
-// The press serves the +X side. The oven, mill and farm cart load on +Z.
 const doors = {
   press: [1.4, -0.117],
   news: [-0.18, 1.4],
@@ -14,11 +12,8 @@ const doors = {
   market: [-0.513, 1.4],
   factory: [0.361, 1.3],
   tower: [1.3, -0.1],
-  mine: [0.361, 1.1],
-  drill: [-0.513, 1.4],
-  works: [0.242, 1.3],
 };
-const desk = { mine: [-0.776, 1.331], press: [0.219, 1.351], drill: [1.323, -0.675], works: [1.367, 0.239] };
+const hallStops = [[-0.776, 1.331], [0.219, 1.351], [1.367, 1.351], [1.367, 0.239], [1.323, -0.675]];
 const verge = LIMIT + 1.28;
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const between = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
@@ -26,8 +21,8 @@ const translated = (p, d, x = 1) => [p[0] + x * d[0], p[1] + x * d[1]];
 export function layoutKey(state) {
   let key = '';
   for (const id in state.sites) {
-    const { plot, owned } = state.sites[id];
-    key += id + (plot ? ':' + plot[0] + ',' + plot[1] : owned ? '-' : '?') + '|';
+    const { plot } = state.sites[id];
+    key += id + (plot ? ':' + plot[0] + ',' + plot[1] : '?') + '|';
   }
   return key;
 }
@@ -112,7 +107,7 @@ function navigation(plots, margin) {
     return chain.reverse();
   }
 
-  function landing(place, preferred, busy, reachable) {
+  function landing(place, preferred, busy, reachable = () => true) {
     const { center, half } = place;
     const ideal = translated(center, preferred, half);
     const opts = [ideal];
@@ -212,69 +207,28 @@ export function walkPath(points) {
 }
 
 export function streets(state, atWindow = new Map()) {
-  const plots = {},
-    { exhibit } = state;
+  const plots = {};
   for (const [id, site] of Object.entries(state.sites)) {
     const { plot: center, kind } = site;
-    const spec = exhibit ? exhibit[id] : catalog[kind];
+    const spec = catalog[kind];
     if (center) plots[id] = { center, half: spec.size * 0.5 };
   }
-  let lot = null;
-  if (exhibit) {
-    const p = exhibit.works.plot;
-    if (
-      !state.sites.works.owned &&
-      !Object.values(plots).some(({ center, half }) => p.every((v, i) => Math.abs(v - center[i]) < half + 2))
-    )
-      lot = p;
-  } else lot = starterLot(state);
+  const lot = starterLot(state);
   if (lot) plots.lot = { center: lot, half: 1.087 };
   const boxes = Object.values(plots);
   const nav = navigation(boxes, 0.59),
     tight = navigation(boxes, 0.386);
   const footpath = navigation(boxes, 0.274);
-  const halls = [],
-    trails = [],
-    routes = {},
-    entrances = {};
+  const trails = [], routes = {}, entrances = {};
   // A hard-packed crescent leads around the hall, from its porch to the
   // treasury window. Give residents different destinations along it.
   const reserved = [];
-  // An otherwise safe doorstep may be inside a sealed courtyard.
-  // All accessible stops share the component connected to the field edge.
-  const accessible = (p) => !exhibit || !!tight.connect(p, [verge, verge]);
-  const dock = (building, wish) => {
-    const p =
-      nav.landing(building, wish, reserved, accessible) ||
-      tight.landing(building, wish, reserved, accessible);
-    if (p) {
-      reserved.push(p);
-      return p;
-    }
-    // Shops in an enclosed block can still operate without a footpath.
-    if (!exhibit) return;
-    // If all four walls are flush with neighbours, deliveries meet at the
-    // nearest accessible corner of the block of touching buildings.
-    const ideal = translated(building.center, wish, building.half);
-    const candidates = [];
-    for (const box of boxes) {
-      const delta = [ideal[0] - box.center[0], ideal[1] - box.center[1]];
-      const k = Math.max(Math.abs(delta[0]), Math.abs(delta[1]), 0.01);
-      const c = tight.landing(
-        box,
-        delta.map((x) => (1.26 * x) / k),
-        reserved,
-        accessible,
-      );
-      if (c) candidates.push(c);
-    }
-    const alternate = candidates.sort((a, b) => dist(ideal, a) - dist(ideal, b))[0];
-    if (alternate) reserved.push(alternate);
-    return alternate;
-  };
-  for (const id of ['mine', 'press', 'corner', 'works', 'drill']) {
-    halls.push(dock(plots.vault, id === 'corner' ? [1.367, 1.351] : desk[id]));
+  function dock(building, wish) {
+    const p = nav.landing(building, wish, reserved) || tight.landing(building, wish, reserved);
+    if (p) reserved.push(p);
+    return p;
   }
+  const halls = hallStops.map((wish) => dock(plots.vault, wish));
   function route(a, b, bend) {
     if (!a || !b) return;
     const space = nav.safe(a) && nav.safe(b) ? nav : tight;
@@ -282,42 +236,22 @@ export function streets(state, atWindow = new Map()) {
     if (!path) return;
     return walkPath(space.contour(path, bend));
   }
-  const promenade = [];
   for (let i = 0; i < 4; i++) {
     const arc = route(halls[i], halls[i + 1], 0.106);
     if (arc) {
-      promenade[i] = arc;
       trails.push({ line: arc, width: 0.905 });
     }
   }
-  const index = { mine: 0, press: 1, works: 3, drill: 4 };
   const neighbours = halls.filter(Boolean);
   const shops = Object.keys(plots).filter((id) => id !== 'vault' && id !== 'lot');
-  if (!exhibit)
-    shops.sort(
-      (a, b) => dist(plots[a].center, plots.vault.center) - dist(plots[b].center, plots.vault.center),
-    );
+  shops.sort((a, b) => dist(plots[a].center, plots.vault.center) - dist(plots[b].center, plots.vault.center));
   for (const id of shops) {
-    const kind = state.sites[id].kind || id;
-    const start = dock(plots[id], doors[kind] || [0.18, 1.32]);
+    const start = dock(plots[id], doors[state.sites[id].kind]);
     if (!start) continue;
-    // A flush row can push the hall's front stop behind the whole row.
-    // If the oven looks straight onto the open corner, hand over there.
-    const counter = halls[index[id]];
-    const corner = halls[2];
-    // In an expanding village, meet the nearest lane instead of drawing
-    // a separate path to Town Hall through every intervening block.
-    const end = !exhibit
-      ? neighbours.reduce((best, p) => (!best || dist(start, p) < dist(start, best) ? p : best), null)
-      : id === 'works' &&
-          start &&
-          corner &&
-          nav.clear(start, corner) &&
-          (!counter || !nav.clear(start, counter))
-        ? corner
-        : counter;
-    const road = route(start, end, id === 'mine' ? -0.683 : 0.588);
-    if (!exhibit) neighbours.push(start);
+    // Join the nearest lane as the village expands.
+    const end = neighbours.reduce((best, p) => (!best || dist(start, p) < dist(start, best) ? p : best), null);
+    const road = route(start, end, 0.588);
+    neighbours.push(start);
     if (!road) continue;
     routes[id] = road;
     entrances[id] = start;
@@ -331,7 +265,7 @@ export function streets(state, atWindow = new Map()) {
         trails.push({ line: walkPath([p, q]), width: 0.565 });
     };
     apron(start, plots[id]);
-    if (exhibit || halls.includes(end)) apron(end, plots.vault);
+    if (halls.includes(end)) apron(end, plots.vault);
   }
 
   // Strollers cross the grass between lanes and the square. These quieter
@@ -438,34 +372,7 @@ export function streets(state, atWindow = new Map()) {
     });
     return { walks, entry, stops: lanes.concat(square) };
   }
-  const { walks: visits, entry, stops } = exhibit
-    ? {
-        walks: [
-          visit(
-            at('mine', [1.53, 0.311], 'nod'),
-            at('vault', [0.182, 1.46], 'look'),
-            at('works', [-0.428, 1.347], 'clap'),
-            at('vault', [1.47, -0.857], 'look'),
-            at('drill', [-1.29, 0.039], 'nod'),
-            at('vault', [-1.48, -1.41], 'look'),
-          ),
-          visit(
-            at('vault', [-1.44, 0.614], 'look'),
-            at('press', [1.569, 0.584], 'nod'),
-            at(plots.works ? 'works' : 'lot', [0.794, 1.49], 'look'),
-            at('vault', [1.642, 0.318], 'wave'),
-          ),
-          visit(
-            at('drill', [1.58, -0.466], 'look'),
-            at('vault', [1.437, -0.703], 'nod'),
-            at('press', [1.422, -0.792], 'clap'),
-            at('vault', [0.591, 1.485], 'look'),
-            at('mine', [-0.386, 1.364], 'look'),
-            at('vault', [-0.098, -1.532], 'wave'),
-          ),
-        ],
-      }
-    : villageWalks();
+  const { walks: visits, entry, stops } = villageWalks();
   // Leave the shop on its own floor, step out on the public path,
   // then approach the coin window on the south face of Town Hall.
   // Only the first and last few steps can cross a plot boundary.
@@ -536,7 +443,6 @@ export function streets(state, atWindow = new Map()) {
     return footpath.connect(from, to)?.[1] ?? from;
   }
   return {
-    routes,
     trails,
     visits,
     stops,

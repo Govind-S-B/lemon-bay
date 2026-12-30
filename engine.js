@@ -160,7 +160,7 @@ export class WebGLRenderer {
     if (!gl) throw Error('WebGL2 required');
     this.domElement = canvas;
     // Static arrays are discarded after upload. The village can regenerate
-    // those buffers on the same canvas. The separate gallery uses its URL.
+    // those buffers on the same canvas when the context returns.
     canvas.addEventListener(
       'webglcontextlost',
       (e) => {

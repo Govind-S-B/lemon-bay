@@ -1,6 +1,5 @@
-import { liftBasket } from './carry.js';
-import { TAU, random, smooth, vec } from '../../scenery/core.js';
-import { group, joint, box, beam, rod, band, ball, LEAF } from './kit.js';
+import { TAU, random } from '../../scenery/core.js';
+import { group, joint, box, beam, rod, band, LEAF } from './kit.js';
 import { surface, sweep, rings } from './sculpt.js';
 import { boardWidth, workshop, flagstone, slot, panel } from './cladding.js';
 import { slab, ware } from './plaster.js';
@@ -147,165 +146,6 @@ function strawberry(parent, x, y, z, size, twist) {
   );
   fruit.rotation.z = -0.337 + twist * 0.089;
   fruit.rotation.x = 0.215;
-}
-
-// Three leaflets fan out of each stem. Darker old leaves turn outwards
-// while the smaller, newer rosettes hold their centre leaves up to the sun.
-function leaflet(p, color, length, lift, width, curl) {
-  surface(
-    p,
-    color,
-    4,
-    5,
-    (u, v) => {
-      const across = 2 * u - 1;
-      const tip = Math.sin(v * Math.PI) ** 0.69;
-      const w = (0.6 + 0.77 * v) * tip * width;
-      const y = lift * Math.sin(v * 2.244) + 0.026 * tip * Math.abs(across);
-      const value = 0.411 + 0.568 * Math.sin(v * 1.832) - 0.072 * Math.abs(across);
-      return [across * w + curl * v * v, y, v * length, [value, value, value]];
-    },
-    LEAF,
-    false,
-    true,
-  );
-}
-
-function rosette(tray, parent, x, z, rnd, index) {
-  const angle = rnd(0, TAU);
-  const leaves = group(tray, x, 0.158, z, angle);
-  const plant = group(parent, x, 0, z, angle);
-  const old = [0x345823, 0x3d6828, 0x2d5029, 0x436332];
-  const newLeaf = [0x689037, 0x548535, 0x497b2e, 0x729733];
-  for (let k = 0; k < 3; k++) {
-    const stem = group(leaves, 0, 0, 0, k * 2.094 + rnd(-0.237, 0.237));
-    const h = rnd(0.071, 0.148);
-    const length = rnd(0.218, 0.329);
-    for (const s of [-1, 0, 1]) {
-      const leaf = group(stem, 0, 0, 0, s * 0.661);
-      leaflet(
-        leaf,
-        old[(4 + k + s) % 4],
-        length - Math.abs(s) * 0.043,
-        h + (s ? 0 : 0.019),
-        rnd(0.078, 0.094),
-        s * 0.01,
-      );
-    }
-  }
-  for (const k of [0, 1]) {
-    const shoot = group(plant, 0, 0.055, 0, k * 2.672 + 0.689);
-    for (const s of [-1, 0, 1]) {
-      const leaf = group(shoot, 0, 0, 0, s * 0.814);
-      leaflet(
-        leaf,
-        newLeaf[(index + 4 + s + k) % 4],
-        rnd(0.171, 0.243),
-        rnd(0.096, 0.173),
-        rnd(0.058, 0.081),
-        s * 0.013,
-      );
-    }
-  }
-  const direction = group(plant, 0, 0, 0, 0.617 + rnd(-0.295, 0.275));
-  const sprig = (x, y, z, r, twist) => {
-    strawberry(direction, x, y, z, r, twist);
-    sweep(
-      direction,
-      0x48722c,
-      [
-        [0, 0.024, 0, 0.013],
-        [0.317 * x, y + 0.031, 0.43 * z, 0.012],
-        [x + 0.018, y + r * 0.737, z, 0.009],
-      ],
-      LEAF,
-      { sides: 4, steps: 2 },
-    );
-  };
-  sprig(0.034, 0.193, 0.143, rnd(0.092, 0.117), rnd(-0.4, 1.13));
-  if (index % 3 !== 1) sprig(-0.127, 0.161, 0.107, 0.076, 1.39);
-  if (index % 4 === 1) {
-    const flower = group(plant, 0.099, 0.202, -0.037);
-    for (let j = 0; j < 5; j++) {
-      const a = (j * TAU) / 5;
-      ball(flower, 0xfff4d6, 0.032 * Math.sin(a), 0, 0.032 * Math.cos(a), 0.024, 0.01, 0.025, 0, 0);
-    }
-    ball(flower, 0xe9a624, 0, 0.012, 0, 0.026, 0.019, 0.026, 0, 0);
-  }
-}
-
-// A low bentwood edge follows the run of each bed. The last section
-// narrows and turns back inwards to leave room to set the basket down.
-function bed(p, x, z, length, n, seed, bend) {
-  const rnd = random(seed);
-  const tray = group(p, x, 0, z);
-  const path = (t) => bend * Math.sin(t * 2.513 - 0.407) + 0.036 * Math.sin(t * 6.83);
-  const end = Math.min(0.228, length * 0.241);
-  const samples = [];
-  // Two half ellipses joined to the straight boards. Cut the end rounds
-  // from the same perimeter as the soil so no daylight shows at the join.
-  for (const sign of [-1, 1]) {
-    for (let j = 0; j < 8; j++) {
-      const angle = Math.PI * (j / 8 - 0.5);
-      const dz = sign * (length / 2 - end + end * Math.cos(angle));
-      samples.push([-sign * Math.sin(angle), dz, sign * Math.cos(angle)]);
-    }
-    for (let j = 0; j < 12; j++) {
-      const dz = sign * (length / 2 - end) * (1 - j / 6);
-      samples.push([-sign, dz, 0]);
-    }
-  }
-  const rim = [
-    [0, 0.001, 0.591],
-    [0.014, 0.135, 0.962],
-    [0.007, 0.15, 1.082],
-    [-0.017, 0.15, 1],
-    [-0.024, 0.126, 0.823],
-    [-0.024, 0.089, 0.502],
-  ];
-  const point = (u, pad, height, fill) => {
-    const [dx, dz, tz] = samples[Math.round(u * samples.length)];
-    const z = (dz + tz * pad) * fill;
-    const radius = 0.247 + 0.023 * Math.cos(2.682 * z - seed);
-    return [path(z / length + 0.5) + dx * (radius + pad) * fill, height, z];
-  };
-  surface(
-    tray,
-    0xad7552,
-    samples.length,
-    rim.length - 1,
-    (u, v) => {
-      const [pad, h, value] = rim[Math.round(v * (rim.length - 1))];
-      return [...point(u, pad, h, 1), [value, value, value]];
-    },
-    WOODGRAIN,
-    true,
-    true,
-  ).userData.axis = 2;
-  surface(
-    tray,
-    0x4e3024,
-    samples.length,
-    3,
-    (u, v) => point(u, -0.021, 0.121 + 0.064 * Math.sin(v * 1.52), 1 - 0.9999 * v),
-    WHITEWASH,
-    true,
-    true,
-  );
-  const plants = joint(tray, 0, 0.16, 0);
-  for (let k = 0; k < n; k++) {
-    const t = (k + 0.5) / n;
-    const dz = (t - 0.5) * (length - 0.061);
-    rosette(
-      tray,
-      plants,
-      path(t) + rnd(-0.047, 0.035) + (k % 2 ? -0.041 : 0.037),
-      dz + rnd(-0.023, 0.023),
-      rnd,
-      k,
-    );
-  }
-  return plants;
 }
 
 export function pickingBasket(p) {
@@ -468,50 +308,10 @@ export function barrow(p, workingPunnet) {
       strawberry(fruit, rnd(-0.041, 0.041), 0.239, rnd(-0.041, 0.041), 0.1, rnd(-0.41, 1.56));
       punnets.push(pack);
     }
-  // The handled delivery basket hangs from the near grip, clear of the
-  // four uncollected punnets. Her walking pose supplies the other end
-  // of the handoff as she reaches down to collect it.
-  const hook = vec(-0.269, 0.369, 0.767).applyQuaternion(cart.quaternion).add(cart.position);
-  const point = vec();
-  return (stock, pickerPosition, pickup) => {
+  return (stock) => {
     load.visible = stock > 0;
     punnets.forEach((pack, i) => {
       pack.visible = stock * punnets.length > i;
     });
-    // Packing or moving the farm can leave the usual stop inaccessible.
-    // Measure from the real handle so a visit elsewhere leaves it alone.
-    if (!pickerPosition) return 0;
-    p.localToWorld(point.copy(hook));
-    const distance = Math.hypot(point.x - pickerPosition.x, point.z - pickerPosition.z);
-    const arrival = 1 - smooth(0.78, 1.83, distance);
-    if (pickup && arrival > 0) liftBasket(pickup, point, cart.quaternion, arrival);
-    return arrival;
-  };
-}
-
-export function farm(root) {
-  const slide = fruitHouse(root);
-  const load = barrow(root);
-  const beds = [
-    bed(root, 0.648, -1.08, 1.526, 4, 309, -0.061),
-    bed(root, 0.493, 0.813, 1.846, 5, 612, 0.139),
-    bed(root, 1.395, -0.545, 2.612, 7, 473, 0.129),
-  ];
-  const crate = pickingBasket(root);
-  return (t, { stock, phase, pickerPosition, pickup }) => {
-    const arrival = load(stock, pickerPosition, pickup);
-    slide(arrival);
-    // As this cycle's berries ripen, the field basket fills. At the
-    // end of the cycle the lot is packed for delivery.
-    const fill = smooth(0.136, 0.809, phase) * (1 - smooth(0.935, 1, phase));
-    crate.scale.y = 0.62 + 0.427 * fill;
-    crate.position.y = -0.101 + fill * 0.163;
-    crate.visible = fill > 0.012;
-    for (let j = 0; j < beds.length; j++) {
-      const plants = beds[j];
-      const ripeness = smooth(0.019 + j * 0.064, 0.794, phase) * (1 - smooth(0.919, 0.999, phase));
-      plants.scale.y = 0.674 + 0.373 * ripeness;
-      plants.rotation.z = 0.049 * Math.sin(2.167 * t + j * 1.74);
-    }
   };
 }

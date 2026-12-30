@@ -2,7 +2,7 @@ import { TAU, smooth, mix } from '../../scenery/core.js';
 import { walkPath } from '../routes.js';
 import { pulse, ramp, turn } from './steps.js';
 import { holdAt } from '../objects/carry.js';
-import { employeeScale } from './work.js';
+import { employeeScale } from './duty.js';
 import { scoopRest, shelfX } from '../objects/market.js';
 
 // Wrap around the corner post and step off the apron. Keep the handle

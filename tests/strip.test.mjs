@@ -1,4 +1,4 @@
-import { test, assert, mapThree } from './fixtures.mjs';
+import { test, assert, sceneryFixture, mapThree } from './fixtures.mjs';
 
 const hooks = mapThree();
 const T = await import('three');
@@ -12,12 +12,11 @@ function multiply(camera) {
 
 test('the pan cache redraws exactly the revealed edges and restores camera and GL state', () => {
   const scene = new T.Scene(),
-    water = new T.Group(),
     feedback = new T.Group();
   const camera = new T.OrthographicCamera(-32, 32, 24, -24, 0.1, 260);
   const pitch = (48.6 * Math.PI) / 180,
     r = 130 * Math.cos(pitch) * Math.SQRT1_2;
-  const bedDepth = { crop: {} };
+  let crop;
   let w,
     h,
     scissor,
@@ -56,6 +55,7 @@ test('the pan cache redraws exactly the revealed edges and restores camera and G
       return v.set(w, h);
     },
     render(s, c) {
+      crop = s.children[0]?.material?.uniforms?.offset?.value ?? crop;
       if (s === scene) {
         assert.ok(tile.resolveDepthBuffer);
         const proj = multiply(c);
@@ -81,7 +81,7 @@ test('the pan cache redraws exactly the revealed edges and restores camera and G
           near(v, base[k]);
         }
       } else if (s.children[0]?.material?.uniforms?.offset && tile.resolveDepthBuffer) {
-        const o = bedDepth.crop.value;
+        const o = crop;
         near(o.z, 1);
         const dx = Math.round(o.x * w),
           dy = Math.round(o.y * h);
@@ -93,7 +93,7 @@ test('the pan cache redraws exactly the revealed edges and restores camera and G
         integer = [dx, dy];
         shifts++;
       } else if (s.children[0]?.material?.uniforms?.offset) {
-        const o = bedDepth.crop.value,
+        const o = crop,
           live = multiply(c);
         near(base[12], live[12] * o.z + 2 * o.x + o.z - 1);
         near(base[13], live[13] * o.z + 2 * o.y + o.z - 1);
@@ -102,7 +102,7 @@ test('the pan cache redraws exactly the revealed edges and restores camera and G
       }
     },
   };
-  const draw = sceneRenderer(renderer, scene, camera, { water, cull() {}, bedDepth }, feedback);
+  const draw = sceneRenderer(renderer, scene, camera, sceneryFixture(T), feedback);
   for (const [width, height] of [
     [1440, 903],
     [390, 844],
@@ -140,7 +140,7 @@ test('the pan cache redraws exactly the revealed edges and restores camera and G
           const [dx, dy] = integer;
           assert.equal(area, w * h - (w - Math.abs(dx)) * (h - Math.abs(dy)));
         }
-        if (i === 100) assert.equal(bedDepth.crop.value.z, 1);
+        if (i === 100) assert.equal(crop.z, 1);
       }
     }
   }

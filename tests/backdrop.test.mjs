@@ -1,12 +1,12 @@
-import { test, assert, mapThree, mockGL, canvasFor } from './fixtures.mjs';
-import { act, advance, catalog } from '../atelier/simulation.js';
+import { villageWith } from './villages.mjs';
+import { test, assert, sceneryFixture, mapThree, mockGL, canvasFor } from './fixtures.mjs';
+import { act, advance } from '../game/economy.js';
 
 const hooks = mapThree();
 const T = await import('three');
 const { WebGLRenderer } = await import('../engine.js');
 const { sceneRenderer } = await import('../scenery/render.js');
-const { buildTown } = await import('../atelier/workshops.js');
-const { buildingsFor, galleryCompany, letters } = await import('../atelier/sets.js');
+const { buildTown } = await import('../game/town.js');
 hooks.deregister();
 
 function cameraAt(x, z, top = 10) {
@@ -38,10 +38,10 @@ test('each stationary and moving colour pass partitions the original draw, inclu
   }, noop);
   const renderer = new WebGLRenderer({ canvas: canvasFor(gl) });
   const clocked = new Set([5, 6, 16, 17, 18, 19, 20, 21, 22, 23, 24, 27, 29]);
-  for (const code of letters) {
-    const town = buildTown(light(), buildingsFor(code.repeat(5)));
-    const demo = galleryCompany();
-    town.update(1.2, demo);
+  for (const staffed of [false, true]) {
+    const town = buildTown(light());
+    const state = villageWith(undefined, { staffed });
+    town.update(1.2, state);
     town.scene.traverse((o) => {
       if (!o.isMesh) return;
       const before = o.onBeforeRender;
@@ -81,13 +81,13 @@ test('each stationary and moving colour pass partitions the original draw, inclu
   }
 });
 
-test('stationary shadows, live movement, plot edits, zoom, following, markers and water use the correct backdrop', () => {
+test('stationary shadows, live movement, plot edits, zoom, following, markers and moving grass use the correct backdrop', () => {
   const palette = light(),
     town = buildTown(palette),
-    demo = galleryCompany();
+    state = villageWith();
   const environment = new T.Scene(),
     feedback = new T.Group(),
-    water = new T.Group();
+    meadow = sceneryFixture(T);
   const c = cameraAt(-14, -15);
   let width = 1440,
     target,
@@ -122,7 +122,7 @@ test('stationary shadows, live movement, plot edits, zoom, following, markers an
     renderer,
     environment,
     c,
-    { water, bedDepth: { crop: {} }, cull: noop },
+    meadow,
     feedback,
     town,
   );
@@ -130,8 +130,8 @@ test('stationary shadows, live movement, plot edits, zoom, following, markers an
   function frame(preview = null, focus) {
     mode = null;
     palette.time.value = t;
-    advance(demo, Math.round(t * 1000));
-    town.update(t, demo, preview, true);
+    advance(state, Math.round(t * 1000));
+    town.update(t, state, preview, true);
     render(focus);
     t += 1 / 60;
     assert.equal(target, null);
@@ -144,20 +144,20 @@ test('stationary shadows, live movement, plot edits, zoom, following, markers an
   assert.deepEqual([terrain, bakes], [1, 1]);
   feedback.add(new T.Mesh(new T.PlaneGeometry()));
   assert.equal(frame(), 'live');
-  assert.equal(frame({ id: 'press', plot: [-12.5, -12.5] }), 'all');
-  assert.equal(frame({ id: 'press', plot: [3.5, 2.5] }), 'all');
-  assert.ok(act(demo, 'place', 'press', [3.5, 2.5]));
-  town.land('press', t);
+  assert.equal(frame({ id: 'press-1', kind: 'press', plot: [-12.5, -12.5] }), 'all');
+  assert.equal(frame({ id: 'press-1', kind: 'press', plot: [3.5, 2.5] }), 'all');
+  assert.ok(act(state, 'place', 'press-1', [3.5, 2.5]));
+  town.land('press-1', t);
   for (let k = 0; k < 28; k++) assert.equal(frame(), 'all');
   for (let k = 0; k < 5; k++) frame();
   assert.equal(frame(), 'live');
-  assert.ok(act(demo, 'pack', 'press'));
+  assert.ok(act(state, 'demolish', 'press-1'));
   assert.equal(frame(), 'all');
   assert.equal(frame(), 'live');
-  assert.ok(act(demo, 'place', 'press', catalog.press.plot));
+  assert.ok(act(state, 'build', 'press', [-17.5, -11.5]));
   assert.equal(frame(), 'all');
   assert.equal(frame(), 'live');
-  assert.equal(frame(null, town.residents.mine.root), 'all');
+  assert.equal(frame(null, town.residents.moss.root), 'all');
   assert.equal(frame(), 'live');
   width = 1100;
   assert.equal(frame(), 'all');
@@ -167,11 +167,11 @@ test('stationary shadows, live movement, plot edits, zoom, following, markers an
   c.updateProjectionMatrix();
   assert.equal(frame(), 'all');
   assert.equal(frame(), 'live');
-  water.add(new T.Mesh(new T.PlaneGeometry(200, 200)));
+  meadow.motion.patches.push([-400, 400, -400, 400, 0, 1]);
   c.position.x += 10;
   c.updateMatrixWorld();
   assert.equal(frame(), 'all');
-  assert.equal(frame(), 'all');
+  assert.equal(frame(), 'live');
 });
 
 test('overlapping bands retain their own depth layer through bake, replay and MSAA changes', () => {
@@ -192,7 +192,6 @@ test('overlapping bands retain their own depth layer through bake, replay and MS
     stillShade: light(),
   };
   const town = { scene, prepare: () => true };
-  const bedDepth = { crop: {}, page: {} };
   const marks = [],
     render = renderer.render;
   renderer.render = (s, c, list, clip, baseOnly) => {
@@ -210,7 +209,7 @@ test('overlapping bands retain their own depth layer through bake, replay and MS
       renderer,
       new T.Scene(),
       camera,
-      { water: new T.Group(), cull: noop, bedDepth },
+      sceneryFixture(T),
       new T.Group(),
       town,
     );

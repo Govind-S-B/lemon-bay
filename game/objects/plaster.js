@@ -1,14 +1,10 @@
 import { surface, tone, sat } from './sculpt.js';
-import { lime } from './fresco.js';
 
 export const milk = 0xffebc7,
-  sand = 0xe6c492,
   tile = 0xc05534,
   teal = 0x438278,
-  night = 0x332232,
   ink = 0x382630,
-  cedar = 0x86402d,
-  apricot = 0xf8ab53;
+  cedar = 0x86402d;
 export const ease = (a, b, t) => {
   const k = sat((t - a) / (b - a));
   return k * k * (3 - 2 * k);
@@ -16,7 +12,7 @@ export const ease = (a, b, t) => {
 
 // Section through a moulded plaster wall, planter or kiln. Each ring gives
 // height, width, depth and corner radius, with an optional shift and value.
-export function ware(p, color, x, y, z, rows, finish = lime, deform) {
+export function ware(p, color, x, y, z, rows, finish, deform) {
   const sides = 5;
   const node = surface(
     p,
@@ -43,7 +39,7 @@ export function ware(p, color, x, y, z, rows, finish = lime, deform) {
 
 // y is the underside. A tight roll on a broader corner keeps the edge
 // bright without blowing the whole plane up like a cushion.
-export function slab(p, color, x, y, z, w, h, d, r = 0.14, finish = lime, edge = 0.031) {
+export function slab(p, color, x, y, z, w, h, d, r = 0.14, finish, edge = 0.031) {
   const e = Math.min(h * 0.31, r * 0.71, edge, w * 0.22, d * 0.22);
   return ware(
     p,
@@ -63,6 +59,6 @@ export function slab(p, color, x, y, z, w, h, d, r = 0.14, finish = lime, edge =
   );
 }
 
-export function step(p, color, x, z, w, d, h = 0.105, angle = 0, finish = lime) {
+export function step(p, color, x, z, w, d, h = 0.105, angle = 0, finish) {
   slab(p, color, x, 0.003, z, w, h, d, 0.22, finish, 0.027).rotation.y = angle;
 }

@@ -2,11 +2,11 @@ import { WebGLRenderer } from './engine.js';
 import * as THREE from 'three';
 import { sceneRenderer } from './scenery/render.js';
 import { buildGlade } from './scenery/glade.js';
-import { shot } from './atelier/meadow/camera.js';
+import { shot, views } from './scenery/meadow/camera.js';
 
 import { portraitCanvas } from './game/portraits.js';
 import { isWalker, localTrips } from './game/residents.js';
-import { buildTown, designs, PREVIEW_LIFT } from './game/town.js';
+import { buildTown, PREVIEW_LIFT } from './game/town.js';
 import { roofHeight, roofAnchor } from './game/sight.js';
 import { company } from './game/company.js';
 import { developerSaves, libraryDialog, playback } from './game/library.js';
@@ -38,14 +38,8 @@ const arrival = document.querySelector('#arrival');
 
 // Show the lemon while the forest is generated and both sets of shadows bake.
 await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-const parameters = new URLSearchParams(location.search);
-const exhibit = parameters.get('preview');
-const coast = parameters.get('scenery') === 'coast';
-const buildScenery = coast ? (await import('./scenery/index.js')).buildScenery : buildGlade;
-const business = ['businesses', 'full', 'crew', 'street', 'legendary', 'combos', 'rush', 'perks'].includes(exhibit)
-  ? (await import('./atelier/showcase.js')).showcase(exhibit, Number(parameters.get('luck')), parameters)
-  : await company();
-let state = business.state, film, library, commands;
+const business = await company();
+let state = business.state, film, library;
 function openVillages() {
   if (film) endFilm();
   cancel(false);
@@ -89,7 +83,6 @@ async function playRecording(id, { vault = 1, index } = {}) {
   wake();
 }
 
-if (exhibit === 'combos') business.comboLabels = parameters.get('labels') === 'numbers';
 const canvas = portraitCanvas();
 function graphics() {
   const driver = new WebGLRenderer({
@@ -138,11 +131,6 @@ function syncCameraToTarget() {
 }
 syncCameraToTarget();
 
-// The regular game loads only the installed village. A design preview URL
-// can play another mix with the same company and plot coordinates.
-const mix = parameters.get('mix');
-const alternate = mix ? (await import('./atelier/sets.js')).buildingsFor(mix) : null;
-const buildings = alternate ? { ...designs, press: alternate.press, vault: alternate.vault } : designs;
 let scene, scenery, world, highlight, town, hoverCell, selectedCell;
 const staff = new Map();
 function subject(view) {
@@ -161,14 +149,14 @@ function eyeInset(actor) {
 function assemble(first) {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x122117);
-  scenery = buildScenery(scene, renderer);
+  scenery = buildGlade(scene, renderer);
   world = new THREE.Group();
   world.name = '44x44-world-grid';
   renderer.warm(scene);
-  town = buildTown(scenery.light, buildings, renderer, null, scenery.road);
+  town = buildTown(scenery.light, renderer, scenery.road);
   // The UI already owns the finished portrait atlas on restoration.
   const portraits = first ? town.portraits(renderer) : null;
-  renderer.seal(scene, scenery.water, town.scene);
+  renderer.seal(scene, scenery.air, town.scene);
   highlight = placementLayer(world);
   hoverCell = marker(0xe8fa98, 0.38, 0.14);
   selectedCell = marker(0x9ff16b, 0.39, 0.135);
@@ -262,7 +250,7 @@ function groundExtent() {
 }
 
 function maxOrthoSizeForAspect() {
-  return Math.min(coast ? 48 : 62, safeHalfPlane / groundExtent());
+  return Math.min(62, safeHalfPlane / groundExtent());
 }
 
 function containViewportInsideOuterPlane() {
@@ -295,32 +283,6 @@ function updateProjection() {
   camera.updateProjectionMatrix();
 }
 
-const views = {
-  map: [1.44, 2.84, 31.35],
-  falls: [4.64, -48.77, 15.65],
-  ridge: [3.315, -45.115, 20.614],
-  trail: [-31.5, -2, 7.5],
-  stop: [-27.9, -4.7, 7.35],
-  beach: [-9.2, 27.9, 6.8],
-  forest: coast ? [29, 5, 5.75] : [-34, 13, 5.75],
-  grove: [35, 3, 11.8],
-  thicket: [38.61, -8.89, 3.5],
-  spring: [-8.42, -59.1, 3.5],
-  verge: [-23.7, 6.3, 3.5],
-  curtain: [7.36, -48.3, 3.5],
-  plunge: [13.4, -37.5, 3.5],
-  leaves: [29, 5, 3.5],
-  cove: [-9.2, 27.9, 3.5],
-  path: [-27.55, -1.5, 3.5],
-  bank: [3.9, -49.6, 3.5],
-  upper: [-2.07, -52.66, 3.5],
-  bend: [10.37, -43.76, 3.5],
-  coast: [-4.15, 29.16, 3.5],
-  trailhead: [-32.33, -2.75, 3.5],
-  treeline: [26.63, 4.75, 3.5],
-};
-
-const gladeViews = new Set(['map', 'ridge', 'field', 'flowers', 'gold', 'edge', 'firs', 'hill', 'bloom']);
 const currentHash = () => location.hash.slice(1);
 const namedSites = { stand: 'press', newspaper: 'news', supermarket: 'market', hall: 'vault' };
 let currentView = currentHash() || 'town';
@@ -344,7 +306,6 @@ function townView() {
     bottom = Math.max(bottom, v + size * scaleY);
   };
   for (const site of Object.values(state.sites)) include(site.plot, site.kind);
-  if (exhibit === 'rush') include(scenery.road.bays[state.rush?.bay ?? 0].stop, 'press');
   const lot = starterLot(state);
   if (lot) include(lot, 'press');
   const dx = (left + right) * 0.5 * Math.SQRT1_2;
@@ -391,11 +352,8 @@ function focusView(name) {
       site.plot[1] - inset,
       Math.max(3.5, (height + 0.95 + spec.size * scaleY) * 0.67, (spec.size * 0.72 + 0.35) / camera.aspect),
     );
-  } else if (!coast && gladeViews.has(name)) {
-    frame(...shot(name, camera.aspect, 'glade'));
   } else if (Object.hasOwn(views, name)) {
-    const [x, z, size] = views[name];
-    frame(x, z, size === 3.5 ? size : size * Math.max(1, (name === 'map' ? 1.456 : 1) / camera.aspect));
+    frame(...shot(name, camera.aspect));
   } else {
     currentView = 'town';
     frame(...townView());
@@ -583,7 +541,7 @@ function confirm() {
     return ui.notify(error);
   }
   const from = state.sites[id]?.plot;
-  if (!from && placementQuote(state, id, business.boost, combo).price > state.coins)
+  if (!from && placementQuote(state, id, 1, combo).price > state.coins)
     return ui.notify('Choose a cheaper plot or earn more money');
   cancel(false);
   if (from && from.every((n, i) => n === plot[i])) return;
@@ -880,7 +838,7 @@ window.addEventListener('keydown', (e) => {
     } else if (e.key === 'Enter' && !e.repeat && document.activeElement?.tagName !== 'BUTTON') confirm();
     return;
   }
-  const name = ['map', coast ? 'falls' : 'ridge', 'trail', coast ? 'beach' : 'field', 'forest', 'town'][Number(e.key) - 1];
+  const name = ['map', 'ridge', 'trail', 'field', 'forest', 'town'][Number(e.key) - 1];
   if (!e.repeat && e.key.toLowerCase() === 'i') document.querySelector('#hud').toggleAttribute('hidden');
   if (name) focusView(name);
   if (e.key.toLowerCase() === 'h') visit('town');
@@ -960,7 +918,7 @@ function applyPanMomentum(deltaSeconds, waking) {
   panVelocity.multiplyScalar(damping);
 }
 
-// Dry scenery can remain in the compositor until input or a payout.
+// Still scenery can remain in the compositor until input or a payout.
 // Every moving view and active interaction still runs every frame.
 let dormant;
 function wake(event) {
@@ -1068,9 +1026,6 @@ function animate() {
 }
 animate();
 await ui.ready;
-if (exhibit === 'perks' && !currentHash()) ui.open(state.rush.shop);
-// Direct play links only spend a visit in a temporary Rush preview.
-if (exhibit === 'rush' && parameters.has('play')) await ui.play(state.rush.shop);
 arrival.classList.add('ready');
 arrival.addEventListener('transitionend', () => arrival.remove(), { once: true });
 const readyAt = performance.now();
@@ -1096,18 +1051,16 @@ window.lemonDebug = {
   },
   snapshot: () => monitor?.snapshot() ?? 'Monitor off or starting. Use await lemonDebug.start().',
 };
-if (business.saves) {
-  commands = developerSaves(business, openVillages, playRecording);
-  window.lemonDebug.saves = commands;
-  for (const event of ['pointerdown', 'keydown', 'wheel'])
-    window.addEventListener(event, () => { if (!film) business.input(); }, { capture: true, passive: true });
-  function visibility(visible) {
-    business.visibility(visible && !film);
-    if (visible) business.refresh().catch(() => ui.checkSave());
-  }
-  document.addEventListener('visibilitychange', () => visibility(!document.hidden));
-  window.addEventListener('pagehide', () => visibility(false));
-  window.addEventListener('pageshow', () => visibility(!document.hidden));
-  if (commands.legacy().length) console.info('Incompatible old save retained. Manage it with lemonDebug.saves.open().');
+const commands = developerSaves(business, openVillages, playRecording);
+window.lemonDebug.saves = commands;
+for (const event of ['pointerdown', 'keydown', 'wheel'])
+  window.addEventListener(event, () => { if (!film) business.input(); }, { capture: true, passive: true });
+function visibility(visible) {
+  business.visibility(visible && !film);
+  if (visible) business.refresh().catch(() => ui.checkSave());
 }
-if (parameters.has('debug')) window.lemonDebug.start();
+document.addEventListener('visibilitychange', () => visibility(!document.hidden));
+window.addEventListener('pagehide', () => visibility(false));
+window.addEventListener('pageshow', () => visibility(!document.hidden));
+if (commands.legacy().length) console.info('Incompatible old save retained. Manage it with lemonDebug.saves.open().');
+if (new URLSearchParams(location.search).has('debug')) window.lemonDebug.start();

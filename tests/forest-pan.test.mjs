@@ -1,4 +1,4 @@
-import { test, assert, mapThree, mockGL, canvasFor } from './fixtures.mjs';
+import { test, assert, sceneryFixture, mapThree, mockGL, canvasFor } from './fixtures.mjs';
 
 const hooks = mapThree();
 const T = await import('three');
@@ -80,7 +80,6 @@ for (const [width, height, bands, top] of [
     camera.left = -camera.right;
     camera.updateProjectionMatrix();
     const scene = new T.Scene(),
-      water = new T.Group(),
       markers = new T.Group(),
       marker = new T.Group();
     markers.add(marker);
@@ -92,8 +91,8 @@ for (const [width, height, bands, top] of [
         return this.visible;
       },
     };
-    const bedDepth = { crop: {}, page: {} };
-    const draw = sceneRenderer(renderer, scene, camera, { water, cull() {}, bedDepth }, markers, town);
+    let crop;
+    const draw = sceneRenderer(renderer, scene, camera, sceneryFixture(T), markers, town);
     const stride = 2 * Math.ceil(width / (2 * bands)),
       full = [0, 0, width, height];
     let cells,
@@ -110,6 +109,7 @@ for (const [width, height, bands, top] of [
     renderer.render = (root, lens, ...args) => {
       const target = renderer.getRenderTarget(),
         u = root.children[0]?.material?.uniforms;
+      if (u?.offset) crop = u.offset.value;
       if (root === scene) {
         const p = matrix(lens);
         assert.ok(target.resolveDepthBuffer);
@@ -230,7 +230,7 @@ for (const [width, height, bands, top] of [
       marker.visible = town.visible = false;
     }
     move(0, 0, false);
-    near(bedDepth.crop.value.z, 1);
+    near(crop.z, 1);
     // A slow change of focal scale must not build a new scrolling image on every step.
     for (let i = 1; i <= 20; i++) {
       camera.top = top * (1 + 0.001 * i);

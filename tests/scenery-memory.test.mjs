@@ -3,8 +3,6 @@ import { test, assert, mapThree } from './fixtures.mjs';
 const hooks = mapThree();
 const T = await import('three');
 const { Shape, Scatter, instanceSheet, visibleInstances } = await import('../scenery/core.js');
-const { landscape, terrain } = await import('../scenery/ground.js');
-const { settings } = await import('../scenery/settings.js');
 hooks.deregister();
 
 test('shared upload staging keeps both instance formats and independent visible prefixes', () => {
@@ -92,45 +90,4 @@ test('shared upload staging keeps both instance formats and independent visible 
     cull(f);
     assert.deepEqual([compact.version, wide.version], before);
   }
-});
-
-test('the shared horizontal terrain grid reconstructs all heights and bounds exactly', () => {
-  const opts = { ...settings, shore: { ...settings.shore, width: 1.3 } };
-  function build(shared) {
-    const group = new T.Group();
-    terrain(group, { paint: () => new T.ShaderMaterial() }, landscape(opts), opts, shared);
-    return group.children;
-  }
-  const original = build(false),
-    shared = build(true);
-  const grids = new Set();
-  for (let k = 0; k < original.length; k++) {
-    const a = original[k].geometry,
-      b = shared[k].geometry;
-    assert.deepEqual(original[k].position, shared[k].position);
-    assert.deepEqual(original[k].scale, shared[k].scale);
-    assert.deepEqual(a.index.array, b.index.array);
-    for (const name of ['normal', 'color'])
-      assert.deepEqual(a.attributes[name].array, b.attributes[name].array);
-    a.computeBoundingSphere();
-    if (!b.boundingSphere) b.computeBoundingSphere();
-    assert.deepEqual(a.boundingSphere, b.boundingSphere);
-    const pos = a.attributes.position.array,
-      p = b.attributes.position;
-    const height = b.attributes.elevation?.array;
-    if (!height) {
-      assert.deepEqual(p.array, pos);
-      continue;
-    }
-    grids.add(p);
-    for (let j = 0; j < height.length; j++) {
-      const plane = p.itemSize === 2;
-      const x = p.array[p.itemSize * j];
-      const y = plane ? height[j] - 32768 : p.array[3 * j + 1] + height[j];
-      const z = p.array[p.itemSize * j + p.itemSize - 1];
-      if ((plane && !height[j]) || x !== pos[3 * j] || y !== pos[3 * j + 1] || z !== pos[3 * j + 2])
-        assert.fail('missing grid sample ' + k + ' ' + j);
-    }
-  }
-  assert.ok(grids.size > 1 && grids.size < original.length / 2);
 });

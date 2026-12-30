@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 import { act, advance, comboPreview, combos, newCompany } from '../game/economy.js';
 import { rushPins } from '../game/rush-ui.js';
 import { OPEN, DEPART, RUSH_TIME } from '../game/rush.js';
-import { showcase } from '../atelier/showcase.js';
+import { perkDistrict } from './villages.mjs';
 import { villageUI } from '../game/ui.js';
 
 // The actual app, including its camera, renderer scheduling and town, runs
@@ -109,7 +109,7 @@ test('the Rush Hour perk counts down without flashing on wallet and camera updat
   const start = state.time;
   const hud = new Element(), panel = new Element();
   hud.querySelectorAll = () => [];
-  const roof = rushPins(hud, panel, state, false);
+  const roof = rushPins(hud, panel, state);
   const pin = hud.querySelector('#rush-pin');
   const timer = pin.querySelector('time');
   const writes = [];
@@ -227,7 +227,7 @@ test('drag income follows the proposed roof even with a stationary camera and hi
 
 test('the income rate follows the village total and crowded roof labels stay apart', (t) => {
   setup(t)({ innerWidth: 390, innerHeight: 844 });
-  const { state } = showcase('combos');
+  const state = perkDistrict();
   const ui = villageUI({ state, canSave: () => true, onUpdate() {} }, Promise.resolve('sheet'), {});
   const hud = document.querySelector('#hud');
   const rate = hud.querySelector('#rate');
@@ -283,7 +283,7 @@ test('Lemonade Row remains visible during a drag and explains a speed change wit
 
 test('move notifications distinguish lost discounts from income changes and respect price rounding', (t) => {
   setup(t)({ setTimeout: () => 0 });
-  const { state } = showcase('combos');
+  const state = perkDistrict();
   const ui = villageUI({ state, canSave: () => true, onUpdate() {} }, Promise.resolve('sheet'), {});
   const toast = document.querySelector('#notice');
   const preview = (id, plot) => {
@@ -470,7 +470,7 @@ test('a sleeping dry view resumes quickly on a flick, hidden tab recovery and a 
         `import * as T from 'three';
       export const buildGlade = () => ({
         light:{time:{value:0},sun:{value:new T.Vector2(.43,.39)}},
-        water:new T.Group(), cull(){}, bedDepth:{crop:{},page:{}}, update(){}
+        air:new T.Group(), motion:{patches:[],cull(){}}, cull(){}, update(){}
       });`,
       ],
       [
@@ -651,7 +651,7 @@ test('the coach guide announces arrivals even during a boost and stays quiet on 
   const id = act(state, 'build', 'press', [0.5, 0.5]);
   const hud = new Element();
   hud.querySelectorAll = () => [];
-  const roof = rushPins(hud, new Element(), state, false);
+  const roof = rushPins(hud, new Element(), state);
   const guide = hud.querySelector('#rush-guide');
   guide.hidden = true;
   const draw = (time) => {

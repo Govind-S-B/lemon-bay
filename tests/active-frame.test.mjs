@@ -1,11 +1,12 @@
+import { villageWith } from './villages.mjs';
 import { test, assert, mapThree, mockGL, canvasFor } from './fixtures.mjs';
 
 const hooks = mapThree();
 const T = await import('three');
 const { WebGLRenderer } = await import('../engine.js');
 const { Scatter, Shape, visibleInstances, instanceSheet, visibleMeshes } = await import('../scenery/core.js');
-const { buildTown } = await import('../atelier/workshops.js');
-const { newCompany, act, advance, catalog } = await import('../atelier/simulation.js');
+const { buildTown } = await import('../game/town.js');
+const { act, advance } = await import('../game/economy.js');
 hooks.deregister();
 
 function graphics(mock) {
@@ -137,13 +138,10 @@ test('a large sparse batch preserves the ordered prefix on both sides of an empt
   assert.deepEqual(uploads, [evens, evens.map((i) => i + 1), evens]);
 });
 
-test('prepared town meshes include the cargo and exclude hidden workshops in the original order', () => {
+test('prepared town meshes include employees and exclude hidden buildings in the original order', () => {
   const time = { value: 0 };
   const town = buildTown({ time, sun: { value: new T.Vector2(-0.18, -0.74) } });
-  const state = newCompany(0);
-  state.coins = 4000;
-  assert(act(state, 'place', 'works', catalog.works.plot));
-  for (const id of ['press', 'drill', 'works']) assert(act(state, 'hire', id));
+  const state = villageWith();
   const renderer = {
     getClearAlpha: () => 1,
     getClearColor: (c) => c.set(0),
@@ -153,7 +151,7 @@ test('prepared town meshes include the cargo and exclude hidden workshops in the
     setClearColor() {},
     render() {},
   };
-  let loads = 0;
+  let workers = 0;
   function compare(scene) {
     if (scene !== town.scene) return;
     const expected = [],
@@ -161,7 +159,7 @@ test('prepared town meshes include the cargo and exclude hidden workshops in the
     scene.traverseVisible((o) => {
       if (o.isMesh) {
         expected.push(o.id);
-        if (o.parent.name === 'Delivery') loads++;
+        if (o.isSkinnedMesh && o.geometry.userData.skySlot === 16) workers++;
       }
     });
     visibleMeshes(scene, (o) => {
@@ -172,14 +170,14 @@ test('prepared town meshes include the cargo and exclude hidden workshops in the
   for (let i = 0; i < 40; i++) {
     time.value = i * 0.221;
     advance(state, Math.round(time.value * 1000));
-    if (i === 28) assert(act(state, 'pack', 'works'));
-    town.update(time.value, state, i === 22 ? { id: 'mine', plot: [-8, -8] } : null, true);
+    if (i === 28) assert(act(state, 'demolish', 'pizza-3'));
+    town.update(time.value, state, i === 22 ? { id: 'factory-6', kind: 'factory', plot: [-8.5, -8.5] } : null, true);
     assert(town.prepare(renderer, { intersectsSphere: () => true }));
     compare(town.scene);
-    const focus = town.models.mine.root;
+    const focus = town.models['factory-6'].root;
     town.drawFollowing({ render: compare }, { top: 1.28 }, focus);
   }
-  assert(loads > 0);
+  assert(workers > 0);
 });
 
 test('a pass with no palette clears the previous sampler slot without binding a missing image', () => {

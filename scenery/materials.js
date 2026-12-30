@@ -18,7 +18,6 @@ const vertex = `
 varying vec3 P,N,C;
 varying vec2 U;
 attribute vec3 color;
-attribute float elevation;
 uniform float time;
 #ifdef USE_INSTANCING
   uniform highp isampler2D records;
@@ -30,7 +29,6 @@ uniform float time;
 #endif
 void main(){
   vec4 p=vec4(position,1.);
-  if(elevation>0.)p.xyz=vec3(position.x,elevation-32768.,position.y);
   N=normal; C=color; U=uv;
   #if defined(PACKED) || defined(USE_INSTANCING)
     C*=1./204.;
@@ -77,10 +75,8 @@ uniform sampler2D grain, heights, sunMap;
 uniform float time, exposure;
 uniform vec2 sun;
 vec4 noise4(vec2 p){return texture2D(grain,p)-.5;}
-uniform vec2 offshore;
-vec2 coastUV(vec2 uv){return vec2(uv.x,(uv.y-offshore.x)*offshore.y);}
 float h(vec2 p){
-  return texture2D(heights,coastUV(vec2(p.x,-p.y)/168.+.5)).r*26.-3.;
+  return texture2D(heights,vec2(p.x,-p.y)/168.+.5).r*26.-3.;
 }
 float occlude(vec2 dir,float d,float bias){
   return smoothstep(.015,.15+.36*d,h(P.xz+dir*d)-P.y-bias);
@@ -89,7 +85,7 @@ float occlude(vec2 dir,float d,float bias){
 // Filter height comparisons, including a slope correction on tilted receivers.
 // The footprint widens away from the blocker, from creases to tree shadows.
 float sunHeight(vec2 uv,float lod){
-  return textureLod(sunMap,coastUV(uv),lod+log2(1536./3072.)).r*26.-3.;
+  return textureLod(sunMap,uv,lod+log2(1536./3072.)).r*26.-3.;
 }
 float sunlight(vec3 n) {
   vec3 p=P+n*.035;
@@ -149,7 +145,6 @@ export function palette(options) {
   });
   const uniforms = {
     records: { value: null },
-    offshore: { value: new T.Vector2(0, 1) },
     grain: { value: grain() },
     heights: { value: atlas.texture },
     sunMap: { value: lightAtlas.texture },
@@ -166,13 +161,7 @@ export function palette(options) {
       ...params,
     });
   }
-  function bake(renderer, scene, end = 84) {
-    // Preserve one full blank row in the coarsest sampled mip (LOD 3).
-    // The main image keeps exactly the same 1536-square sampling grid.
-    const trim = Math.max(0, 8 * Math.floor((((84 - end) * 1536) / 168 - 9) / 8));
-    atlas.setSize(1536, 1536 - trim);
-    lightAtlas.setSize(1536, 1536 - trim);
-    uniforms.offshore.value.set(trim / 1536, 1536 / (1536 - trim));
+  function bake(renderer, scene) {
     const camera = new T.OrthographicCamera(-84, 84, 84, -84, 1, 50);
     camera.position.set(0, 30, 0);
     camera.up.set(0, 0, -1);
@@ -201,13 +190,13 @@ export function palette(options) {
     scene.overrideMaterial = depth;
     function project(target) {
       renderer.setRenderTarget(target);
-      renderer.getContext().viewport(0, -trim, 1536, 1536);
+      renderer.getContext().viewport(0, 0, 1536, 1536);
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
     }
     project(atlas);
     // Shear horizontal coordinates before the orthographic projection so
-    // the same world-space lookup works for the terrain and the river.
+    // the same world-space lookup works for all of Glade.
     shear.value = uniforms.sun.value;
     project(lightAtlas);
     scene.overrideMaterial = null;

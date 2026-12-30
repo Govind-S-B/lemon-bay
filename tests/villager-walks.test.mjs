@@ -1,7 +1,7 @@
 import { test, assert } from './fixtures.mjs';
 import { act, newCompany, townLot } from '../game/economy.js';
 import { streets } from '../game/routes.js';
-import { showcase } from '../atelier/showcase.js';
+import { villageWith } from './villages.mjs';
 
 function outings(plan) {
   return plan.visits.map((walk) => {
@@ -51,7 +51,7 @@ test('walks link one, two or three different shops and leave room for the people
 });
 
 test('neighbours take different streets between businesses before repeating a stop', () => {
-  const { state } = showcase('crew');
+  const state = villageWith();
   const walks = outings(streets(state));
   for (const groups of walks) {
     assert.deepEqual(groups.map((g) => g.length).sort(), [1, 2, 3]);

@@ -27,11 +27,10 @@ function shareBodies(actors) {
   }
 }
 
-// Parents precede their children in the resident rigs. The delivery prop is
-// the only non-bone attachment. Leave the independent portrait clones alone.
+// Parents precede children in the resident rigs. Portraits use independent clones.
 export function animateRigs(actors) {
   shareBodies(actors);
-  for (const { root, delivery } of actors) {
+  for (const { root } of actors) {
     const rig = root.children.find((o) => o.isSkinnedMesh).skeleton;
     const { bones, boneInverses, boneMatrices } = rig;
     let dirty = true;
@@ -42,7 +41,6 @@ export function animateRigs(actors) {
         b.matrixWorld.multiplyMatrices(b.parent.matrixWorld, b.matrix);
         b.matrixWorldNeedsUpdate = false;
       }
-      delivery.updateMatrixWorld(true);
     };
     // Bind poses contain only translations. Preserve the world basis.
     rig.update = () => {
@@ -79,7 +77,6 @@ export function copyFigure(source) {
     boneInverses,
   );
   mesh.reach = body.reach;
-  root.getObjectByName('Delivery')?.removeFromParent();
   root.getObjectByName('Footfall')?.removeFromParent();
   root.visible = true;
   return { root, mesh, nodes };

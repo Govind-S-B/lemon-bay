@@ -45,7 +45,7 @@ export function villageUI(company, sheet, actions) {
     panel = getDoc('#panel'),
     toast = getDoc('#notice');
   hud.innerHTML = interfaceMarkup();
-  const rush = rushPins(hud, panel, state, company.comboLabels);
+  const rush = rushPins(hud, panel, state);
   let round, opening;
   // Dialog focus and Escape restore focus automatically. Only mark Tab navigation.
   document.addEventListener('keydown', (event) => {
@@ -53,21 +53,6 @@ export function villageUI(company, sheet, actions) {
     if (event.key === 'Escape') document.body.classList.remove('tabbing');
   }, true);
   document.addEventListener('pointerdown', () => document.body.classList.remove('tabbing'), true);
-  if (company.preview) {
-    hud.querySelector('.headline').textContent = 'Preview';
-    const leave = create('a');
-    leave.id = 'leave-preview';
-    leave.href = './';
-    leave.textContent = 'Play your village';
-    if (company.boost > 1) {
-      const luck = create('span');
-      luck.className = 'preview-luck';
-      luck.textContent = company.boost + '× luck';
-      hud.querySelector('.headline').append(luck);
-    }
-    leave.setAttribute('aria-description', 'This preview is temporary. Return to your saved game.');
-    hud.append(leave);
-  }
   const ready = sheet.then((url) => {
     const style = create('style');
     style.textContent = `.sprite{background-image:url(${url});background-size:${100 * ids.length}% 200%}`;
@@ -428,7 +413,7 @@ export function villageUI(company, sheet, actions) {
     }
   }
   function checkSave() {
-    if (company.preview || company.canSave()) return;
+    if (company.canSave()) return;
     const message = 'Progress is temporary in this browser';
     if (toast.hidden || !toast.classList.contains('discovery')) return notify(message);
     const warning = create('span');
@@ -572,7 +557,7 @@ export function villageUI(company, sheet, actions) {
   });
   const comboLabel = get('.combo-hint');
   const markerLayer = get('#combo-pins');
-  const markers = comboPins(markerLayer, state, company.comboLabels);
+  const markers = comboPins(markerLayer, state);
   const inspector = get('#combo-inspection');
   const range = get('[data-do="range"]');
   const showMarkers = (preview) => preview?.inspect || preview?.showRange;
@@ -639,7 +624,7 @@ export function villageUI(company, sheet, actions) {
     markerLayer.setAttribute('aria-hidden', String(!!preview));
     if (preview?.inspect) {
       placing = preview;
-      inspector.innerHTML = inspectionMarkup(state, preview, company.boost);
+      inspector.innerHTML = inspectionMarkup(state, preview);
       inspector.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
       return;
     }
@@ -660,7 +645,7 @@ export function villageUI(company, sheet, actions) {
     if (!preview) return;
     const { combo, kind } = preview;
     if (!state.sites[preview.id]) {
-      const { price } = placementQuote(state, kind, company.boost, combo);
+      const { price } = placementQuote(state, kind, 1, combo);
       write(confirm, price ? 'Build ' + compactCash(price) : 'Place free');
       confirm.dataset.price = String(price);
     } else delete confirm.dataset.price;
@@ -717,10 +702,10 @@ export function villageUI(company, sheet, actions) {
     // One tile occupies h / (2 * zoom) CSS pixels. Use the same projected
     // coin size for the hit area and the clock alongside it.
     const scale = Math.min(0.8, (1.12 * innerHeight) / (2 * zoom * 80));
-    const rushChanged = rush.sync(project, !!placing, hideBubbles, view, zoom, changed, scale, false) || boostChanged;
+    const rushChanged = rush.sync(project, !!placing, hideBubbles, view, zoom, changed, scale) || boostChanged;
     if (rushChanged && page && page !== 'shop' && page !== 'crew') refreshPanel();
     if (rushChanged && placing?.inspect && placing.group.recipe.effect === 'sale')
-      inspector.innerHTML = inspectionMarkup(state, placing, company.boost);
+      inspector.innerHTML = inspectionMarkup(state, placing);
     changed ||= rushChanged;
     if (changed && previewRate !== undefined && placing?.combo) {
       Object.assign(placing.combo, projectedIncome(state, placing.id, placing.combo));

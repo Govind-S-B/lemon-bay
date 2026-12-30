@@ -1,12 +1,13 @@
 import { test, assert, mapThree } from './fixtures.mjs';
-import { act, advance, capacity, catalog, ids, newCompany } from '../atelier/simulation.js';
+import { act, advance, ids, newCompany, starterLot } from '../game/economy.js';
+import { villageWith } from './villages.mjs';
 
 // Resolve the browser import map without installing a different Three build.
 const hooks = mapThree();
 const T = await import('three');
-const { buildTown } = await import('../atelier/workshops.js');
-const { FACE } = await import('../game/objects/kit.js');
-const { people } = await import('../game/actors/cast.js');
+const { buildTown, designs, workshopState } = await import('../game/town.js');
+const { FACE, piece, batch } = await import('../game/objects/kit.js');
+const { ROOF, roofColors } = await import('../game/objects/timberline.js');
 hooks.deregister();
 const town = buildTown({});
 
@@ -32,51 +33,50 @@ test('generated geometry has finite positions, valid indices and no empty assemb
   });
   assert.ok(geometries.size > ids.length);
 });
-test('ray picking follows visible buildings, packed items, and the workshop marker', () => {
+test('ray picking follows the first stand from the sign through a move and demolition', () => {
   const s = newCompany(0);
+  const plot = starterLot(s);
   town.update(0, s);
-  assert.equal(town.lot.visible, true);
-  assert.equal(hit(...catalog.works.plot), 'lot');
-  for (const id of ids.filter((id) => s.sites[id].plot)) {
-    assert.equal(hit(...s.sites[id].plot), id);
-  }
-  act(s, 'place', 'mine', catalog.works.plot);
+  assert.equal(hit(...plot), 'lot');
+  assert.equal(hit(...s.sites.vault.plot), 'vault');
+  const id = act(s, 'build', 'press', plot);
   town.update(0.1, s);
   assert.equal(town.lot.visible, false);
-  assert.equal(hit(...catalog.works.plot), 'mine');
-  assert.equal(hit(...catalog.mine.plot), undefined);
-  act(s, 'pack', 'mine');
+  assert.equal(hit(...plot), id);
+  assert.ok(act(s, 'place', id, [0.5, 0.5]));
   town.update(0.2, s);
-  assert.equal(hit(...catalog.works.plot), 'lot');
-  act(s, 'place', 'works', catalog.works.plot);
+  assert.equal(hit(...plot), undefined);
+  assert.equal(hit(0.5, 0.5), id);
+  assert.ok(act(s, 'demolish', id));
   town.update(0.3, s);
-  assert.equal(town.lot.visible, false);
-  assert.equal(hit(...catalog.works.plot), 'works');
+  assert.equal(hit(...plot), 'lot');
+  assert.equal(hit(0.5, 0.5), undefined);
 });
 test('invalid preview tint is reversible and movement cannot change saved coordinates', () => {
   const s = newCompany(0);
-  const site = town.models.press;
+  const id = act(s, 'build', 'press', starterLot(s));
   town.update(0, s);
+  const site = town.models[id];
   const material = site.parts[0][0].material;
   const starting = structuredClone(s);
-  town.update(0.1, s, { id: 'press', plot: [-12.5, -12.5] });
+  town.update(0.1, s, { id, kind: 'press', plot: [-18.5, -18.5] });
   assert.equal(site.blocked, true);
   assert.notEqual(site.parts[0][0].material, material);
-  town.update(0.2, s, { id: 'press', plot: [0.5, 0.5] });
+  town.update(0.2, s, { id, kind: 'press', plot: [0.5, 0.5] });
   assert.equal(site.blocked, false);
-  assert.equal(hit(0.5, 0.5), 'press');
+  assert.equal(hit(0.5, 0.5), id);
   assert.equal(site.parts[0][0].material, material);
   town.update(0.3, s);
   assert.deepEqual(s, starting);
   assert.equal(hit(0.5, 0.5), undefined);
 });
 test('each model has operating joints and transforms stay finite across an entire cycle', () => {
-  const s = newCompany(0);
-  act(s, 'place', 'works', catalog.works.plot);
+  const town = buildTown({});
+  const s = villageWith();
   const moving = new Set(),
     first = new Map();
   for (let frame = 0; frame <= 240; frame++) {
-    const time = frame / 15;
+    const time = frame / 6;
     advance(s, Math.round(time * 1000));
     town.update(time, s);
     town.scene.updateMatrixWorld();
@@ -85,159 +85,32 @@ test('each model has operating joints and transforms stay finite across an entir
         if (!node.isMesh || node.userData.decor) return;
         assert.ok(node.matrixWorld.elements.every(Number.isFinite));
         if (frame === 0) first.set(node, node.matrixWorld.clone());
-        else if (first.has(node) && !first.get(node).equals(node.matrixWorld)) moving.add(id);
+        else if (first.has(node) && !first.get(node).equals(node.matrixWorld)) moving.add(s.sites[id].kind);
       });
     }
   }
   assert.deepEqual([...moving].sort(), [...ids].sort());
 });
 
-test('each harvest adds a punnet to the cart until collection moves the proceeds to the treasury', () => {
+test('the treasury fills when a stand is collected and shrinks when money is spent', () => {
   const s = newCompany(0);
+  const id = act(s, 'build', 'press', starterLot(s));
+  const town = buildTown({});
   const pile = town.models.vault.root.getObjectByName('Treasury');
-  const crop = town.models.drill.root.getObjectByName('Strawberry harvest');
-  s.coins = 0;
-  s.sites.mine.auto = false;
-  town.update(30, s);
-  const basket = town.models.drill.root.getObjectByName('Fresh pickings');
-  const packed = () => crop.children.filter((item) => item.visible).length;
-  assert.equal(crop.visible, false);
+  advance(s, 15000);
+  town.update(15, s);
   assert.equal(pile.visible, false);
-  advance(s, 7000);
-  town.update(37, s);
-  assert.equal(basket.visible, true);
-  assert.equal(packed(), 0);
-  for (let n = 1; n <= 4; n++) {
-    const t = n * catalog.drill.cycle;
-    advance(s, t * 1000);
-    town.update(30 + t, s);
-    assert.equal(basket.visible, false);
-    assert.equal(crop.visible, true);
-    assert.equal(packed(), n);
-  }
-  assert.equal(act(s, 'collect', 'drill'), 4 * catalog.drill.batch);
-  town.update(76, s);
-  assert.equal(crop.visible, false);
-  assert.equal(packed(), 0);
+  assert.equal(act(s, 'collect', id), 5n);
+  town.update(16, s);
   assert.equal(pile.visible, true);
   const partial = pile.scale.y;
-  s.coins = capacity(s);
-  town.update(78, s);
-  const full = pile.scale.y;
-  assert.ok(full > partial);
-  assert.ok(act(s, 'invest', 'vault', 1));
-  town.update(80, s);
-  assert.ok(pile.scale.y < full);
-});
-
-test('Viola lifts the delivery basket from the cart as the barn doors open', () => {
-  const scene = buildTown({});
-  const s = newCompany(0);
-  assert.ok(act(s, 'hire', 'drill'));
-  const shed = scene.models.drill.root;
-  const door = shed.getObjectByName('Right barn door');
-  const delivery = scene.residents.drill.delivery;
-  const basketPoint = () => shed.worldToLocal(delivery.getWorldPosition(new T.Vector3()));
-  let resting, closed;
-  for (let frame = 0; frame <= 112; frame++) {
-    advance(s, frame * 50);
-    scene.update(frame / 20, s);
-    if (frame === 0) closed = door.position.x;
-    if (frame === 96) {
-      assert.ok(door.position.x > closed + 0.2);
-      assert.equal(delivery.visible, true);
-      resting = basketPoint();
-    }
-    if (frame === 104)
-      assert.ok(resting.distanceTo(basketPoint()) < 0.001, 'stays on the grip during the turn');
-  }
-  assert.equal(delivery.visible, true);
-  assert.ok(basketPoint().z > resting.z + 0.4, 'basket has left the cart');
-  scene.update(5.7, s, { id: 'drill', plot: [12, 12] });
-  assert.equal(door.position.x, closed, 'no visitor while placing the farm');
-  assert.equal(s.sites.drill.till, 0);
-});
-
-test('the runner turns along its track while a sack fills and is exchanged', () => {
-  const s = newCompany(0);
-  const mill = town.models.mine.root;
-  const runner = mill.getObjectByName('Runner stone');
-  const stone = mill.getObjectByName('Grinding wheel');
-  const sack = mill.getObjectByName('Flour bag');
-  const start = 90;
-  town.update(start, s);
-  const first = runner.rotation.y,
-    angle = stone.rotation.y,
-    height = sack.scale.y;
-  const t = 6;
-  advance(s, t * 1000);
-  town.update(start + t, s);
-  assert.ok(runner.rotation.y > first + 3);
-  assert.ok(stone.rotation.y < angle - 3);
-  assert.ok(sack.scale.y > height + 0.2);
-  advance(s, catalog.mine.cycle * 1000);
-  town.update(start + catalog.mine.cycle, s);
-  assert.equal(sack.scale.y, height);
-});
-
-test('the peel brings a risen loaf out of the oven and returns empty', () => {
-  const s = newCompany(0);
-  assert.ok(act(s, 'place', 'works', catalog.works.plot));
-  const peel = town.models.works.root.getObjectByName('Bread peel');
-  const loaf = peel.getObjectByName('Baking loaf');
-  const sample = (q) => {
-    const t = q * catalog.works.cycle;
-    advance(s, Math.round(t * 1000));
-    town.update(100 + t, s);
-    return [peel.position.z, loaf.scale.x];
-  };
-  const [home, unloaded] = sample(0);
-  sample(0.12);
-  const starter = loaf.scale.y;
-  const [inside] = sample(0.51);
-  assert.equal(inside, home);
-  assert.ok(loaf.scale.y > starter * 1.8, 'the loaf rises inside the oven');
-  const [out, baked] = sample(0.758);
-  assert.ok(out - home > 0.85);
-  assert.ok(baked > 0.98 && unloaded < 0.01);
-  assert.deepEqual(sample(1), [home, unloaded]);
-});
-
-test('crew walk, pick up goods, return, pause and follow a moved workplace without touching the economy', () => {
-  const s = newCompany(0);
-  const flint = town.residents.mine.root;
-  const parcel = flint.getObjectByName('Delivery');
-  const first = town.residents.press.root;
-  const sample = (t) => {
-    advance(s, Math.round(t * 1000));
-    const copy = structuredClone(s);
-    town.update(130 + t, s);
-    assert.deepEqual(s, copy);
-    return flint.position.clone();
-  };
-  const home = sample(0);
-  assert.ok(flint.visible);
-  assert.equal(parcel.visible, false);
-  assert.equal(first.visible, false);
-  assert.ok(act(s, 'hire', 'press'));
-  const out = sample(6);
-  assert.ok(out.distanceTo(home) > 0.25);
-  assert.ok(first.visible && parcel.visible);
-  sample(8);
-  assert.equal(parcel.visible, false);
-  assert.ok(act(s, 'toggle', 'mine'));
-  const resting = sample(9);
-  assert.ok(resting.distanceTo(sample(11)) < 0.18);
-  assert.equal(parcel.visible, false);
-  assert.ok(act(s, 'place', 'mine', [14, 10]));
-  assert.ok(sample(12).distanceTo(resting) > 12);
-  assert.ok(act(s, 'toggle', 'mine'));
-  assert.ok(act(s, 'pack', 'mine'));
-  sample(13);
-  assert.ok(!flint.visible);
-  assert.ok(act(s, 'place', 'mine', catalog.mine.plot));
-  sample(14);
-  assert.ok(flint.visible && s.sites.mine.auto);
+  advance(s, 30000);
+  assert.equal(act(s, 'collect', id), 5n);
+  town.update(30, s);
+  assert.ok(pile.scale.y > partial);
+  assert.ok(act(s, 'build', 'press', [0.5, 0.5]));
+  town.update(31, s);
+  assert.equal(pile.scale.y, partial);
 });
 
 test('all seven residents keep valid joint transforms throughout a loaded step and a greeting', () => {
@@ -295,49 +168,9 @@ test('each resident has one weighted mesh that deforms cleanly through a loaded 
   }
 });
 
-test('the gloved palms stay on the same part of each load during pickup, walking and a greeting', () => {
-  // Broad contact regions, in the local frame of the goods. A closed
-  // hand has a little depth, but it should never slide along the handle.
-  const holds = {
-    mine: [[1, 0.07, 0.32, -0.025]],
-    press: [[-1, 0, -0.064, 0]],
-    drill: [[1, 0, 0.267, 0]],
-    works: [
-      [-1, -0.15, 0.06, -0.024],
-      [1, 0.15, 0.06, -0.024],
-    ],
-  };
-  for (const [id, targets] of Object.entries(holds)) {
-    const { root, pose } = town.residents[id];
-    const load = root.getObjectByName('Delivery');
-    const shoulders = root.getObjectByName('Spine').children.filter((o) => o.name === 'Shoulder');
-    const palms = targets.map(([side, x, y, z]) => ({
-      wrist: shoulders.find((o) => Math.sign(o.position.x) === side).getObjectByName('Wrist'),
-      contact: new T.Vector3(x, y, z),
-    }));
-    for (let i = 0; i <= 48; i++) {
-      const u = i / 48;
-      const options = [
-        { settle: u, bow: 0.64 * Math.max(0, 1 - 3 * u) },
-        { walk: 1, stride: 2 * Math.PI * u, stepLength: 0.938 * people[id].stride },
-        { attention: 1, wave: id === 'works' ? 0 : 1, bow: id === 'works' ? 0.18 * u : 0 },
-      ];
-      for (const action of options) {
-        pose(5 + u, { carry: 1, ...action });
-        root.updateMatrixWorld(true);
-        for (const { wrist, contact } of palms) {
-          const palm = new T.Vector3(0, -0.061 * people[id].hand, 0);
-          load.worldToLocal(wrist.localToWorld(palm));
-          assert.ok(palm.distanceTo(contact) < 0.006, root.name + ' lost the grip at frame ' + i);
-        }
-      }
-    }
-  }
-});
-
 test('both boot soles take turns supporting each resident without sinking below the ground', () => {
   const p = new T.Vector3();
-  for (const [id, { root, pose }] of Object.entries(town.residents)) {
+  for (const { root, pose, who } of Object.values(town.residents)) {
     const mesh = root.getObjectByProperty('isSkinnedMesh', true);
     const { position, skinIndex } = mesh.geometry.attributes;
     const soles = mesh.skeleton.bones.flatMap((joint, index) => {
@@ -357,7 +190,7 @@ test('both boot soles take turns supporting each resident without sinking below 
           walk: 1,
           carry,
           stride: (i * Math.PI) / 16,
-          stepLength: people[id].stride * (carry ? 0.938 : 1),
+          stepLength: who.stride * (carry ? 0.938 : 1),
         });
         root.updateMatrixWorld(true);
         const floor = soles.map((vertices) =>
@@ -367,7 +200,7 @@ test('both boot soles take turns supporting each resident without sinking below 
         assert.ok(base > -0.006 && base < 0.019, root.name + ' lost the ground at frame ' + i);
         // Moss shuffles under his pack. Count a step once the free boot
         // clears half its ankle height, even with that shorter gait.
-        if (Math.max(...floor) > people[id].boot * 0.0005) support.add(floor.indexOf(base));
+        if (Math.max(...floor) > who.boot * 0.0005) support.add(floor.indexOf(base));
       }
       assert.equal(support.size, 2, root.name);
     }
@@ -377,40 +210,42 @@ test('both boot soles take turns supporting each resident without sinking below 
 test('taps reach a visible resident, respect solid roofs and ignore the placement preview', () => {
   const state = newCompany(0);
   town.update(151, state);
-  const flint = town.residents.mine.root;
+  const moss = town.residents.moss.root;
   const hall = town.models.vault.root;
   const pick = () => {
     town.scene.updateMatrixWorld(true);
     const direction = new T.Vector3(-0.4676, -0.7501, -0.4676).normalize();
-    const origin = flint.position
+    const origin = moss.position
       .clone()
       .add(new T.Vector3(0, 0.53, 0))
       .addScaledVector(direction, -100);
     return town.personAt(new T.Raycaster(origin, direction));
   };
-  flint.position.set(0, 0.034, 0);
-  assert.equal(pick(), 'flint');
-  flint.visible = false;
+  moss.visible = true;
+  moss.position.set(0, 0.034, 0);
+  assert.equal(pick(), 'moss');
+  moss.visible = false;
   assert.equal(pick(), undefined);
-  flint.visible = true;
-  flint.position.copy(hall.position).add(new T.Vector3(-2.41, 0.034, -2.41));
+  moss.visible = true;
+  moss.position.copy(hall.position).add(new T.Vector3(-2.41, 0.034, -2.41));
   assert.equal(pick(), undefined);
   const renderer = { render() {} },
     camera = { top: 1.7 };
-  town.drawFollowing(renderer, camera, flint);
+  town.drawFollowing(renderer, camera, moss);
   assert.ok(hall.visible);
-  assert.equal(pick(), 'flint');
+  assert.equal(pick(), 'moss');
   town.drawFollowing(renderer, camera);
   assert.equal(pick(), undefined);
-  town.update(152, state, { id: 'press', plot: [0.5, 0.5] });
-  flint.position.set(0, 0.034, 0);
+  town.update(152, state, { id: 'press', kind: 'press', plot: [0.5, 0.5] });
+  moss.position.set(0, 0.034, 0);
   assert.equal(pick(), undefined);
 });
 
 test('a close follow keeps the stand solid beside a walker and fades it only behind the awning', () => {
   const state = newCompany(0);
+  const id = act(state, 'build', 'press', [0.5, 0.5]);
   town.update(153, state);
-  const root = town.models.press.root;
+  const root = town.models[id].root;
   const focus = town.residents.june.root;
   const sample = (x, z, top) => {
     focus.position.copy(root.position).add(new T.Vector3(x, 0.034, z));
@@ -432,36 +267,6 @@ test('a close follow keeps the stand solid beside a walker and fades it only beh
   assert.ok(!sample(-2, -2, 7.6));
   assert.ok(sample(-2, -2, 1.5));
   town.drawFollowing({ render() {} }, { top: 1.5 });
-});
-
-test('greeting during a lift keeps the sack in hand, looks up and resumes work without pausing sales', () => {
-  const s = newCompany(0);
-  const control = structuredClone(s);
-  const flint = town.residents.mine;
-  const goods = flint.root.getObjectByName('Delivery');
-  const start = 3.91;
-  const sample = (i) => {
-    const seconds = start + i / 60;
-    advance(s, Math.round(seconds * 1000));
-    town.update(200 + seconds, s);
-    return flint.root.position.clone();
-  };
-  sample(0);
-  flint.greet();
-  let paused;
-  for (let i = 1; i <= 270; i++) {
-    const pos = sample(i);
-    if (i === 55) paused = pos;
-    if (i >= 55 && i <= 108) {
-      assert.ok(goods.visible && goods.scale.x > 0.98);
-      assert.ok(Math.cos(flint.root.rotation.y - Math.PI / 4) > 0.97);
-      assert.ok(paused.distanceTo(pos) < 0.05);
-    }
-  }
-  assert.ok(flint.root.position.distanceTo(paused) > 0.38);
-  advance(control, s.time);
-  assert.deepEqual(s, control);
-  assert.ok(s.coins > 1250);
 });
 
 test('both eye marks lie on the front of the skinned head and turn with it', () => {
@@ -562,62 +367,6 @@ test('a happy squint stays with its wearer across successive draws and shadow pa
   assert.deepEqual(expression(kit), smile);
 });
 
-test('crossing paths and tight queues keep couriers clear of one another and buildings', async () => {
-  const { streets } = await import('../game/routes.js');
-  const s = newCompany(0);
-  act(s, 'place', 'works', catalog.works.plot);
-  for (const id of ids) {
-    if (id === 'vault' || s.sites[id].manager) continue;
-    s.coins = 2000;
-    assert.ok(act(s, 'hire', id));
-  }
-  const actors = Object.values(town.residents);
-  const prior = actors.map(() => new T.Vector3());
-  const passages = [
-    [22, null],
-    [56, { press: [16.5, -17.5], mine: [20, -12], drill: [16.5, -11.5], works: [13, -17], vault: [20, -16] }],
-    [105, Object.fromEntries(ids.map((id) => [id, catalog[id].plot]))],
-  ];
-  for (const [start, layout] of passages) {
-    if (layout) for (const id of ids) s.sites[id].plot = layout[id];
-    const plan = streets(s);
-    for (let i = 0; i < 150; i++) {
-      const t = start + i / 30;
-      advance(s, Math.round(t * 1000));
-      town.update(t, s);
-      for (const [k, { root }] of actors.entries()) {
-        const p = root.position;
-        assert.ok(root.visible, root.name);
-        assert.ok(plan.safe([p.x, p.z], 0.246), root.name);
-        if (i) assert.ok(p.distanceTo(prior[k]) < 0.111, root.name + ' jumped');
-        for (let j = 0; j < k; j++) assert.ok(p.distanceTo(prior[j]) > 0.41, root.name + ' collided');
-        prior[k].copy(p);
-      }
-    }
-  }
-});
-
-test('pausing a delivery sends Flint back on foot and keeps his workplace at the same plot', () => {
-  const state = newCompany(0);
-  const { root } = town.residents.mine;
-  const soles = root.getObjectByName('Footfall').material.uniforms;
-  let steps = 0;
-  for (let i = 0; i <= 190; i++) {
-    const t = i / 30;
-    advance(state, Math.round(t * 1000));
-    if (i === 54) assert.ok(act(state, 'toggle', 'mine'));
-    const prev = root.position.clone();
-    town.update(400 + t, state);
-    if (i < 54) continue;
-    assert.ok(root.position.distanceTo(prev) < 0.116);
-    if (Math.max(soles.lhs.value.z, soles.rhs.value.z) > 0.05) steps++;
-  }
-  assert.ok(steps > 8);
-  assert.ok(root.position.distanceTo(town.models.mine.root.position) < 3.1);
-  assert.deepEqual(state.sites.mine.plot, catalog.mine.plot);
-  assert.ok(!state.sites.mine.auto);
-});
-
 test('resident detail switches reuse the same pose, faces and index buffer', () => {
   const renderer = { domElement: { height: 1080 } };
   for (const { root } of Object.values(town.residents)) {
@@ -648,4 +397,112 @@ test('resident detail switches reuse the same pose, faces and index buffer', () 
     assert.deepEqual(draw(9), close);
     renderer.domElement.height = 1080;
   }
+});
+
+test('each enclosed building has one roof with continuous seams and outward normals', () => {
+  for (const [id, build] of Object.entries(designs)) {
+    const root = new T.Group();
+    build(root);
+    const roofs = [];
+    root.traverse(({ userData }) => {
+      if (userData.finish !== ROOF) return;
+      assert.ok(Object.values(roofColors).includes(userData.color), id + ' uses the village roof palette');
+      roofs.push(userData.shape);
+    });
+    if (id === 'press') {
+      assert.equal(roofs.length, 0, 'the open stand keeps its fabric canopy');
+      continue;
+    }
+    assert.equal(roofs.length, 1, id);
+    const {
+      index,
+      attributes: { position, normal },
+    } = roofs[0];
+    const triangle = new T.Triangle();
+    const face = new T.Vector3(),
+      n = new T.Vector3();
+    const edges = new Set();
+    for (let i = 0; i < index.count; i += 3) {
+      const [j, k, l] = index.array.subarray(i, i + 3);
+      triangle.setFromAttributeAndIndices(position, j, k, l).getNormal(face);
+      triangle.setFromAttributeAndIndices(normal, j, k, l).getMidpoint(n);
+      assert.ok(face.dot(n) > 0, id + ' inverted or degenerate face');
+      // Each edge must occur exactly twice, once in each direction.
+      for (const [u, v] of [
+        [j, k],
+        [k, l],
+        [l, j],
+      ])
+        edges.add(u * position.count + v);
+    }
+    assert.equal(edges.size, index.count, id + ' repeated edge');
+    for (const edge of edges) {
+      const u = Math.floor(edge / position.count),
+        v = edge % position.count;
+      assert.ok(edges.has(v * position.count + u), id + ' open seam');
+    }
+  }
+});
+
+test('mirrored walls still face outwards after batching with ordinary ones', () => {
+  const wall = new T.PlaneGeometry();
+  const material = new T.MeshBasicMaterial();
+  for (const geometry of [wall, wall.toNonIndexed()]) {
+    const root = new T.Group();
+    for (const x of [-1, 1]) {
+      const part = piece(root, geometry, 0xffffff, x, 0, 0);
+      part.scale.x = x;
+    }
+    batch(root, material);
+    for (const x of [-1, 1]) {
+      const ray = new T.Raycaster(new T.Vector3(x, 0.15, 1), new T.Vector3(0, 0, -1));
+      assert.equal(ray.intersectObject(root).length, 1);
+    }
+  }
+});
+
+test('the oak door follows visible visitors at the current entrance, even after moving Town Hall', () => {
+  const company = newCompany(0);
+  const hall = new T.Group();
+  const update = designs.vault(hall);
+  const door = hall.getObjectByName('Sliding oak door');
+  const root = new T.Group();
+  const cast = { visitor: { root } };
+  const [x, z] = company.sites.vault.plot;
+  root.position.set(x + 2.26, 0, z - 0.17);
+  const before = structuredClone(company);
+  const open = workshopState(company, 'vault', cast);
+  assert.equal(open.arrival, 1);
+  assert.equal(workshopState(company, 'vault').arrival, 0);
+  update(1, open);
+  const position = door.position.x;
+  root.visible = false;
+  const hidden = workshopState(company, 'vault', cast);
+  assert.equal(hidden.arrival, 0);
+  update(2, hidden);
+  assert.ok(door.position.x > position + 0.25);
+  assert.deepEqual(company, before);
+  root.visible = true;
+  assert.ok(act(company, 'place', 'vault', [x + 6, z]));
+  assert.equal(workshopState(company, 'vault', cast).arrival, 0);
+  root.position.x += 6;
+  assert.equal(workshopState(company, 'vault', cast).arrival, 1);
+});
+
+test('the town bell responds to a deposit, ignores portraits and spending, then settles', () => {
+  const hall = new T.Group();
+  const update = designs.vault(hall);
+  const bell = hall.getObjectByName('Town bell');
+  const tilt = (t, stock, portrait = false) => {
+    update(t, { stock, portrait });
+    return Math.abs(bell.rotation.z);
+  };
+  tilt(0, 0.32);
+  tilt(0.1, 0.99, true);
+  assert.ok(tilt(0.3, 0.32) < 0.03);
+  tilt(1, 0.12);
+  assert.ok(tilt(1.2, 0.12) < 0.03);
+  tilt(2, 0.32);
+  assert.ok(tilt(2.2, 0.32) > 0.1);
+  assert.ok(tilt(6, 0.32) < 0.03);
 });

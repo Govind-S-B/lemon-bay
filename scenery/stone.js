@@ -1,4 +1,3 @@
-import * as T from 'three';
 import {
   TAU,
   Shape,
@@ -10,15 +9,13 @@ import {
   blend,
   random,
   smooth,
-  rad,
   cylinder,
   vec,
 } from './core.js';
-import { tuftFamily } from './plants.js';
 
 // Intersect a set of hand-positioned cutting planes. Each surviving patch is
 // one authored face with a consistent normal, even across its fan triangles.
-export function carve(seed, block = false, small = false, ledge = false, distant = false) {
+export function carve(seed, block = false, small = false, distant = false) {
   const r = random(seed),
     planes = [];
   function plane(x, y, z, d, tone = 1) {
@@ -29,8 +26,7 @@ export function carve(seed, block = false, small = false, ledge = false, distant
     leanZ = r(-0.14, 0.14);
   const slope = block ? 0.043 : small ? 0.225 : r(0.21, 0.38);
   plane(leanX * 0.56, 1, leanZ * 0.66, 1, 1.045);
-  if (ledge) plane(leanX * 0.8, -1, leanZ * 0.72, 0.318, 0.79);
-  else plane(0, -1, 0, 0.28, 0.74);
+  plane(0, -1, 0, 0.28, 0.74);
   for (const [x, z] of [
     [1, 0],
     [0, 1],
@@ -43,13 +39,6 @@ export function carve(seed, block = false, small = false, ledge = false, distant
     // Main battered side, lower foot, second shallow plane and lit arris.
     plane(x, tilt, z, w, r(0.945, 1.02));
     plane(x, -0.53, z, w + 0.02, 0.85);
-    // Cut the exposed underside back into the cliff. The small change
-    // of rake on each side keeps high blocks from ending in square feet.
-    if (ledge) {
-      plane(x, -1.46 + lean, z, w + 0.087, 0.872);
-      plane(x + z * 0.19, -2.46, z - x * 0.19, w + 0.294 + lean * 0.48, 0.887);
-      plane(x + z, -1.69, z - x, w * 1.41 + 0.156, 0.91);
-    }
     const lip = block ? r(0.035, 0.12) : r(0.086, 0.228);
     plane(x, tilt + lip * 2.85, z, w + lip * 1.99, r(0.988, 1.042));
     plane(x, tilt + 0.97, z, w + 0.97 - lip - 0.071, 1.03);
@@ -63,22 +52,12 @@ export function carve(seed, block = false, small = false, ledge = false, distant
     plane(u, t + 0.81, v, c + r(0.42, 0.83), r(0.95, 1.07));
     if (!small) plane(u + 0.23 * v, t + 0.6, v - 0.23 * u, c + r(0.435, 0.78), r(0.9, 1.065));
   }
-  // Repeated planting queries read all four plane coefficients together.
-  const cuts = new Float64Array(4 * planes.length);
-  for (let i = 0; i < planes.length; i++) {
-    const { n, d } = planes[i];
-    n.toArray(cuts, 4 * i);
-    cuts[4 * i + 3] = d;
-  }
   const rotation = r(0, TAU),
     shift = r(-0.17, 0.17),
     seam = small || r() < 0.39 ? 2 : 0;
-  // Paving and shore chips each need only one finish. Reuse a cut when
-  // the same family occurs on both the shore and the cliff.
+  // A prop needs only one finish. Share it across repeated instances.
   let sharp, round;
   return {
-    planes,
-    cuts,
     get geometry() {
       return (sharp ??= chipped(planes, block, rotation, shift, seam, distant));
     },
@@ -89,7 +68,7 @@ export function carve(seed, block = false, small = false, ledge = false, distant
 }
 
 // Nearby and distant indices share positions, tones and normals. Keep
-// the full cut while baking shadows and inspecting a shelf up close.
+// the full cut while baking shadows and inspecting a stone up close.
 function finishCut(s, far, normals) {
   const g = s.geometry(false, normals);
   if (far) {
@@ -306,8 +285,6 @@ float fracture(vec2 p){
   return max(a,cut(p,vec2(-.303,-.114),vec2(-.495,-.15),.009));
 }
 `;
-// The cove and cliff share the same chipped granite. The beach darkens
-// with the tide and the cliff gets a little light bounced from the stream.
 export const graniteTone = (t) => blend(rgb(0x766f79), rgb(0xb7a7a2), t);
 const granitePaint =
   veins +
@@ -340,158 +317,26 @@ void main(){
   gl_FragColor=vec4(color,1.);
 }`;
 
-// A short strip records the channel the stone borders. At any point along
-// the river it gives the center, half-width and elevation, so reflected
-// light stays on the wet edge as the channel is moved or rescaled.
-function waterline(river) {
-  const count = 640,
-    data = new Uint8Array(count * 4);
-  for (let i = 0; i < count; i++) {
-    const v = -24 + ((i + 0.5) * 27) / count;
-    const y = (river.level(v) * 255) / 24;
-    data[i * 4] = Math.round(((river.center(v) + 2) * 255) / 8);
-    data[i * 4 + 1] = Math.round((river.width(v) * 255) / 6);
-    data[i * 4 + 2] = Math.floor(y);
-    data[i * 4 + 3] = Math.round((y - Math.floor(y)) * 255);
-  }
-  const profile = new T.DataTexture(data, count, 1);
-  profile.magFilter = profile.minFilter = T.LinearFilter;
-  profile.needsUpdate = true;
-  const origin = new T.Vector2(...river.world(0, 0));
-  return {
-    profile: { value: profile },
-    mouth: { value: origin },
-    transverse: { value: new T.Vector2(...river.world(1, 0)).sub(origin) },
-  };
-}
-
-const cliff =
-  granitePaint +
-  `
-uniform sampler2D profile;
-uniform vec2 mouth, transverse;
-varying vec4 strata;
-void main(){
-  vec3 n=normalize(N);
-  vec3 rgb=graniteColor();
-  vec2 p=P.xz+vec2(.32,-.66)*P.y;
-  vec4 f=noise4(.092*p),g=noise4(.017*p);
-  // Hairline splits on a few upright slabs. Fade them out before
-  // their opposing highlights are closer than a pixel.
-  vec2 side=strata.xy+vec2(g.g,f.b)*.056;
-  side.x*=strata.z>.5?-1.:1.;
-  side+=vec2((fract(strata.z*16.1)-.5)*1.26,(fract(strata.z*33.)-.5)*.64);
-  side=mat2(.889,.458,-.458,.889)*side;
-  float joint=smoothstep(.48,.91,strata.w)*smoothstep(.31,.58,strata.z)
-             *(1.-smoothstep(.33,.67,abs(n.y)))*(1.-smoothstep(.01,.065,fwidth(side.x)));
-  if(joint>0.)rgb*=1.+joint*(.174*fracture(side+vec2(.019,-.01))-.271*fracture(side));
-  // Water on the base leaves a soft dark tide mark. Light scattered
-  // back up by the water gently tints the shaded side of the granite.
-  vec2 p2=P.xz-mouth;
-  float u=dot(transverse,p2);
-  float v=dot(vec2(-transverse.y,transverse.x),p2);
-  vec4 info=texture2D(profile,vec2((v+24.)/27.,.5));
-  float across=u-(info.r*8.-2.);
-  float edge=abs(across)-info.g*6.;
-  float distance=P.y-24.*(info.b+info.a/255.);
-  float bank=(1.-smoothstep(.04,1.53,edge))*(1.-smoothstep(2.21,3.1,v));
-  float wet=(1.-smoothstep(-.046,.173,distance+f.g*.067+g.g*.072))*bank;
-  float inward=smoothstep(-.85,.97,-sign(across)*dot(transverse,n.xz));
-  float pool=1.-smoothstep(.035,1.43,abs(distance));
-  float light=bank*(.15+.85*inward)*(.42+.58*pool);
-  rgb*=mix(vec3(1.),vec3(.739,.807,.888),wet);
-  rgb+=light*vec3(.024,.063,.095);
-  // Above the first lip the stream emerges under the canopy.
-  float recess=(1.-smoothstep(-23.29,-21.665,v))*(1.-smoothstep(.03,1.387,distance));
-  rgb*=mix(vec3(1.),vec3(.61,.69,.797),recess*bank);
-  gl_FragColor=vec4(rgb,.918);
-}`;
-
-export function masonry(group, pal, river) {
-  const family = (length, small = false, ledge = false) =>
-    Array.from({ length }, (_, i) => carve(1781 + i * 3157, i >= 10, small, ledge, true));
-  const assets = family(14),
-    chips = family(10, true),
-    ledges = family(10, false, true);
+export function masonry(group, pal) {
+  const family = (length, small) =>
+    Array.from({ length }, (_, i) => carve(1781 + i * 3157, i >= 10, small, true));
+  const assets = family(14, false),
+    chips = family(10, true);
   const stones = new Scatter(
     group,
     pal.paint(stone, {}, 'C=pigment.rrr*instanceColor;'),
     'Stone • split granite',
   );
-  const rock = pal.paint(
-    cliff,
-    waterline(river),
-    `
-    #ifdef USE_INSTANCING
-      C=pigment.rrr*instanceColor;
-      vec3 shift=P-instanceMatrix[3].xyz;
-      strata=vec4(dot(shift.xz,transverse),shift.y-.631*length(instanceMatrix[1].xyz),
-         fract(dot(instanceMatrix[3].xz,vec2(.731,1.013))),length(instanceMatrix[0].xyz));
-    #endif
-  `,
-  );
-  rock.vertexShader = 'varying vec4 strata; uniform vec2 transverse;\n' + rock.vertexShader;
-  const outcrops = new Scatter(group, rock, 'Cascade • weathered granite');
-  function put(r, x, y, z, rx, h, rz, a, c, block = false, cliffside = false) {
-    // Keep the original shore cuts on the smaller stones. Exposed
-    // shelves get a cut underside, tall walls get rounded arrises.
-    const shapes = !block && rx < 0.45 ? chips : cliffside && !block && y > 0.91 ? ledges : assets;
+  function put(r, x, y, z, rx, h, rz, a, c, block = false) {
+    const shapes = !block && rx < 0.45 ? chips : assets;
     const shape = shapes[Math.floor(block ? r(10, 14) : r(0, 10))];
-    const batch = cliffside ? outcrops : stones;
-    const cut = cliffside && (block || h > rx * 1.86) ? shape.rounded : shape.geometry;
-    // Shore rocks overlap the waterline. Preserve their local draw order.
     const stretch = z > 24 ? Math.floor(x / 21) : '';
-    batch.put(cut, x, y, z, rx, h, rz, a, c, stretch);
-    if (!cliffside) return;
-    // Exit of an orthogonal ray through the original cutting planes.
-    // Grass grows at the vertical exit, vines follow the downhill face.
-    const cs = Math.cos(a),
-      sn = Math.sin(a);
-    const localX = (dx, dz) => (cs * dx - sn * dz) / rx,
-      localZ = (dx, dz) => (sn * dx + cs * dz) / rz;
-    const cuts = shape.cuts;
-    function exit(u, w, v, du, dw, dv) {
-      // For m=max(|u|,|v|), the foot bounds m to 1.055 below y=0.
-      // Above it, m<=1.035+.167y and y<=1+.1764m, so m<1.24.
-      if (dw && (Math.abs(u) > 1.25 || Math.abs(v) > 1.25)) return null;
-      let top = Infinity,
-        bottom = -Infinity;
-      for (let i = 0; i < cuts.length; i += 4) {
-        const x = cuts[i],
-          y = cuts[i + 1],
-          z = cuts[i + 2];
-        const distance = cuts[i + 3] - x * u - y * w - z * v;
-        const slope = dw ? y : x * du + z * dv;
-        if (slope > 0) top = Math.min(top, distance / slope);
-        else if (slope < 0) bottom = Math.max(bottom, distance / slope);
-        else if (distance < 0) return null;
-        if (bottom > top) return null;
-      }
-      return top;
-    }
-    const [us, vs] = river.local(x, z);
-    const [tx, tz] = river.world(us, vs + 1);
-    const acrossX = localX(tz - z, x - tx),
-      acrossZ = localZ(tz - z, x - tx);
-    const downX = localX(tx - x, tz - z),
-      downZ = localZ(tx - x, tz - z);
-    return {
-      top(px, pz) {
-        const q = exit(localX(px - x, pz - z), 0, localZ(px - x, pz - z), 0, 1, 0);
-        return q === null ? null : y + h * q;
-      },
-      front(u, py) {
-        const q = exit((u - us) * acrossX, (py - y) / h, (u - us) * acrossZ, downX, 0, downZ);
-        return q === null ? null : vs + q;
-      },
-    };
+    stones.put(shape.geometry, x, y, z, rx, h, rz, a, c, stretch);
   }
   return {
     put,
     finish() {
-      // Reuse the forest's visibility pass. Only the exposed portion of
-      // each rock family needs to be drawn when looking into the channel.
-      const meshes = [...stones.build(), ...outcrops.build()];
+      const meshes = stones.build();
       for (const m of meshes) {
         brightness(m.geometry);
         m.onBeforeRender = stoneView;
@@ -499,130 +344,6 @@ export function masonry(group, pal, river) {
       return visibleInstances(meshes);
     },
   };
-}
-
-// Landmark groups in shoreline coordinates. Each tuple is alongshore position,
-// distance from the grass, two radii, rise, and bearing.
-const landmarks = [
-  [-39, 1.9, 1.55, 1.27, 2.2, 25],
-  [-36.5, 2.53, 1.12, 0.88, 1.21, -40],
-  [-33.74, 3.14, 1.3, 1.1, 1.6, 20],
-  [-31.56, 2.59, 1.09, 1, 1.52, -20],
-  [-30.86, 4.69, 0.89, 0.65, 0.78, 40],
-  [-28.35, 2.49, 1.1, 0.91, 1.4, 0],
-  [-23.64, 3.78, 1.55, 1.23, 2.09, 13],
-  [-22, 2.57, 0.86, 0.75, 1.16, 45],
-  [-21, 3.88, 1.21, 1.11, 1.65, 27],
-  [-20.21, 2.82, 0.92, 0.72, 1.17, -42],
-  [-17.65, 4.28, 0.66, 0.63, 0.78, 26],
-  [-16.82, 2.05, 1.16, 1.04, 1.47, -17],
-  [-15.93, 3.13, 0.66, 0.62, 0.72, -40],
-  [-8.96, 3.66, 1.52, 1.26, 1.84, 19],
-  [-7.59, 2.58, 0.72, 0.74, 0.85, 40],
-  [-7.18, 3.62, 0.65, 0.8, 0.89, -45],
-  [-4.72, 3.51, 0.74, 0.61, 0.71, 16],
-  [-3.59, 2.21, 1.03, 0.82, 1.23, -3],
-  [-2.04, 2.97, 0.75, 0.66, 0.79, 40],
-  [2.79, 2.55, 1.2, 1.12, 1.46, 10],
-  [4.71, 1.75, 0.69, 0.73, 1.03, 23],
-  [5.19, 2.92, 1.05, 0.96, 1.48, -35],
-  [7.03, 3.04, 0.84, 0.74, 0.84, 13],
-  [10.83, 3.15, 1.1, 0.92, 1.51, -10],
-  [12.06, 3.86, 0.84, 0.78, 1.11, 39],
-  [16.01, 3.07, 1.07, 0.91, 1.32, 30],
-  [17.49, 2.71, 0.74, 0.63, 0.82, 22],
-  [18.58, 0.99, 0.8, 0.81, 1.12, 15],
-  [21.63, 3.24, 1.24, 1.06, 1.38, -17],
-  [22.37, 1.95, 0.88, 0.96, 1.21, 33],
-  [25.24, 3.13, 1.45, 1.1, 1.52, 40],
-  [27.37, 2.52, 1.06, 1.03, 1.46, -42],
-  [28.93, 1.05, 1.67, 1.24, 2.23, 5],
-  [29.91, 3.72, 0.99, 0.88, 1.12, 17],
-  [32.51, 1.62, 1.37, 1.12, 1.68, 32],
-  [33.65, 3.54, 1.52, 1.14, 1.85, 43],
-  [36.08, 1.71, 1.74, 1.26, 2.36, 5],
-];
-
-export function beach(group, pal, land, stone, o) {
-  const r = random(o.seed),
-    sedges = tuftFamily(group, pal, 'Dune sedges');
-  const groups = [...landmarks];
-  for (let x = -84; x < 84; x += r(1, 3.2)) {
-    if (x < -41 || x > 38) groups.push([x, r(1, 3), r(0.6, 1.5), r(0.52, 1.24), r(0.66, 2), r(0, 180)]);
-  }
-  const grass = random(3141);
-  const granite = () => graniteTone(r());
-  for (const [x, d, rx, rz, height, a] of groups) {
-    const z = 25 + d * o.width;
-    const y = land.ground(x, z) - 0.08;
-    stone.put(
-      r,
-      x,
-      y,
-      z,
-      rx * o.rockSize,
-      height * o.rockSize,
-      rz * o.rockSize,
-      rad(a + o.rotation),
-      granite(),
-    );
-    for (let i = 0; i < 32; i++) {
-      const t = grass(0, TAU),
-        k = grass(0.87, 1.24) * o.rockSize;
-      const px = x + Math.cos(t) * rx * k,
-        pz = z + Math.sin(t) * rz * k;
-      if (pz > 27.1 || pz < 24.91) continue;
-      sedges.put(
-        grass,
-        px,
-        land.ground(px, pz) - 0.032,
-        pz,
-        grass(0.104, 0.26),
-        tint(rgb(0x709627), grass(0.75, 1.26)),
-        Math.floor(px / 12),
-      );
-    }
-    for (let i = 0; i < 15; i++) {
-      const t = r(0, TAU),
-        k = r(0.85, 1.5) * o.rockSize;
-      const px = x + Math.cos(t) * rx * k,
-        pz = z + Math.sin(t) * rz * k;
-      if (pz < 25.01) continue;
-      const w = r(0.035, 0.34) ** 1.14;
-      const bottom = land.ground(px, pz);
-      stone.put(r, px, bottom - 0.034, pz, w, w * r(0.54, 1.54), w * r(0.53, 1.3), r(0, TAU), granite());
-      if (pz < 27.54) {
-        // Seat the sedge in the gap just uphill, clear of the pebble.
-        const bank = pz - w * 1.08 - 0.044;
-        sedges.put(
-          r,
-          px,
-          land.ground(px, bank) - 0.023,
-          bank,
-          r(0.12, 0.3),
-          rgb(0x97b332),
-          Math.floor(px / 12),
-        );
-      }
-    }
-  }
-  for (let i = 0; i < 165; i++) {
-    const x = r(-42, 36),
-      z = 25 + r(0.13, 4.27) * o.width,
-      w = 0.053 + 0.51 * r() ** 3;
-    stone.put(
-      r,
-      x,
-      land.ground(x, z) - 0.04,
-      z,
-      w,
-      w * r(0.72, 1.53),
-      w * r(0.54, 1.22),
-      r(0, TAU),
-      granite(),
-    );
-  }
-  sedges.build();
 }
 
 export function trail(group, pal, land, stone, o) {

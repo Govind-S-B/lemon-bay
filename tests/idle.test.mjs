@@ -1,9 +1,10 @@
+import { villageWith } from './villages.mjs';
 import { test, assert, mapThree } from './fixtures.mjs';
-import { act, advance, catalog, newCompany } from '../atelier/simulation.js';
+import { act, advance } from '../game/economy.js';
 
 const hooks = mapThree();
 const T = await import('three');
-const { buildTown } = await import('../atelier/workshops.js');
+const { buildTown } = await import('../game/town.js');
 hooks.deregister();
 
 test('a hidden town retains routes and resumes current poses before its first shadow pass', () => {
@@ -11,10 +12,7 @@ test('a hidden town retains routes and resumes current poses before its first sh
     sun = { value: new T.Vector2(0.43, 0.39) };
   const live = buildTown({ time, sun }),
     deferred = buildTown({ time, sun });
-  const state = newCompany(0);
-  state.coins = 4000;
-  assert(act(state, 'place', 'works', catalog.works.plot));
-  for (const id of ['press', 'drill', 'works']) assert(act(state, 'hire', id));
+  const state = villageWith();
   const visible = { intersectsSphere: () => true },
     hidden = { intersectsSphere: () => false };
   let casts = [];
@@ -45,7 +43,7 @@ test('a hidden town retains routes and resumes current poses before its first sh
     return result;
   };
   let poses = 0;
-  const actor = deferred.residents.mine,
+  const actor = deferred.residents.moss,
     pose = actor.pose;
   actor.pose = (...args) => {
     poses++;
@@ -54,8 +52,8 @@ test('a hidden town retains routes and resumes current poses before its first sh
   for (let i = 0; i <= 730; i++) {
     const t = (time.value = i / 60);
     advance(state, Math.round(t * 1000));
-    if (i === 86 || i === 271) assert(act(state, 'toggle', 'press'));
-    if (i === 238) for (const town of [live, deferred]) town.residents.mine.greet();
+    if (i === 86 || i === 271) assert(act(state, 'toggle', 'press-1'));
+    if (i === 238) for (const town of [live, deferred]) town.residents.moss.greet();
     const frame = [0, 291, 337, 516, 679, 730].includes(i) ? visible : hidden;
     const before = poses;
     live.update(t, state, null);
@@ -80,21 +78,13 @@ test('a hidden town retains routes and resumes current poses before its first sh
   }
 });
 
-test('the design gallery completes a shift change before sleeping', () => {
-  // A worker partway through a shift change must finish walking home
-  // before a scene with no movement can go to sleep.
+test('a villager finishes greeting before a quiet view goes to sleep', () => {
   const town = buildTown({});
-  const actor = town.residents.mine;
-  const company = newCompany(0);
-  town.update(0, company, null, true);
-  assert.ok(act(company, 'toggle', 'mine'));
-  advance(company, 17);
-  town.update(0.017, company, null, true);
-  assert.ok(actor.rejoining);
+  const state = villageWith();
+  town.update(0, state, null, true);
+  town.residents.moss.greet();
+  town.update(0.2, state, null, true);
   assert.equal(town.sleep(), false);
-  for (let i = 2; i <= 480 && actor.rejoining; ++i) {
-    advance(company, i * 17);
-    town.update(i * 0.017, company, null, true);
-  }
+  town.update(3, state, null, true);
   assert.equal(town.sleep(), true);
 });

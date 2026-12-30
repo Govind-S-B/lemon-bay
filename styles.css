@@ -146,16 +146,6 @@ h2,h3,b,strong{font-weight:800;margin:0}
   .launch:hover{transform:translateY(-3px)}
 }
 
-#leave-preview{
-  position:absolute;left:var(--left);top:calc(var(--top) + 70px);pointer-events:auto;
-  border-radius:8px;background:#2d2229d9;color:#ffedae;box-shadow:0 2px #261c22af;
-  font:400 15px/1.2 var(--display);padding:7px 12px;text-decoration:none;
-}
-@media(max-width:620px),(max-height:540px){
-  #leave-preview{top:calc(var(--top) + 55px);font-size:12px}
-}
-.placing #leave-preview{display:none}
-
 /* Collection pointers stay anchored to the projected roof when panning. */
 #first-stand{
   position:absolute;transform:translate(-50%,-100%);color:white;
@@ -787,10 +777,6 @@ h2,h3,b,strong{font-weight:800;margin:0}
 #combo-pins .perk{grid-area:1/1;z-index:2}
 #combo-pins .perk:nth-child(2){z-index:1;transform:translate(5px,-5px)}
 #combo-pins .perk:nth-child(3){z-index:0;transform:translate(10px,-10px)}
-#combo-pins .numeric .perk{
-  grid-area:auto;width:auto;padding:0 5px;transform:none;text-shadow:0 1px #432532;
-  -webkit-text-stroke:2px #392032;paint-order:stroke fill
-}
 #combo-pins .inspected .perk{outline:3px solid #ffef88;outline-offset:1px}
 #combo-pins .near,#combo-pins .possible,#combo-pins .losing{
   border:2px solid #372528;border-radius:9px;padding:4px 7px;
@@ -866,10 +852,6 @@ h2,h3,b,strong{font-weight:800;margin:0}
   border:2px solid #ffdc79;box-shadow:0 3px 0 #392032,0 6px 15px #40213c44;
 }
 .discovery>span{grid-column:1/-1;color:#d1fa91;font-size:.9em}
-.preview-luck{margin-left:7px;color:#ffdb6a;font-size:.72em;-webkit-text-stroke-width:.13em}
-@media(max-width:910px){
-  body:has(#notice:is(.discovery,.move-summary):not([hidden])) #leave-preview{visibility:hidden}
-}
 @media(max-width:750px){
   #notice.discovery{max-width:min(430px,96vw)}
 }

@@ -18,7 +18,7 @@ import {
 import { recipes, rollPerks, perks } from '../game/perks.js';
 import { comboHint } from '../game/combo-ui.js';
 import { panelMarkup } from '../game/panels.js';
-import { showcase } from '../atelier/showcase.js';
+import { coachVillage } from './villages.mjs';
 
 test('perk IDs and dynamic icon lookups survive release property mangling', () => {
   const mangled = new Set(
@@ -158,11 +158,9 @@ test('malformed ownership cannot add another category, promote an ordinary shop,
   assert.deepEqual(reload(s).sites[id].perks, { morningEdition: true });
 });
 
-test('the isolated stacked preview shows owned, shared and timed perks through expiration', () => {
-  const preview = showcase('perks');
-  const { state: s } = preview;
+test('owned, shared and timed perks stack through Rush Hour expiration', () => {
+  const s = coachVillage(0, true);
   const id = s.rush.shop;
-  assert.equal(preview.canSave(), false);
   assert.deepEqual(names(s, id), ['legendary', 'rushHour', 'lunchRush', 'industrialSupply']);
   assert.equal(upgradeQuote(s, id).cost, 1080n);
   assert.equal(saleStats(s, id).batch, 120000n);

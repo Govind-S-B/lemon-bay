@@ -5,9 +5,8 @@ import { piece } from './kit.js';
 // and hems deliberate. The same control cage also places the lids and brows.
 export const sat = (x) => Math.min(1, Math.max(0, x));
 export const sq = (x) => x * x;
-export const bump = (x, y) => Math.exp(-x * x - y * y);
 export const tone = (f) => [f, f, f];
-export function curve(rows, t, tension = 0.427) {
+function curve(rows, t, tension = 0.427) {
   const j = Math.max(0, Math.min(rows.length - 2, Math.floor(t)));
   const a = rows[Math.max(0, j - 1)],
     b = rows[j],

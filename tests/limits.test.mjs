@@ -1,4 +1,4 @@
-import { test, assert, mapThree, mockGL } from './fixtures.mjs';
+import { test, assert, sceneryFixture, mapThree, mockGL } from './fixtures.mjs';
 
 const hooks = mapThree();
 const T = await import('three');
@@ -44,12 +44,18 @@ test('large screens and a constrained drawing buffer keep every viewport and lay
     const renderer = new WebGLRenderer({ canvas });
     const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
     camera.updateMatrixWorld();
-    const bedDepth = { crop: {}, page: {} };
+    let pageWidth;
+    const render = renderer.render;
+    renderer.render = (scene, ...args) => {
+      const page = scene.children[0]?.material?.uniforms?.page;
+      if (page && page.value.x > 1) pageWidth = page.value.x;
+      render(scene, ...args);
+    };
     const draw = sceneRenderer(
       renderer,
       new T.Scene(),
       camera,
-      { water: new T.Group(), bedDepth, cull() {} },
+      sceneryFixture(T),
       new T.Group(),
     );
     renderer.setPixelRatio(2);
@@ -73,7 +79,7 @@ test('large screens and a constrained drawing buffer keep every viewport and lay
       assert.deepEqual(viewport, [0, 0, ...actual]);
       draw();
       assert.deepEqual(viewport, [0, 0, ...actual]);
-      assert.equal(bedDepth.page.value.x, actual[0]);
+      assert.equal(pageWidth, actual[0]);
     }
   }
 });

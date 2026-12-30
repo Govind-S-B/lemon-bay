@@ -1,28 +1,15 @@
 import { TAU } from '../../scenery/core.js';
-import { group, joint, box, rod, drum, GOLD, CANVAS } from './kit.js';
+import { group, joint, box, rod, drum, GOLD, CANVAS as fabric } from './kit.js';
 import { lemon, lemonade, basket } from './produce.js';
 import { surface, sweep, tone, bead } from './sculpt.js';
-import { WHITEWASH, WOODGRAIN, FOLDED } from './timberline.js';
+import { WHITEWASH as lime, WOODGRAIN as stain, FOLDED as clay } from './timberline.js';
 import { slab, ware, step, milk, teal, cedar, ink, ease } from './plaster.js';
 import { juiceBar } from './juice-bar.js';
 
-// The open stand uses the same timber and paint as the workshops.
-// Only the courtyard version sits in the dappled light of a lemon tree.
-const openAir = {
-  fabric: CANVAS,
-  lime: WHITEWASH,
-  stain: WOODGRAIN,
-  clay: FOLDED,
-  counter: WOODGRAIN,
-  stall: [-0.063, 0, 0.328, Math.PI / 2],
-  table: [0.922, 0, -1.446, Math.PI / 2 + 0.116],
-  paving: [0, 0],
-};
-
-function sunshade(p, { fabric, stain }, open) {
+function sunshade(p) {
   const width = 2.452,
     depth = 1.591;
-  const cloth = group(p, -0.026, 2.674, open ? -1.415 : -0.964);
+  const cloth = group(p, -0.026, 2.674, -1.415);
   const at = (u, v, offset = 0) => {
     const across = u - 0.5,
       fold = 0.085 * Math.sin(v * 3.1416),
@@ -77,20 +64,16 @@ function sunshade(p, { fabric, stain }, open) {
   }
   for (const a of [-1, 1]) {
     const x = width * 0.477 * a;
-    if (open) {
-      // Seat the back stays on the painted rail.
-      rod(cloth, cedar, [x, 0, 0.019], [x * 0.934, -1.068, 0.615], 0.063, stain, 0.077, 8);
-    } else box(cloth, cedar, x, -1.283, 0.019, 0.102, 2.608, 0.108, 0.028, stain);
+    // Seat the back stays on the painted rail.
+    rod(cloth, cedar, [x, 0, 0.019], [x * 0.934, -1.068, 0.615], 0.063, stain, 0.077, 8);
     rod(cloth, ink, [x, -0.18, 0], [x, -0.606, 1.436], 0.024, stain, 0.025, 7);
-    if (open) {
-      // Fasten the front uprights to the counter, leaving the aisle clear.
-      rod(cloth, cedar, [x, -1.848, 1.916], [x, -0.602, 1.419], 0.055, stain, 0.045, 8);
-    } else box(cloth, cedar, x, -1.6, 1.419, 0.083, 2.085, 0.088, 0.019, stain);
+    // Fasten the front uprights to the counter, leaving the aisle clear.
+    rod(cloth, cedar, [x, -1.848, 1.916], [x, -0.602, 1.419], 0.055, stain, 0.045, 8);
     rod(cloth, 0xffdc8d, [x, -0.688, 1.419], [x, -0.553, 1.419], 0.061, fabric, 0.062, 8);
     rod(
       cloth,
       cedar,
-      open ? [x * 0.934, -1.068, 0.615] : [x, -1.068, 0.023],
+      [x * 0.934, -1.068, 0.615],
       [x, -0.525, 1.171],
       0.041,
       stain,
@@ -114,7 +97,7 @@ function sunshade(p, { fabric, stain }, open) {
   );
 }
 
-function squeeze(p, { clay, stain }) {
+function squeeze(p) {
   const press = group(p, -0.074, 0.839, 0.76);
   slab(press, teal, 0, 0, 0, 0.532, 0.087, 0.443, 0.144, clay);
   box(press, 0x36645e, 0, 0.397, -0.158, 0.119, 0.728, 0.119, 0.023, stain);
@@ -143,11 +126,10 @@ function squeeze(p, { clay, stain }) {
   };
 }
 
-export function press(root, finish = openAir) {
-  const { lime, stain, clay, counter = lime } = finish;
-  const p = group(root, ...finish.stall);
-  step(p, 0xd8b891, -0.122, 0.214, 2.511, 1.691, 0.068, finish.paving[0], lime);
-  step(p, 0xe0bb8b, 0.141, 1.233, 1.061, 0.437, 0.059, finish.paving[1], lime);
+export function press(root) {
+  const p = group(root, -0.063, 0, 0.328, Math.PI / 2);
+  step(p, 0xd8b891, -0.122, 0.214, 2.511, 1.691, 0.068, 0, lime);
+  step(p, 0xe0bb8b, 0.141, 1.233, 1.061, 0.437, 0.059, 0, lime);
   ware(
     p,
     milk,
@@ -164,21 +146,17 @@ export function press(root, finish = openAir) {
     lime,
   );
   slab(p, teal, 0, 0.138, 0.71, 2.351, 0.381, 0.811, 0.224, stain);
-  slab(p, 0xf6c687, 0, 0.699, 0.681, 2.571, 0.149, 0.943, 0.237, counter).userData.axis = 0;
+  slab(p, 0xf6c687, 0, 0.699, 0.681, 2.571, 0.149, 0.943, 0.237, stain).userData.axis = 0;
   // A low return helps separate the bright counter from the grass.
   slab(p, 0xf9e2ba, -0.03, 0.039, -0.834, 2.34, 1.629, 0.388, 0.16, lime);
   slab(p, 0x528377, -0.03, 1.541, -0.804, 2.435, 0.158, 0.453, 0.141, clay);
-  const open = finish === openAir;
-  sunshade(p, finish, open);
-  if (open) {
-    step(root, 0xd8b891, -0.207, 0.173, 0.79, 2.448, 0.202, 0, WOODGRAIN);
-    step(root, 0xe6bf90, 0.039, -1.166, 0.869, 0.538, 0.107, 0.042, WOODGRAIN);
-    step(root, 0xcdaa85, 0.469, -1.395, 0.776, 0.637, 0.059, -0.085, lime);
-    root.userData.juiceBar = true;
-  }
+  sunshade(p);
+  step(root, 0xd8b891, -0.207, 0.173, 0.79, 2.448, 0.202, 0, stain);
+  step(root, 0xe6bf90, 0.039, -1.166, 0.869, 0.538, 0.107, 0.042, stain);
+  step(root, 0xcdaa85, 0.469, -1.395, 0.776, 0.637, 0.059, -0.085, lime);
   const unattended = joint(p);
-  const juice = squeeze(unattended, finish);
-  const fruit = open ? joint(p) : group(p);
+  const juice = squeeze(unattended);
+  const fruit = joint(p);
   const tub = basket(fruit, 0, 0, 0, 1, 0.174);
   fruit.position.set(-0.799, 0.848, 0.718);
   fruit.scale.setScalar(0.713);
@@ -187,24 +165,22 @@ export function press(root, finish = openAir) {
     lemon(tub, 0.297 * Math.sin(a), 0.48, 0.297 * Math.cos(a), 0.397).rotation.z = 0.42 * Math.cos(2 * a);
   }
   lemon(tub, 0, 0.702, 0.017, 0.492).rotation.z = -0.25;
-  const table = open ? [1.055, 0, -1.462, 0] : finish.table;
-  patio(root, table, stain, lime, open ? 0.749 : 1);
+  const table = [1.055, 0, -1.462, 0];
+  patio(root, table, 0.749);
   const sample = joint(root, ...table);
   lemonade(sample, 0.047, 0.618, 0.004, 0.461).rotation.y = 0.565;
-  const serve = open && juiceBar(root);
+  const serve = juiceBar(root);
   return (t, { phase, service }) => {
     unattended.visible = sample.visible = !service;
-    if (serve) {
-      fruit.position.set(service ? 0.772 : -0.799, 0.848, service ? 0.871 : 0.718);
-      fruit.scale.setScalar(service ? 0.538 : 0.713);
-      serve(service);
-    }
+    fruit.position.set(service ? 0.772 : -0.799, 0.848, service ? 0.871 : 0.718);
+    fruit.scale.setScalar(service ? 0.538 : 0.713);
+    serve(service);
     if (!service) juice(t, phase);
   };
 }
 
 // A three-legged table stands level even on the rough flagstones.
-export function patio(root, at, stain = WOODGRAIN, lime = WHITEWASH, radius = 1) {
+export function patio(root, at, radius = 1) {
   const bistro = group(root, ...at);
   bistro.scale.set(radius, 1, radius);
   for (let i = 0; i < 3; i++) {

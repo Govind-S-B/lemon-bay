@@ -1,9 +1,8 @@
 import { test, assert, mapThree } from './fixtures.mjs';
-import { newCompany } from '../atelier/simulation.js';
+import { newCompany } from '../game/economy.js';
 
 const hooks = mapThree();
-const T = await import('three');
-const { buildTown } = await import('../atelier/workshops.js');
+const { buildTown } = await import('../game/town.js');
 const { packPoints, packRig, packRows } = await import('../game/pack.js');
 hooks.deregister();
 

@@ -15,11 +15,15 @@ import { settle } from './objects/effects.js';
 import { press } from './objects/press.js';
 import { hall as vault } from './objects/hall.js';
 import { signpost } from './objects/lot.js';
-import { news, pizza, coffee, market, factory, tower } from './objects/businesses.js';
+import { news } from './objects/news.js';
+import { pizza, coffee } from './objects/cafes.js';
+import { market } from './objects/market.js';
+import { factory, tower } from './objects/industry.js';
+
 export const PREVIEW_LIFT = 0.24;
 export const designs = { press, news, pizza, coffee, market, factory, tower, vault };
 
-// The shop preview, active models and gallery all use the same normalized
+// The shop preview and active models share the same normalized
 // animation parameters. A full manual till freezes the operating cycle.
 export function workshopState(state, id, cast) {
   const site = state.sites[id];
@@ -34,7 +38,6 @@ export function workshopState(state, id, cast) {
       const d = Math.hypot(root.position.x - x - 2.26, root.position.z - z + 0.17);
       arrival = Math.max(arrival, 1 - smooth(0.68, 2.34, d));
       if (
-        !state.exhibit &&
         Math.abs(root.position.z - z + 0.209) < 0.42 &&
         root.position.x > x &&
         root.position.x < x + 2.6
@@ -42,30 +45,16 @@ export function workshopState(state, id, cast) {
         arrival = 1;
     }
   }
-  if (!state.exhibit) {
-    if (id === 'vault') {
-      const amount = state.coins > 1e12 ? 1e12 : Number(state.coins);
-      return { level: site.level, arrival, phase: 0, stock: amount / (amount + 120) };
-    }
-    const { period, capacity } = siteProduction(site);
-    return {
-      level: site.level,
-      phase: site.elapsed / period,
-      stock: site.till >= capacity ? 1 : Number((site.till * 100000n) / capacity) / 100000,
-      staffed: site.auto,
-    };
+  if (id === 'vault') {
+    const amount = state.coins > 1e12 ? 1e12 : Number(state.coins);
+    return { level: site.level, arrival, phase: 0, stock: amount / (amount + 120) };
   }
-  const { cycle, batch } = state.exhibit[id];
-  // The farm measures the distance to the cart in its own model.
-  const picker = id === 'drill' && site.plot && cast?.drill?.root.visible ? cast.drill : null;
+  const { period, capacity } = siteProduction(site);
   return {
-    arrival,
-    pickerPosition: picker?.root.position,
-    pickup: site.auto ? picker?.delivery : undefined,
     level: site.level,
-    phase: cycle ? site.elapsed / (cycle * 1000) : 0,
-    stock:
-      id === 'vault' ? state.coins / (4000 * 2 ** (site.level - 1)) : Math.min(1, site.till / (4 * batch)),
+    phase: site.elapsed / period,
+    stock: site.till >= capacity ? 1 : Number((site.till * 100000n) / capacity) / 100000,
+    staffed: site.auto,
   };
 }
 
@@ -122,7 +111,7 @@ function instantiate(template, scene) {
   return { root, update, dust, release };
 }
 
-export function buildTown(palette, factories = designs, renderer, exhibit, road) {
+export function buildTown(palette, renderer, road) {
   const scene = new T.Scene();
   const light = workshopLight(palette);
   renderer?.warmPaint(light.material);
@@ -161,7 +150,7 @@ export function buildTown(palette, factories = designs, renderer, exhibit, road)
     templates = {};
   const pickable = [];
   let dirty = true;
-  const sphere = new T.Sphere(new T.Vector3(), exhibit ? 4.9 : 7.1);
+  const sphere = new T.Sphere(new T.Vector3(), 7.1);
   function register(id, model, active) {
     const parts = [];
     model.root.traverse((child) => {
@@ -173,15 +162,15 @@ export function buildTown(palette, factories = designs, renderer, exhibit, road)
     });
     return Object.assign(model, { parts, blocked: false, placedAt: -1 });
   }
-  for (const [i, [id, build]] of Object.entries(factories).entries()) {
+  for (const [i, [id, build]] of Object.entries(designs).entries()) {
     const root = group(scene);
-    const spec = (exhibit || catalog)[id];
+    const spec = catalog[id];
     root.name = spec.title;
     if (id === 'vault') root.userData.vault = true;
     root.scale.setScalar(spec.size / 4);
     plot(root, 317 + i * 424, palette);
     const update = build(root);
-    const active = !!exhibit || id === 'vault';
+    const active = id === 'vault';
     const dust = active ? settle(root) : null;
     batch(root, light.material);
     const model = register(id, { root, update, dust }, active);
@@ -240,10 +229,7 @@ export function buildTown(palette, factories = designs, renderer, exhibit, road)
     dirty = true;
   }
   // Pose the visible village once for both shadow maps and the camera.
-  // A resident already has a linear bone walk, including the delivery prop.
-  const loads = new Map(crew.map(({ root, delivery }) => [root, delivery]));
-  // Collect a fresh list during the existing walk. The delivery prop
-  // is the only mesh subtree attached beneath a resident's skeleton.
+  const residentsWithRigs = new Set(crew.map(({ root }) => root));
   let items;
   const drawn = [];
   function collect(node) {
@@ -253,11 +239,8 @@ export function buildTown(palette, factories = designs, renderer, exhibit, road)
     if (!node.visible) return;
     if (node.isSkinnedMesh) {
       node.updateMatrixWorld();
-      const load = loads.get(node.parent);
-      if (load) {
-        collect(node);
-        load.traverseVisible(collect);
-      } else node.traverseVisible(collect);
+      if (residentsWithRigs.has(node.parent)) collect(node);
+      else node.traverseVisible(collect);
     } else {
       collect(node);
       node.updateWorldMatrix(false, false);
@@ -277,7 +260,7 @@ export function buildTown(palette, factories = designs, renderer, exhibit, road)
     for (const box of Object.values(plan.plots)) include(box.center);
     for (const { line } of plan.trails) line.points.forEach(include);
     for (const trip of plan.visits) for (const { line } of trip) line.points.forEach(include);
-    villageBounds.radius = radius + (exhibit ? 5 : 8);
+    villageBounds.radius = radius + 8;
   }
   const reach = new T.Sphere();
   // The broad view test includes all possible bends, loads and handoffs.
@@ -351,7 +334,7 @@ export function buildTown(palette, factories = designs, renderer, exhibit, road)
     scene.userData.moving = !!preview;
     scene.matrixWorldAutoUpdate = true;
     const layout = layoutKey(state);
-    if (!exhibit && (layout !== lastLayout || lastPreview !== preview?.id)) {
+    if (layout !== lastLayout || lastPreview !== preview?.id) {
       reconcile(state, preview);
       lastPreview = preview?.id;
     }
@@ -383,53 +366,42 @@ export function buildTown(palette, factories = designs, renderer, exhibit, road)
       const moving = preview?.id === id;
       const point = moving ? preview.plot : site.plot;
       const { root } = model;
-      if (!exhibit) {
-        if (site?.manager && !model.employee) {
-          const profile = employeeFor(id);
-          model.employee = attendant(
-            root,
-            uniformFor(site.kind, profile),
-            site.kind,
-            Number(id.split('-')[1]),
-          );
-          model.employee.root.name = profile.name;
-          model.employee.portrait = profile.portrait;
-          dirty = true;
-        } else if (!site?.manager && model.employee) {
-          model.employee.release();
-          model.employee = null;
-          dirty = true;
-        }
-        if (model.employee) {
-          model.employee.root.visible = !preview;
-          model.service = model.employee.move(t, site.auto, plan);
-          if (!preview && model.employee.away) {
-            const {
-              position: { x, z },
-            } = model.employee.focus();
-            // Look a fraction of a stride ahead, using the same heading
-            // as the worker's feet. Pedestrians can step aside before
-            // someone rounds a corner carrying a bag.
-            const yaw = model.employee.root.rotation.y;
-            const lead = model.employee.striding * 0.12;
-            traffic.push({
-              x: x + lead * Math.sin(yaw),
-              z: z + lead * Math.cos(yaw),
-              radius: 0.438,
-            });
-          }
+      if (site?.manager && !model.employee) {
+        const profile = employeeFor(id);
+        model.employee = attendant(
+          root,
+          uniformFor(site.kind, profile),
+          site.kind,
+          Number(id.split('-')[1]),
+        );
+        model.employee.root.name = profile.name;
+        model.employee.portrait = profile.portrait;
+        dirty = true;
+      } else if (!site?.manager && model.employee) {
+        model.employee.release();
+        model.employee = null;
+        dirty = true;
+      }
+      if (model.employee) {
+        model.employee.root.visible = !preview;
+        model.service = model.employee.move(t, site.auto, plan);
+        if (!preview && model.employee.away) {
+          const {
+            position: { x, z },
+          } = model.employee.focus();
+          // Look a fraction of a stride ahead, using the same heading
+          // as the worker's feet. Pedestrians can step aside before
+          // someone rounds a corner carrying a bag.
+          const yaw = model.employee.root.rotation.y;
+          const lead = model.employee.striding * 0.12;
+          traffic.push({
+            x: x + lead * Math.sin(yaw),
+            z: z + lead * Math.cos(yaw),
+            radius: 0.438,
+          });
         }
       }
-      const blocked =
-        moving &&
-        (exhibit
-          ? Object.entries(plan.plots).some(
-              ([key, box]) =>
-                key !== id &&
-                key !== 'lot' &&
-                point.every((v, i) => Math.abs(v - box.center[i]) < exhibit[id].size / 2 + box.half),
-            )
-          : !!obstruction(state, id, point));
+      const blocked = moving && !!obstruction(state, id, point);
       if (blocked !== model.blocked) {
         model.blocked = blocked;
         for (const [mesh, material] of model.parts) mesh.material = blocked ? invalid : material;
@@ -454,10 +426,9 @@ export function buildTown(palette, factories = designs, renderer, exhibit, road)
     models.vault.update(t, workshopState(state, 'vault', preview ? null : walkers.cast));
     function animate() {
       pose?.();
-      // The farm needs Viola's posed hand before placing the basket.
       for (const [id, model] of buildings) {
         if (id === 'vault' || !model.root.visible) continue;
-        const props = workshopState(state, id, preview ? null : walkers.cast);
+        const props = workshopState(state, id);
         if (model.employee) props.service = model.service;
         model.update(t, props);
         if (model.employee?.root.visible) model.employee.update(t, treasury);

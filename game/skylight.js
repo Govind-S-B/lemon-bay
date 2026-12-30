@@ -133,10 +133,7 @@ export function skylight() {
     if (character) castDirty = true;
     root.traverse((o) => {
       if (!o.isMesh || o.userData.decor || !o.layers.isEnabled(1)) return;
-      // Do not bake moving cargo into the wearer's chest.
-      if (character) {
-        for (let a = o; a; a = a.parent) if (a.name === 'Delivery') return;
-      } else if (o.parent !== root) return;
+      if (!character && o.parent !== root) return;
       o.geometry.userData.skySlot = slot;
       parts.push(o.geometry);
     });

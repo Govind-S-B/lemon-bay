@@ -2,12 +2,11 @@ import { test, assert, mapThree } from './fixtures.mjs';
 import { act, businesses, catalog, newCompany, shops, tillFull, townLot } from '../game/economy.js';
 import { panelMarkup } from '../game/panels.js';
 import { employeeFor } from '../game/art.js';
-import { showcase } from '../atelier/showcase.js';
+import { villageWith, fullTills } from './villages.mjs';
 
 const hooks = mapThree();
 const { Raycaster, Vector3 } = await import('three');
 const { buildTown, designs } = await import('../game/town.js');
-const { village } = await import('../atelier/workshops.js');
 const { roofAnchor, roofHeight } = await import('../game/sight.js');
 hooks.deregister();
 
@@ -44,11 +43,9 @@ test('the starting village has three visitors who each go into Town Hall and com
 });
 
 test('all seven working designs use the village kit, have a pickable roof and a stable marker anchor', () => {
-  assert.equal(designs.press, village.press);
-  assert.equal(designs.vault, village.vault);
-  assert.equal(designs.factory, village.mine);
+  assert.deepEqual(Object.keys(designs).sort(), Object.keys(catalog).sort());
   const town = buildTown({});
-  const { state } = showcase('full');
+  const state = fullTills();
   town.update(0, state);
   town.scene.updateMatrixWorld(true);
   assert.equal(town.lot.visible, false);
@@ -70,7 +67,7 @@ test('all seven working designs use the village kit, have a pickable roof and a 
 
 test('all seven trades have assigned uniforms and move their own tools without changing the ledger', () => {
   const town = buildTown({});
-  const { state } = showcase('crew');
+  const state = villageWith();
   const snapshot = structuredClone(state);
   const ids = businesses(state);
   const roster = panelMarkup(state, 'crew');
@@ -173,7 +170,7 @@ test('duplicate stands share the building and give each employee an independent 
 });
 
 test('greetings interrupt real shifts without a sudden half-turn or a change of workplace', () => {
-  const { state } = showcase('crew');
+  const state = villageWith();
   const town = buildTown({});
   const ids = businesses(state);
   town.update(0, state);

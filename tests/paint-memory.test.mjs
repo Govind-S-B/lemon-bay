@@ -1,9 +1,9 @@
 import { test, assert, mapThree } from './fixtures.mjs';
-import { newCompany } from '../atelier/simulation.js';
+import { ids, newCompany } from '../game/economy.js';
 
 const hooks = mapThree();
 const T = await import('three');
-const { buildTown } = await import('../atelier/workshops.js');
+const { buildTown } = await import('../game/town.js');
 const { packRig, swatches, weldCorners } = await import('../game/pack.js');
 hooks.deregister();
 
@@ -16,7 +16,7 @@ test('near, far and shadow plots share one triangle buffer with independent draw
     const a = o.geometry?.attributes;
     if (a?.fiber && a.fiber === a.position) plots.push(o);
   });
-  assert.equal(plots.length, 5);
+  assert.equal(plots.length, ids.length);
   const shared = plots[0].geometry.index;
   let full = 0,
     far = 0;
@@ -38,7 +38,7 @@ test('near, far and shadow plots share one triangle buffer with independent draw
     full += close.length / 3;
     far += map.length / 3;
   }
-  assert.deepEqual([full, far], [92944, 14028]);
+  assert.deepEqual([full, far], [148420, 22395]);
 });
 
 test('coincident corners merge only when all their shading and position words agree', () => {

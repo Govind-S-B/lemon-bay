@@ -14,7 +14,7 @@ import {
   visibleInstances,
 } from './core.js';
 
-// Short fan leaves, dune sedges and the broad plants between rocks all share
+// Short fan leaves and the broad plants between rocks all share
 // this arch. The rolled edges turn back into the light as the blade unfurls.
 export function blade(s, x, y, z, angle, h, spread, width, curl, tone, compact) {
   const dx = Math.cos(angle),
@@ -73,7 +73,7 @@ const leafProfile = [
 ];
 
 // Four main leaves and their shorter, spreading basal leaves. Keep the
-// four pairs of random draws stable for the original shoreline placements.
+// four pairs of random draws stable for the surrounding plants.
 function leaves(r, h, c, emit) {
   const phase = r(0, TAU);
   for (let i = 0; i < 4; i++) {
@@ -119,7 +119,7 @@ function plantView(renderer, scene, camera) {
 // Opening a pair changes reach, width and roll linearly. Place the
 // nearest template, then recover the exact opening from its scale ratio.
 // Keep the same rotations, lengths and tints as the individual plants.
-export function plantFamily(group, pal, name, steps, model) {
+function plantFamily(group, pal, name, steps, model) {
   const material = pal.paint(
     plantLight,
     {},
@@ -167,7 +167,7 @@ export function plantFamily(group, pal, name, steps, model) {
   return { put, build };
 }
 
-export function tuftFamily(group, pal, name) {
+function tuftFamily(group, pal, name) {
   const fans = plantFamily(group, pal, name, 6, (open) => {
     const s = new Shape();
     s.far = [];

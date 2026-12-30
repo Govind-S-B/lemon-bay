@@ -1,19 +1,18 @@
+import { villageWith } from './villages.mjs';
 import { test, assert, mapThree, mockGL, canvasFor } from './fixtures.mjs';
 
 const hook = mapThree();
 const T = await import('three');
 const { WebGLRenderer } = await import('../engine.js');
-const { buildTown } = await import('../atelier/workshops.js');
-const { newCompany, catalog, act, advance } = await import('../atelier/simulation.js');
+const { buildTown } = await import('../game/town.js');
+const { advance } = await import('../game/economy.js');
 const { packPoints } = await import('../game/pack.js');
 hook.deregister();
 
 test('all weighted bone transforms cover each packed vertex across poses and narrow camera bands', () => {
   const town = buildTown({ time: { value: 0 }, sun: { value: new T.Vector2(0.43, 0.39) } }),
-    state = newCompany(0);
-  state.coins = 4000;
-  assert.ok(act(state, 'place', 'works', catalog.works.plot));
-  for (const id of ['press', 'drill', 'works']) assert.ok(act(state, 'hire', id));
+    state = villageWith();
+  town.update(0, state);
   const gl = mockGL({ getParameter: () => 4 }, () => ({}));
   const renderer = new WebGLRenderer({ canvas: canvasFor(gl, { width: 1440, height: 903 }) });
   const target = new T.WebGLRenderTarget(1440, 903, { samples: 4, depthTexture: new T.DepthTexture(1, 1) });
@@ -46,7 +45,11 @@ test('all weighted bone transforms cover each packed vertex across poses and nar
       actor.onBeforeRender = fn;
     }
   }
-  const skins = Object.values(town.residents).map(({ root }) => {
+  const figures = [
+    ...Object.values(town.residents),
+    ...Object.values(town.models).map((model) => model.employee).filter(Boolean),
+  ];
+  const skins = figures.map(({ root }) => {
     const skin = root.children.find((m) => m.isSkinnedMesh),
       g = skin.geometry;
     g.computeBoundingSphere();
@@ -72,12 +75,12 @@ test('all weighted bone transforms cover each packed vertex across poses and nar
     }
     return { skin, points, ids, weights };
   });
-  assert.equal(skins.length, 7);
+  assert.ok(skins.length >= 15);
   let visited = 0;
   for (let j = 0; j < 60; j++) {
     const t = j * 0.813;
     advance(state, Math.round(t * 1000));
-    if (j % 10 === 0) town.residents.mine.greet();
+    if (j % 10 === 0) town.residents.moss.greet();
     town.update(t, state, null);
     town.scene.updateMatrixWorld();
     for (const { skin, points: p, ids, weights } of skins) {

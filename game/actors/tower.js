@@ -1,6 +1,6 @@
 import { clamp, smooth, mix, TAU } from '../../scenery/core.js';
 import { pulse, ramp, turn } from './steps.js';
-import { employeeScale } from './work.js';
+import { employeeScale } from './duty.js';
 import { holdAt } from '../objects/carry.js';
 
 const landing = [1.468, 0.177, -0.418];

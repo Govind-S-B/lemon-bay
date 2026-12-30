@@ -14,19 +14,18 @@ import {
 import { canopyModels } from './canopy.js';
 import { barkPaint } from './bark.js';
 import { understory } from './understory.js';
-import { woodland } from './grove.js';
 
 // Treat each crown as a single soft volume. Leaves borrow its lighting,
 // with a small change of pigment on the fold and a thin shadow at the lip.
 const canopyLighting = `
-uniform vec2 headwater, runoff;
+uniform vec2 valleyStart, valleyEnd;
 uniform float detail;
 uniform sampler2D leafAtlas;
 varying vec3 leafMark;
-// The wet banks have a cooler, shaded green.
+// The trees in the hollow have a cooler, shaded green.
 float valley(){
-  vec2 direction=runoff-headwater;
-  vec2 p=P.xz-headwater;
+  vec2 direction=valleyEnd-valleyStart;
+  vec2 p=P.xz-valleyStart;
   float along=clamp(dot(p,direction)/dot(direction,direction),0.,1.);
   return 1.-smoothstep(3.,22.,length(p-along*direction));
 }
@@ -108,12 +107,12 @@ function foliageMaterial(pal, biome, relief) {
   return material;
 }
 
-export function forest(group, pal, land, falls, o, stone, grass, buried, renderer) {
+export function forest(group, pal, land, deciduous, bushes, o, stone, grass, renderer) {
   const { trees, shrubs, atlas } = canopyModels(o.leaves, o.trunkSeed, renderer);
   const relief = { value: 1 };
   const biome = {
-    headwater: { value: new T.Vector2(...falls.world(0, falls.source)) },
-    runoff: { value: new T.Vector2(...falls.world(0, 0)) },
+    valleyStart: { value: new T.Vector2(-39, -9.73) },
+    valleyEnd: { value: new T.Vector2(-39, 12) },
     leafAtlas: { value: atlas },
   };
   const crowns = new Scatter(group, foliageMaterial(pal, biome), 'Grove • broad crowns');
@@ -153,21 +152,16 @@ export function forest(group, pal, land, falls, o, stone, grass, buried, rendere
     z,
     size,
     height,
-    { rng, shrub = false, bank = false, kind, turn, warmth = 0, shade = 0, cleared = false },
+    { rng, shrub = false, kind, turn },
   ) {
     const types = shrub ? shrubs : trees;
     const type = types[kind ?? Math.floor(rng(0, types.length))],
       angle = (turn ?? rng(0, TAU)) + rad(o.rotation);
     const t = noise(x * 0.16, z * 0.16);
     const tone = blend(cool, warm, t * 0.92 + rng(-0.206, 0.35));
-    tone[0] += o.hue * 0.01 + warmth;
-    tone[1] -= shade;
-    if (shrub && !bank) {
-      tone[1] -= 0.068;
-      tone[0] -= 0.083;
-    }
-    // Keep the pool visible between the low shrubs on the near bank.
-    const [u, v] = falls.local(x, z);
+    tone[0] += o.hue * 0.01;
+    // Shorter trees leave an opening at the foot of the hollow.
+    const u = x + 39, v = z - 12;
     if (v > 0 && v < 4.6 && Math.abs(u) < 3.15 && y < 1) {
       const f = 0.32 + 0.68 * smooth(1.75, 4.6, v);
       size *= f;
@@ -189,10 +183,7 @@ export function forest(group, pal, land, falls, o, stone, grass, buried, rendere
     const sx = size * rng(0.85, 1.15),
       sz = size * rng(0.86, 1.14);
     if (shrub && y + height * 3.123 < land.ground(x, z)) return;
-    // Choose each specimen before clearing the coach road. The same
-    // random sequence then gives the rest of the bay its original trees.
     const stem = stemFor(type, x, z);
-    if (cleared) return;
     crowns.put(type.body, x, y, z, sx, height, sz, angle, tone);
     // The lower rings of the trunk follow the ground tangent. They
     // share the meadow height function even on the steeper shoulders.
@@ -208,26 +199,14 @@ export function forest(group, pal, land, falls, o, stone, grass, buried, rendere
     if (stem.buds) shoots.put(stem.buds, x, y, z, sx, height, sz, angle, [1.16, 1.204, 1.077]);
   }
 
-  const { stems, thickets } = woodland(o, land, falls, tree, buried, trees.length);
-  const herbs = understory(group, pal, land, falls, stems, stone, grass, o.seed);
-  // Keep the riverbank on a separate seed so edits to the forest
-  // cannot change the placement or lighting of its individual shrubs.
-  const bank = random(o.seed + 313997763);
-  for (const [x, y, z, w] of falls.trees)
-    tree(x, y, z, w, w * bank(0.76, 1.09), { rng: bank, shrub: true, bank: true });
+  const herbs = understory(group, pal, land, stone, grass, o.seed);
+  // Independent seeds keep the shrubs and trees stable across edits.
+  const shrub = random(o.seed + 313997763);
+  for (const [x, y, z, w] of bushes)
+    tree(x, y, z, w, w * shrub(0.76, 1.09), { rng: shrub, shrub: true });
+  const oak = random(o.seed + 9479);
+  for (const { x, y, z, w, h, kind, a } of deciduous) tree(x, y, z, w, h, { rng: oak, kind, turn: a });
 
-  const wet = random(o.seed + 9479);
-  for (const { x, y, z, w, h, kind, a } of falls.saplings) tree(x, y, z, w, h, { rng: wet, kind, turn: a });
-
-  // Add the young stands last so they can't reshuffle the mature trees,
-  // the ferns under them or the trunks along the riverbank.
-  const young = random(o.seed + 26741);
-  for (const { x, y, z, scale, height, kind, bearing } of thickets) {
-    // Shorter crowns sit in cooler light below the surrounding treetops.
-    const shade = 0.032 + 0.076 * smooth(1.24, 0.629, height / o.height);
-    tree(x, y - 0.057, z, scale, height, { rng: young, kind, turn: bearing, warmth: -1.36 * shade, shade });
-    land.shade(x, z, 1.09 * scale, 0.49);
-  }
   // A crown and its folds share placement, colour and one culling pass.
   // The combined bounds include tips projecting beyond the painted shell.
   const models = trees.concat(shrubs),
@@ -249,7 +228,7 @@ export function forest(group, pal, land, falls, o, stone, grass, buried, rendere
   }
   // Discard terrain and stem placement scratch before the long-lived
   // visibility callbacks take over, including in inlined releases.
-  land = falls = null;
+  land = deciduous = bushes = null;
   nearby.clear();
   return forestView([...wood.build(), ...shoots.build(), ...tops, ...herbs], leaves, relief);
 }

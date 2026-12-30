@@ -1,4 +1,4 @@
-import { test, assert, mapThree } from './fixtures.mjs';
+import { test, assert, sceneryFixture, mapThree } from './fixtures.mjs';
 
 const hooks = mapThree();
 const T = await import('three');
@@ -114,10 +114,7 @@ function rig() {
     mark = new T.Group();
   markers.add(mark);
   mark.visible = false;
-  const water = new T.Group(),
-    river = new T.Group();
-  water.add(river);
-  river.visible = false;
+  const meadow = sceneryFixture(T);
   const town = {
     scene: new T.Scene(),
     visible: false,
@@ -149,7 +146,7 @@ function rig() {
     renderer,
     new T.Scene(),
     camera,
-    { water, cull: noop, bedDepth: { crop: {}, page: {} } },
+    meadow,
     markers,
     town,
   );
@@ -159,11 +156,11 @@ function rig() {
     assert(renderer.autoClear && !draw && !read && !clipped);
     return ret;
   };
-  return { renderer, camera, paint, frame, mark, river, town, stats, slots, aim };
+  return { renderer, camera, paint, frame, mark, meadow, town, stats, slots, aim };
 }
 
-test('dry sleep or a hidden tab can retire every scene target and rebuild it on demand', () => {
-  const { renderer, paint, frame, mark, river, town, stats, slots, aim } = rig();
+test('an idle view or a hidden tab can retire every scene target and rebuild it on demand', () => {
+  const { renderer, paint, frame, mark, meadow, town, stats, slots, aim } = rig();
   function empty() {
     assert.equal(stats.bytes, 0);
     assert.equal(slots.size, 0);
@@ -225,7 +222,8 @@ test('dry sleep or a hidden tab can retire every scene target and rebuild it on 
     assert.equal(stats.clipped, clipped);
   }
   retire();
-  river.visible = true;
+  town.visible = false;
+  meadow.motion.patches.push([-400, 400, -400, 400, 0, 1]);
   for (let i = 0; i < 10; i++) {
     const { depths, colors } = stats;
     frame();

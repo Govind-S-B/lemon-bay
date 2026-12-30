@@ -1,5 +1,4 @@
-import { rings, sweep, tone, surface } from './sculpt.js';
-import { TEXTILE } from './kit.js';
+import { rings, tone, surface } from './sculpt.js';
 import { TAU } from '../../scenery/core.js';
 import {
   group,
@@ -8,10 +7,9 @@ import {
   ball,
   rod,
   drum,
-  ring,
+  TEXTILE,
   band,
   lathe,
-  pipe,
   relief,
   oak,
   GOLD,
@@ -104,7 +102,7 @@ export function lemonade(parent, x, y, z, size = 1, refillable = false) {
   return cup;
 }
 
-export function wheat(parent, x, y, z, size = 1) {
+function wheat(parent, x, y, z, size = 1) {
   const ear = group(parent, x, y, z);
   ear.scale.setScalar(size);
   rod(ear, 0xe2942a, [0, 0, 0], [0, 0.936, 0], 0.026, 0, 0.024, 6);
@@ -126,28 +124,9 @@ export function wheat(parent, x, y, z, size = 1) {
   ball(ear, 0xffdc71, 0, 0.948, 0, 0.065, 0.146, 0.062, 0, 0);
   return ear;
 }
-export function sack(parent, x, y, z, size = 1, turn = 0, open = false) {
-  const p = group(parent, x, y, z, turn);
+export function sack(parent, x, y, z, size = 1) {
+  const p = group(parent, x, y, z);
   p.scale.setScalar(size);
-  const rim = open
-    ? [
-        [0.661, 0.328, 0.312],
-        [0.755, 0.326, 0.307],
-        [0.804, 0.347, 0.339],
-        [0.842, 0.304, 0.292],
-        [0.819, 0.263, 0.261],
-        [0.753, 0.262, 0.241, undefined, 0, 0.656],
-        [0.631, 0.312, 0.275, undefined, 0, 0.48],
-      ]
-    : [
-        [0.701, 0.226, 0.226],
-        [0.826, 0.106, 0.121],
-        [0.914, 0.182, 0.133],
-        [0.989, 0.215, 0.169],
-        [1.018, 0.187, 0.138],
-        [1.01, 0.159, 0.102, undefined, 0, 0.666],
-        [0.899, 0.012, 0.008, undefined, 0, 0.433],
-      ];
   const form = [
     [-0.029, 0.001, 0.001],
     [-0.021, 0.164, 0.153],
@@ -156,7 +135,13 @@ export function sack(parent, x, y, z, size = 1, turn = 0, open = false) {
     [0.115, 0.418, 0.367],
     [0.302, 0.411, 0.391],
     [0.534, 0.363, 0.338],
-    ...rim,
+    [0.661, 0.328, 0.312],
+    [0.755, 0.326, 0.307],
+    [0.804, 0.347, 0.339],
+    [0.842, 0.304, 0.292],
+    [0.819, 0.263, 0.261],
+    [0.753, 0.262, 0.241, undefined, 0, 0.656],
+    [0.631, 0.312, 0.275, undefined, 0, 0.48],
   ];
   rings(p, 0xe6cd9e, form, TEXTILE, {
     segments: 25,
@@ -169,48 +154,30 @@ export function sack(parent, x, y, z, size = 1, turn = 0, open = false) {
       const crease = Math.pow(wrinkle, 3) * (1.12 + 0.57 * Math.cos(a * 4));
       const flare = 1 - 0.079 * pinch * crease - 0.02 * crease - 0.214 * h ** 5 * Math.sin(a * 5);
       v[0] = v[0] * flare + h * h * 0.058;
-      v[1] += (0.018 - 0.026 * Math.cos(a * 4)) * (open ? 0.5 : 1) * h ** 3;
+      v[1] += (0.018 - 0.026 * Math.cos(a * 4)) * 0.5 * h ** 3;
       v[2] = v[2] * flare + 0.015 * Math.sin(5 * a - 6 * h);
       v[3] = tone(v[3][0] * (0.963 - 0.112 * crease * pinch - 0.05 * crease + 0.07 * h));
       return v;
     },
   });
-  if (open) {
-    rings(
-      p,
-      0xfff0bc,
-      [
-        [0.562, 0.311, 0.29],
-        [0.744, 0.29, 0.268],
-        [0.779, 0.107, 0.093],
-        [0.782, 0.001, 0.001],
-      ],
-      0,
-    );
-  } else {
-    for (const h of [0.774, 0.827]) {
-      const tie = ring(p, 0xad4729, 0.041, h, 0, 0.149, 0.044, TEXTILE, 17);
-      tie.rotation.z = (h - 0.803) * 3.62;
-    }
-    sweep(
-      p,
-      0x843023,
-      [
-        [0.15, 0.821, 0.018, 0.013],
-        [0.195, 0.802, 0.033, 0.037],
-        [0.237, 0.751, 0.012, 0.026],
-        [0.237, 0.668, 0.066, 0.018],
-      ],
-      TEXTILE,
-    );
-  }
+  rings(
+    p,
+    0xfff0bc,
+    [
+      [0.562, 0.311, 0.29],
+      [0.744, 0.29, 0.268],
+      [0.779, 0.107, 0.093],
+      [0.782, 0.001, 0.001],
+    ],
+    0,
+  );
   const patch = group(p, 0, 0.371, 0.362);
   patch.rotation.x = -0.121;
   medallion(patch, 0x914628, 0, 0, 0, 0.149, 0.045);
   wheat(patch, 0, -0.116, 0.033, 0.243).rotation.z = -0.287;
   return p;
 }
-export function berry(parent, x, y, z, size = 1, detail = false) {
+export function berry(parent, x, y, z, size = 1) {
   const fruit = group(parent, x, y, z);
   fruit.scale.setScalar(size);
   lathe(
@@ -230,9 +197,9 @@ export function berry(parent, x, y, z, size = 1, detail = false) {
       [0, 0.374],
     ],
     0,
-    detail ? 18 : 10,
+    10,
   );
-  const n = detail ? 6 : 5;
+  const n = 5;
   for (let i = 0; i < n; i++) {
     const a = (TAU * i) / n;
     const whorl = group(fruit, 0, 0.389, 0, a);
@@ -246,43 +213,22 @@ export function berry(parent, x, y, z, size = 1, detail = false) {
       0.053,
       0.204,
       LEAF,
-      detail ? 1 : 0,
+      0,
     ).rotation.x = 0.17;
-  }
-  if (detail) {
-    for (let j = 0; j < 3; j++) {
-      const d = [0.307, 0.415, 0.433][j];
-      for (let i = 0; i < 8; i++) {
-        const a = (i * TAU) / 8 + j * 0.39;
-        ball(
-          fruit,
-          0xffd063,
-          d * Math.sin(a),
-          -0.242 + j * 0.212,
-          d * Math.cos(a),
-          0.026,
-          0.044,
-          0.022,
-          0,
-          1,
-        );
-      }
-    }
-    rod(fruit, 0x41902c, [0, 0.36, 0], [-0.06, 0.593, 0.01], 0.046, 0, 0.031);
   }
   return fruit;
 }
 
 // Scoring is cut into the loaf. Each slash pulls open across the crown,
 // exposing a little pale crumb below the raised edge of the crust.
-export function loaf(parent, x, y, z, size = 1, detail = false) {
+function loaf(parent, x, y, z, size = 1) {
   const bread = group(parent, x, y, z);
   bread.scale.setScalar(size);
   surface(
     bread,
     0xea9f42,
-    detail ? 42 : 24,
-    detail ? 72 : 36,
+    24,
+    36,
     (u, v) => {
       const a = (u - 0.5) * TAU,
         t = 2 * v - 1,
@@ -321,7 +267,7 @@ export function loaf(parent, x, y, z, size = 1, detail = false) {
   );
   return bread;
 }
-export function basket(parent, x, y, z, size = 1, turn = 0, handle = false) {
+export function basket(parent, x, y, z, size = 1, turn = 0) {
   const b = group(parent, x, y, z, turn);
   b.scale.setScalar(size);
   drum(b, cedar, 0, 0.199, 0, 0.392, 0.404, 0.498, WOOD, 11);
@@ -340,54 +286,22 @@ export function basket(parent, x, y, z, size = 1, turn = 0, handle = false) {
       6,
     );
   }
-  if (handle)
-    pipe(
-      b,
-      0xd99045,
-      [
-        [-0.493, 0.393, 0],
-        [-0.416, 0.816, 0],
-        [0, 1.012, 0],
-        [0.416, 0.816, 0],
-        [0.493, 0.393, 0],
-      ],
-      0.053,
-      WOOD,
-      18,
+  return b;
+}
+export function breadBasket(p) {
+  const crate = basket(p, 0, 0, 0, 0.548);
+  for (let i = 0; i < 3; i++) {
+    const b = loaf(
+      crate,
+      0.107 + (i - 1) * 0.243,
+      i === 1 ? 0.624 : 0.598,
+      i === 1 ? -0.127 : 0.084,
+      0.767,
     );
-  return b;
-}
-export function punnet(p, x, y, z, size = 1) {
-  const b = basket(p, x, y, z, size);
-  for (let i = 0; i < 5; i++)
-    berry(b, Math.sin(i * 2.4) * 0.327, 0.481, 0.3 * Math.cos(i * 2.4), 0.409).rotation.x = 0.16 * i;
-  berry(b, 0.006, 0.651, 0.044, 0.668, true).rotation.z = 0.354;
-  return b;
-}
-export function parcel(p, id) {
-  switch (id) {
-    case 'press':
-      return lemonade(p, 0, 0, 0, 0.367);
-    case 'mine':
-      return sack(p, 0, 0, 0, 0.58);
-    case 'drill':
-      return punnet(p, 0, 0, 0, 0.523);
-    case 'works': {
-      const crate = basket(p, 0, 0, 0, 0.548);
-      for (let i = 0; i < 3; i++) {
-        const b = loaf(
-          crate,
-          0.107 + (i - 1) * 0.243,
-          i === 1 ? 0.624 : 0.598,
-          i === 1 ? -0.127 : 0.084,
-          0.767,
-        );
-        b.rotation.z = (i - 1) * -0.398 + 1.554;
-        b.rotation.x = i === 1 ? 0.384 : 0.592;
-      }
-      return crate;
-    }
+    b.rotation.z = (i - 1) * -0.398 + 1.554;
+    b.rotation.x = i === 1 ? 0.384 : 0.592;
   }
+  return crate;
 }
 export function crown(parent, x, y, z, size = 1) {
   const p = group(parent, x, y, z);
