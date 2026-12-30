@@ -1,0 +1,19 @@
+{
+  "name": "lemon-bay",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "python3 serve.py",
+    "test": "node --test tests/*.test.mjs",
+    "build": "node ship/pack.mjs . dist",
+    "preview": "python3 -m http.server 4197 --bind 127.0.0.1 --directory dist"
+  },
+  "devDependencies": {
+    "acorn": "8.19.2",
+    "esbuild": "0.28.2",
+    "terser": "5.51.4"
+  }
+}

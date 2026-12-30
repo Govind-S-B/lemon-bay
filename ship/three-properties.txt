@@ -1,0 +1,50 @@
+_depth addScaledVector addVectors aligned applyBoneTransform applyMatrix3
+applyMatrix4 applyNormalMatrix applyQuaternion apron array aspect attention attributes
+autoClear autoReset bake bank bankRoute batches bays bevelEnabled bevelSize
+bindMatrix bindMatrixInverse blendAlpha blending bone boneInverses boneMatrices
+boundingSphere bounds brew brows bufferSize buildNotice busy calculateInverses canvasCleared cells
+center chainTime checkSave cheer chest clampLength clearRGBA clipBand clone coat colorWrite colors
+commitStrip compose computeBoundingSphere computeVertexNormals conjugate constant contacts containsPoint
+convertLinearToSRGB cooldown copy crossVectors cuff cull decor
+defaultAttributeValues defaults deferred defines deleteAttribute deliver
+density deposit depthBuffer depthStore depthTest depthTexture depthWrite determinant dirty displayBands
+distance distanceSqToPoint distanceSqToSegment distanceTo distanceToPoint
+distanceToSquared divideScalar domElement doorDelay down drawFollowing drawRange drawn dress
+dynamic edges elapsedTime equals exclude expandByPoint eyeHeight eyeSpan eyeY faceIndex
+faceZ feedback fieldBound fillPortraits finishMotion fixed flip footfall footfallPlane
+fragmentShader freckles freeIn fromArray fromBufferAttribute frustumCulled gained
+generateMipmaps geometry gesture getBoneByName getComponent
+getElapsedTime getMaxScaleOnAxis getNormal getNormalMatrix
+getObjectByName getObjectByProperty getPoint getRenderTarget getVertexPosition
+getWorldPosition getWorldScale getX getY getZ glasses goalX goalZ grade greet ground
+halls handle hello hide hips hopper inBand inRush incoming inputs instances intersectObjects
+intersectSphere intersectTriangle intersectsObject intersectsSphere invert
+isBone isDepthTexture isEmpty isMesh isOrthographicCamera
+itemSize joint kinds landing largest lastCell lastLine lastRadius
+layers legs lengthSq lerp lerpVectors lightTick liveStart localToWorld loft lookAt
+linear lower makeOrthographic makeRotationAxis makeRotationX
+makeScale makeTranslation mapRange markerRadius material materialIndex matrix matrixWorld
+matrixWorldAutoUpdate matrixWorldInverse maxLevel medium mesh minimum missing
+moveNotice multiply multiplyMatrices multiplyQuaternions multiplyScalar multisample neck
+needsShadowCasters needsUpdate negate nextBand nextPage normalize normalized normals notify
+oldTime onBeforeRender onRoute onSteps onUpdate opened orderTerrain origin otherWindow
+outgoing outgoingOnly oval overCoin overrideMaterial oxide panState parent park partners
+parts patch patches paths pattern pendingPick perDraw personAt picked pieces piles pivot
+placedAt plan planes plant planting point pointAt points polygonOffsetFactor
+polygonOffsetUnits prepare previous program project projectShift projectionMatrixInverse quad quaternion
+quiet ramp rangeBounds raycast recast recipe recipients recordStride recover refs release releaseDepth
+remember removeFromParent removed render renderOrder reset resident resolveDepthBuffer
+resolveToCanvas rest retain retract rigHeaders root rotateX rotation route safe sample
+scarf sceneBands sceneSamples schedule scratch second sectionAt seeThrough segment segments serves
+service setComponents setDrawRange setFromCamera
+setFromMatrixPosition setFromProjectionMatrix setFromRotationMatrix
+setFromUnitVectors setHex setIndex setLength setRGB setRenderTarget setScalar
+setSize setUsage setXYZ shadows shape sheets shelf shin shirt shoulder sides skeleton
+skyRange slabs slate sleep slerp sole solid sponsorTypes spritePlane spruce stair stance
+staticLight stems stepLength steps stillClear stock stops stride striding stripHeight
+stripWidth studs subVectors swing sync tapBuilding templates temporary terracotta texture thigh
+threshold tiers tileable toArray toNonIndexed tour trailZ trails transformDirection transient
+transparent travel traverse traverseVisible trayX tri triangles trips trouser twist uniforms
+union unproject update updateMatrix updateMatrixWorld updateProjectionMatrix
+updateWorldMatrix usage userData users variant veil vergeIndex vergeRange vertexShader
+villageBounds villageRange visible visits walk warmPaint wipe withdraw worldToLocal yaw zinc
