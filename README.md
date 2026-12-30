@@ -111,7 +111,7 @@ For a fork, set **Settings → Pages → Source** to **GitHub Actions** and run 
 
 ## Wiki
 
-Edit the pages in [`wiki/`](wiki/) directly. The build copies this folder unchanged to `dist/wiki/`. Opening the book loads the wiki separately. The game and wiki share no runtime code.
+Edit the pages in [`wiki/`](wiki/) directly. The build copies this folder unchanged to `dist/wiki/`. Opening the book loads the wiki separately. The wiki uses the game’s fonts and two SVG icons. Its menu, search bar and screenshot viewer live in [`wiki.js`](wiki/assets/wiki.js). Serve the project root so the shared files are available.
 
 ## Source guide
 
