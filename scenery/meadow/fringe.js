@@ -1,3 +1,4 @@
+import { knots } from '../../game/knots.js';
 import {
   Shape,
   Scatter,
@@ -9,7 +10,8 @@ import {
   noise,
   visibleInstances,
 } from '../core.js';
-import { tuft, fern, plantGeometry, drawPlantDetail } from '../plants.js';
+import { tuft, fern } from '../plants.js';
+import { drawPlants } from '../grove.js';
 
 // The shelter under a tree supports wider leaves and shorter grass. Repeat
 // that progression in miniature where the grass meets the stones.
@@ -19,11 +21,11 @@ export function fringe(model, pal, land, stems, sod) {
   const forms = Array.from({ length: 7 }, (_, i) => {
     const s = new Shape();
     s.far = [];
-    if (i < 3) fern(s, r, 0, 0, 0, 1);
+    if (i < 3) fern(s, r);
     else tuft(s, r, 0, 0, 0, 1, blend(rgb(0x52932d), rgb(0xb4c837), r(0.21, 0.83)));
-    return plantGeometry(s);
+    return s.geometry();
   });
-  function leaf(x, z, h, frond = false) {
+  function leaf(x, z, h, frond) {
     if (land.path(x, z) < 1.47 || Math.max(Math.abs(x), Math.abs(z)) < 24.84)
       return;
     const g = forms[Math.floor(frond ? r(0, 3) : r(3, 7))];
@@ -72,20 +74,10 @@ export function fringe(model, pal, land, stems, sod) {
     if (tufting < r(0.07, 0.63)) continue;
     sod.put(r, x, land.ground(x, z), z, r(0.092, 0.217), blend(cut, sun, tufting * 0.71), r(1.2, 3.7));
   }
-  for (const [x, z, f] of [
-    [-30.8, 4.1, 0.45],
-    [-32.7, 2.6, 0.61],
-    [-30.9, -12.3, 0.45],
-    [-31.9, -9.6, 0.46],
-    [-29.3, -7.3, 0.232],
-  ])
-    patch(x, z, f);
+  for (const [x, z, f] of knots`
+    -30.8 4.1 .45, -32.7 2.6 .61, -30.9 -12.3 .45,
+    -31.9 -9.6 .46, -29.3 -7.3 .232
+  `) patch(x, z, f);
   const meshes = clumps.build();
-  const cull = visibleInstances(meshes);
-  return {
-    cull,
-    update(zoom) {
-      drawPlantDetail(meshes, zoom);
-    },
-  };
+  return { cull: visibleInstances(meshes), update: drawPlants.bind(null, meshes) };
 }

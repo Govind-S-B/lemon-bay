@@ -1,94 +1,136 @@
 // Lemon Bay's orthographic WebGL2 renderer. The modelers still use Three's
 // scene nodes and math. Only the passes, inputs and formats we draw live here.
-import * as T from 'three';
-import { visibleMeshes } from './scenery/core.js';
-import { swatches, packRig, packPoints, weldPicks } from './game/pack.js';
+import * as T from './vendor/three.module.js';
+import { localSphere, opaqueBlack, transparentBlack, visibleMeshes } from './scenery/core.js';
+import { swatches, packRig, refine, packPoints, weldPicks } from './game/pack.js';
 
+// Avoid reordering floating-point operations at subpixel edges.
+// Fixed matrix slots keep decals and surface normals on the same
+// path as a single draw. Expand only while compiling each shader.
+const decal = 'gl_Position=projectionMatrix*models[@]*vec4(position,1.);';
+function slots(count, code) {
+  return Array.from({ length: count }, (_, i) =>
+    (i + 1 === count ? '' : 'if(gl_InstanceID==' + i + ')') + '{' + code.replace('@', i) + '}',
+  ).join('else ');
+}
 const chunks = {
   skinning_pars_vertex: `
-    in float rig;
     uniform mat4 bones[32];
     #define modelMatrix mat4(1.)
 `,
   skinbase_vertex: `
-    vec4 lo=swatch(int(rig)),hi=swatch(int(rig)+1);
-    int b=int(lo.x+256.*lo.y);
-    vec2 pair=vec2(lo.z,hi.x)+256.*vec2(lo.w,hi.y);
-    mat4 skinMatrix=bones[b&31];
-    vec2 ink=(pair-32768.)/128.;
-    if(b<32768){
-      ink=vec2(0.);
+    int code=paintAtPoint(),address=code&8191;
+    int dye=(code>>13)*255+int(round(normal.w*127.))+127;
+    vec2 ink=vec2(0.);
+    mat4 skinMatrix;
+    int joint=address>=4096?2:address;
+    if(joint<32) skinMatrix=bones[joint];
+    else {
+      vec4 lo=swatch(address);
+      int b=int(lo.x+256.*lo.y);
+      vec2 pair=vec2(lo.z+256.*lo.w,0.);
+      if(b>=32768){
+        vec4 hi=swatch(address+1);
+        pair.y=hi.x+256.*hi.y;
+      }
       vec3 w=vec3(65535.-pair.x-pair.y,pair)/65535.;
-      skinMatrix=skinMatrix*w.x+bones[(b>>5)&31]*w.y+bones[b>>10]*w.z;
+      skinMatrix=bones[b&31]*w.x+bones[(b>>5)&31]*w.y+bones[(b>>10)&31]*w.z;
+    }
+    if(address>=4096){
+      vec4 uv=swatch(address-4096);
+      ink=(uv.xz+256.*uv.yw-32768.)/128.;
     }`,
   skinnormal_vertex: 'objectNormal=mat3(skinMatrix)*objectNormal;',
   skinning_vertex: 'transformed=(skinMatrix*vec4(transformed,1.)).xyz;',
 };
-const basicVertex = 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
-const basicFragment = 'uniform vec4 brush;void main(){gl_FragColor=brush;}';
 const prefix = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
 precision highp sampler2DArray;
-#define texture2D texture
 uniform mat4 viewMatrix;
 uniform vec3 cameraPosition;
 `;
-const vertex = `#define attribute in
-#define varying out
-uniform mat4 projectionMatrix,modelMatrix,modelViewMatrix;
+const vertex = `uniform mat4 projectionMatrix,modelMatrix,modelViewMatrix;
 uniform mat3 normalMatrix;
-in vec3 position,normal;
+#ifdef USE_SKINNING
+in vec4 normal;
+#else
+in vec3 normal;
+#endif
 in vec2 uv;
 `;
-const fragment = `#define varying in
-out vec4 resultColor;
-#define gl_FragColor resultColor
+const fragment = `out vec4 frag;
 `;
-function sources(mat, mode) {
+const features = ['', 'USE_SKINNING', 'USE_INSTANCING', 'FIELD'];
+function variant(o) {
+  return (
+    (o.isSkinnedMesh ? 1 : o.userData.instances ? 2 : o.geometry.attributes.anchor ? 3 : 0) +
+    (o.geometry.attributes.pigment ? 4 : 0)
+  );
+}
+
+function sources(mat, mode, shadow, defines) {
   // Only the painted meshes use a centre and scale. The same coordinates
   // feed the lighting study, both projections, placement and colour passes.
   const local =
     mode >= 4
-      ? `in vec4 pointFrame;
+      ? `in vec4 position,pointFrame;
+int paintAtPoint(){return int(position.w)&65535;}
 uniform sampler2D paletteMap;
 vec4 swatch(int i){return round(texelFetch(paletteMap,ivec2(i&63,i>>6),0)*255.);}
-vec3 unpackPoint(){return pointFrame.xyz+position*pointFrame.w;}
+vec3 unpackPoint(){return pointFrame.xyz+position.xyz*pointFrame.w;}
 #define position unpackPoint()
 `
-      : '';
+      : mode === 2
+        ? `in vec4 position;
+float brightness(){return position.w*(1./204.);}
+vec3 unpackPoint(){return position.xyz;}
+#define position unpackPoint()
+`
+        : 'in vec3 position;\n';
+  const rows = mode === 12;
   mode &= 3;
-  let header = prefix;
-  if (mode === 1) header += '#define USE_SKINNING\n';
-  if (mode >= 2) header += '#define USE_INSTANCING\n#define USE_INSTANCING_COLOR\n';
-  for (const key in mat.defines) header += `#define ${key} ${mat.defines[key]}\n`;
-  const instanced = mode === 2 ? 'in mat4 instanceMatrix; in vec3 instanceColor;\n' : '';
+  if (mode) defines = '#define ' + features[mode] + '\n' + defines;
+  // Vertex packing, patches and instance selection often share one fragment.
+  const color = mat.fragmentShader;
+  const flags = defines.replace(/#define (\w+).*\n/g, (line, name) => color.includes(name) ? line : '');
+  const instanced = rows || shadow
+    ? 'uniform mat4 models[32];\n' + (rows ? '#define PAINTED_ROWS\n' : '#define modelMatrix models[gl_InstanceID]\n')
+    : '';
   return [
-    header +
+    prefix + defines +
       vertex +
       local +
       instanced +
-      (mat.vertexShader || basicVertex).replace(/#include <(\w+)>/g, (_, s) => (mode === 1 ? chunks[s] : '')),
-    header + fragment + (mat.fragmentShader || basicFragment),
+      mat.vertexShader.replace(/#include <(\w+)>/g, (_, s) => {
+        if (s === 'decal_vertex') return slots(8, decal);
+        if (s === 'row_vertex' && rows) return slots(32, 'N=normalAt(mat3(models[@]),objectNormal);');
+        return mode === 1 ? chunks[s] || '' : '';
+      }),
+    prefix + flags + fragment + color,
   ];
 }
 
 export { prefix, pipeline };
 function pipeline(gl, vs, fs) {
-  return reflect(gl, link(gl, vs, fs));
+  return linked(gl, link(gl, vs, fs));
 }
 
 // Queue each distinct program while the CPU is still building the world.
 // Reflection waits for the driver, so leave it until a mesh is drawn.
-function link(gl, vs, fs) {
+function link(gl, vs, fs, stages) {
   const program = gl.createProgram();
   function attach(type, text) {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, text);
-    gl.compileShader(shader);
+    let shader = stages?.get(text);
+    if (!shader) {
+      shader = gl.createShader(type);
+      gl.shaderSource(shader, text);
+      gl.compileShader(shader);
+      stages?.set(text, shader);
+    }
     gl.attachShader(program, shader);
-    gl.deleteShader(shader);
+    if (!stages) gl.deleteShader(shader);
     return shader;
   }
   const v = attach(gl.VERTEX_SHADER, vs),
@@ -96,67 +138,51 @@ function link(gl, vs, fs) {
   gl.linkProgram(program);
   return { program, v, f };
 }
-function reflect(gl, p) {
+function linked(gl, p) {
   const { program, v, f } = p;
   if (!gl.getProgramParameter(program, gl.LINK_STATUS))
     throw Error([gl.getShaderInfoLog(v), gl.getShaderInfoLog(f), gl.getProgramInfoLog(program)].join('\n'));
-  const inputs = [],
-    uniforms = [],
-    perDraw = [],
-    camera = [];
-  for (let i = 0, n = gl.getProgramParameter(program, gl.ACTIVE_ATTRIBUTES); i < n; i++) {
-    const { name, type } = gl.getActiveAttrib(program, i);
-    if (!name.startsWith('gl_'))
-      inputs.push({ name, loc: gl.getAttribLocation(program, name), cols: type === gl.FLOAT_MAT4 ? 4 : 1 });
-  }
-  let unit = 0;
-  for (let i = 0, n = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i < n; i++) {
-    const { name: raw, type: rawType, size } = gl.getActiveUniform(program, i);
-    const type = rawType === gl.INT_SAMPLER_2D ? gl.SAMPLER_2D : rawType;
-    const name = raw.split('[')[0],
-      loc = gl.getUniformLocation(program, raw);
-    const list = ['projectionMatrix', 'viewMatrix', 'cameraPosition'].includes(name)
-      ? camera
-      : [
-            'modelMatrix',
-            'normalMatrix',
-            'modelViewMatrix',
-            'bones',
-            'bindMatrix',
-            'bindMatrixInverse',
-            'skySlot',
-            'paletteMap',
-            'brush',
-            'expression',
-          ].includes(name)
-        ? perDraw
-        : uniforms;
-    list.push({
-      name,
-      loc,
-      type,
-      size,
-      unit: type === gl.SAMPLER_2D || type === gl.SAMPLER_2D_ARRAY ? unit++ : -1,
-      x: NaN,
-      y: NaN,
-      z: NaN,
-      w: NaN,
-      matrix: null,
-    });
-  }
+  gl.detachShader(program, v);
+  gl.detachShader(program, f);
   p.v = p.f = null;
-  return Object.assign(p, { inputs, uniforms, perDraw, camera });
+  return p;
+}
+
+// Keep common textures on the same units across different shader link orders.
+const samplers = ['paletteMap', 'records', 'grain', 'skyMap', 'shadeMap', 'heights', 'sunMap'];
+function activate(gl, p, stages, byView, byMesh) {
+  if (p.inputs) return gl.useProgram(p.program);
+  // Share each stage across the queued programs. Once drawing begins
+  // only its attachments keep it alive, including pending link checks.
+  for (const shader of stages.values()) gl.deleteShader(shader);
+  stages.clear();
+  const { program } = linked(gl, p);
+  gl.useProgram(program);
+  const inputs = [], uniforms = [], perDraw = [], camera = [];
+  for (let i = 0, n = gl.getProgramParameter(program, gl.ACTIVE_ATTRIBUTES); i < n; i++) {
+    const { name } = gl.getActiveAttrib(program, i);
+    if (!name.startsWith('gl_')) inputs.push({ name, loc: gl.getAttribLocation(program, name) });
+  }
+  let unit = samplers.length;
+  for (let i = 0, n = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i < n; i++) {
+    const { name: raw, type } = gl.getActiveUniform(program, i);
+    const name = raw.split('[')[0], loc = gl.getUniformLocation(program, raw);
+    const view = byView[name], write = view || byMesh[name];
+    const list = view ? camera : write ? perDraw : uniforms;
+    let slot = -1;
+    if (type === gl.SAMPLER_2D || type === gl.INT_SAMPLER_2D || type === gl.SAMPLER_2D_ARRAY) {
+      slot = samplers.indexOf(name);
+      if (slot < 0) slot = unit++;
+      gl.uniform1i(loc, slot);
+    }
+    list.push({ name, loc, type, write, unit: slot, x: NaN, y: NaN, z: NaN, w: NaN, matrix: null });
+  }
+  Object.assign(p, { inputs, uniforms, perDraw, camera });
 }
 
 export class WebGLRenderer {
-  constructor({
-    canvas = document.createElement('canvas'),
-    alpha = false,
-    depth = true,
-    antialias = false,
-    powerPreference = 'default',
-  } = {}) {
-    const gl = canvas.getContext('webgl2', { alpha, depth, antialias, powerPreference });
+  constructor({ canvas = document.createElement('canvas'), alpha = false, ...options } = {}) {
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha, ...options });
     if (!gl) throw Error('WebGL2 required');
     this.domElement = canvas;
     // Static arrays are discarded after upload. The village can regenerate
@@ -177,46 +203,36 @@ export class WebGLRenderer {
       },
       { once: true },
     );
-    this.getContext = () => gl;
-    this.capabilities = { isWebGL2: true, maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
+    this.getContext = () => {
+      resetBindings();
+      return gl;
+    };
     // The single-layer colour target still covers the entire viewport.
-    const limit = Math.min(this.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
-    let ratio = 1,
-      target = null,
-      width = canvas.width,
-      height = canvas.height;
-    this.setPixelRatio = (n) => (ratio = n);
-    this.setSize = (w, h, style = true) => {
+    const limit = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+    const size = this.bufferSize = { x: canvas.width, y: canvas.height };
+    let target = null, frame = null;
+    this.setSize = (w, h, ratio = 1) => {
       const scale = Math.min(ratio, limit / Math.max(w, h));
       const x = Math.max(1, Math.floor(w * scale)),
         y = Math.max(1, Math.floor(h * scale));
       this.canvasCleared ||= canvas.width !== x || canvas.height !== y;
       if (canvas.width !== x) canvas.width = x;
       if (canvas.height !== y) canvas.height = y;
-      if (style) {
+      if (canvas.style) {
         canvas.style.width = w + 'px';
         canvas.style.height = h + 'px';
       }
       // A browser can supply a smaller drawing buffer even below its limits.
-      width = +gl.drawingBufferWidth || x;
-      height = +gl.drawingBufferHeight || y;
-      gl.viewport(0, 0, width, height);
+      size.x = +gl.drawingBufferWidth || x;
+      size.y = +gl.drawingBufferHeight || y;
+      gl.viewport(0, 0, size.x, size.y);
     };
-    this.getDrawingBufferSize = (v) => v.set(width, height);
-    const clear = new T.Color(0);
-    let opacity = alpha ? 0 : 1;
-    this.getClearColor = (c) => c.copy(clear);
-    this.getClearAlpha = () => opacity;
-    this.setClearColor = (c, a = 1) => {
-      clear.set(c);
-      opacity = a;
-    };
+    this.clearRGBA = alpha ? transparentBlack : opaqueBlack;
     this.autoClear = true;
-    this.clear = (c = clear, a = opacity) => {
-      if (target) targets.get(target).dirty = true;
-      gl.clearColor(c.r, c.g, c.b, a);
-      gl.depthMask(true);
-      gl.colorMask(true, true, true, true);
+    this.clear = (c = this.clearRGBA, a = this.clearRGBA.a) => {
+      if (frame) frame.dirty = true;
+      gl.clearColor(c.r, c.g, c.b, target?.display ? 1 : a);
+      masks(true, true);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     };
     const render = { calls: 0, triangles: 0 };
@@ -233,7 +249,9 @@ export class WebGLRenderer {
     function format(t) {
       if (t.isDepthTexture) return [gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT];
       if (t.records) return [gl.RGBA32I, gl.RGBA_INTEGER, gl.INT];
-      if (t.type === T.FloatType) return [gl.RGBA32F, gl.RGBA, gl.FLOAT];
+      if (t.image.data instanceof Int16Array)
+        return t.format === T.RGFormat ? [gl.RG16I, gl.RG_INTEGER, gl.SHORT] : [gl.R16I, gl.RED_INTEGER, gl.SHORT];
+      if (t.image.data instanceof Int8Array) return [gl.RGBA8_SNORM, gl.RGBA, gl.BYTE];
       if (t.format === T.RedFormat) return [gl.R8, gl.RED, gl.UNSIGNED_BYTE];
       if (t.format === T.RGFormat) return [gl.RG8, gl.RG, gl.UNSIGNED_BYTE];
       return [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE];
@@ -241,58 +259,67 @@ export class WebGLRenderer {
     const tex = gl.TEXTURE_2D,
       fb = gl.FRAMEBUFFER,
       rb = gl.RENDERBUFFER;
-    function texture(t, w, h) {
+    function texture(t, w, h, layers = t.sheets) {
+      // Target storage and mipmaps only overwrite the active texture unit.
+      if (w && selected >= 0) units[selected] = undefined;
       const tex = t.sheets ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D;
       let info = textures.get(t);
-      if (info && info.version === t.version) {
-        gl.bindTexture(tex, info.id);
-        return info.id;
-      }
+      const fresh = !info;
+      if (fresh) textures.set(t, (info = { id: gl.createTexture() }));
+      gl.bindTexture(tex, info.id);
+      if (!fresh && info.version === t.version) return info.id;
       const image = t.image;
       const [internal, layout, type] = format(t);
-      if (!info) {
+      if (fresh) {
         const width = w || image.width,
           height = h || image.height;
-        info = { id: gl.createTexture() };
-        textures.set(t, info);
-        gl.bindTexture(tex, info.id);
-        if (t.sheets) gl.texStorage3D(tex, 1, internal, width, height, t.sheets);
-        else
-          gl.texStorage2D(
-            tex,
-            t.generateMipmaps ? 1 + Math.floor(Math.log2(Math.max(width, height))) : 1,
-            internal,
-            width,
-            height,
-          );
-        const filter = t.magFilter === T.LinearFilter ? gl.LINEAR : gl.NEAREST;
+        if (t.sheets) gl.texStorage3D(tex, 1, internal, width, height, layers);
+        else {
+          const levels = t.generateMipmaps ? 1 + Math.floor(Math.log2(Math.max(width, height))) : 1;
+          gl.texStorage2D(tex, levels, internal, width, height);
+        }
+        const filter = t.linear ? gl.LINEAR : gl.NEAREST;
+        const wrap = t.tileable ? gl.REPEAT : gl.CLAMP_TO_EDGE;
         gl.texParameteri(tex, gl.TEXTURE_MAG_FILTER, filter);
         gl.texParameteri(tex, gl.TEXTURE_MIN_FILTER, t.generateMipmaps ? gl.LINEAR_MIPMAP_LINEAR : filter);
-        gl.texParameteri(tex, gl.TEXTURE_WRAP_S, t.wrapS === T.RepeatWrapping ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-        gl.texParameteri(tex, gl.TEXTURE_WRAP_T, t.wrapT === T.RepeatWrapping ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+        gl.texParameteri(tex, gl.TEXTURE_WRAP_S, wrap);
+        gl.texParameteri(tex, gl.TEXTURE_WRAP_T, wrap);
         if (!w) t.addEventListener('dispose', () => drop(t));
-      } else gl.bindTexture(tex, info.id);
+      }
       if (!w) {
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, t.flipY);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-        if (t.isDataTexture)
-          gl.texSubImage2D(tex, 0, 0, 0, image.width, image.height, layout, type, image.data);
-        else gl.texSubImage2D(tex, 0, 0, 0, layout, type, image);
+        gl.texSubImage2D(tex, 0, 0, 0, image.width, image.height, layout, type, image.data);
         if (t.generateMipmaps) gl.generateMipmap(tex);
         // Road edits regenerate the entire mask. No source pixels
         // are needed again after their upload.
-        if (t.isDataTexture) image.data = null;
+        image.data = null;
       }
       info.version = t.version;
       return info.id;
     }
     function drop(t) {
-      if (t && textures.has(t)) {
-        gl.deleteTexture(textures.get(t).id);
+      const info = textures.get(t);
+      if (info) {
+        units.fill(undefined);
+        gl.deleteTexture(info.id);
         textures.delete(t);
       }
     }
     let commonSamples;
+    function storage(attachment, fmt, width, height, samples) {
+      const buffer = gl.createRenderbuffer();
+      gl.bindRenderbuffer(rb, buffer);
+      if (samples) gl.renderbufferStorageMultisample(rb, samples, fmt, width, height);
+      else gl.renderbufferStorage(rb, fmt, width, height);
+      gl.framebufferRenderbuffer(fb, attachment, rb, buffer);
+      return buffer;
+    }
+    function framebuffer() {
+      const id = gl.createFramebuffer();
+      gl.bindFramebuffer(fb, id);
+      return id;
+    }
     function allocate(rt) {
       const { width: w, height: h, depthTexture: depth, texture: color } = rt;
       // Colour and depth may round a request to different sample counts.
@@ -300,22 +327,21 @@ export class WebGLRenderer {
       let samples = Math.min(maxSamples, rt.samples || 0);
       if (samples) {
         if (!commonSamples) {
-          const counts = (fmt) => gl.getInternalformatParameter(rb, fmt, gl.SAMPLES);
-          const colors = counts(gl.RGBA8),
-            depths = counts(gl.DEPTH_COMPONENT24);
-          commonSamples =
-            colors?.length && depths?.length
-              ? colors.filter((n) => depths.includes(n)).sort((a, b) => a - b)
-              : [];
+          const counts = (fmt) => Array.from(gl.getInternalformatParameter(rb, fmt, gl.SAMPLES) || []);
+          const colors = counts(gl.RGBA8), depths = counts(gl.DEPTH_COMPONENT24);
+          commonSamples = colors.filter((n) => depths.includes(n)).sort((a, b) => a - b);
         }
-        samples = commonSamples.find((n) => n >= samples) || commonSamples[commonSamples.length - 1] || 0;
+        samples = commonSamples.find((n) => n >= samples) || commonSamples.at(-1) || 0;
       }
-      const band = (rt.band = color.sheets > 1 ? 2 * Math.ceil(w / (2 * color.sheets)) + 2 : 0);
+      const band = rt.stripHeight ? rt.band : (rt.band = color.sheets > 1 ? 2 * Math.ceil(w / (2 * color.sheets)) + 2 : 0);
+      // A scrolling strip consumes the raw colour before the contact
+      // pass resolves from the separate renderbuffer. Both logical bands
+      // can reuse layer zero. Array sampling clamps to that one layer.
+      const layers = rt.stripHeight ? 1 : color.sheets;
       function resolved(layer) {
-        const id = gl.createFramebuffer();
-        gl.bindFramebuffer(fb, id);
+        const id = framebuffer();
         function attach(t, at) {
-          const handle = texture(t, band || w, h);
+          const handle = layer ? textures.get(t).id : texture(t, band || w, h, layers);
           if (t.sheets) gl.framebufferTextureLayer(fb, at, handle, 0, layer);
           else gl.framebufferTexture2D(fb, at, tex, handle, 0);
         }
@@ -325,27 +351,21 @@ export class WebGLRenderer {
       }
       // The color/depth array layers share one multisample allocation.
       // Attach each layer once so a camera pan only has to select it.
-      const id = rt.resolveToCanvas ? null : resolved(0),
-        pages = band && [id];
-      if (band) for (let i = 1; i < color.sheets; i++) pages.push(resolved(i));
-      const multisample = samples || !id || band ? gl.createFramebuffer() : null;
-      if (multisample) gl.bindFramebuffer(fb, multisample);
-      function storage(attachment, fmt) {
-        const buffer = gl.createRenderbuffer();
-        gl.bindRenderbuffer(rb, buffer);
-        if (samples) gl.renderbufferStorageMultisample(rb, samples, fmt, band || w, h);
-        else gl.renderbufferStorage(rb, fmt, band || w, h);
-        gl.framebufferRenderbuffer(fb, attachment, rb, buffer);
-        return buffer;
-      }
-      const colorStore = multisample ? storage(gl.COLOR_ATTACHMENT0, format(color)[0]) : null;
+      const pages = [rt.resolveToCanvas ? null : resolved(0)];
+      if (band) for (let i = 1; i < layers; i++) pages.push(resolved(i));
+      const multisample = samples || !pages[0] || band ? framebuffer() : null;
+      const width = rt.stripWidth || band || w, height = rt.stripHeight || h;
+      const colorStore = multisample ? storage(gl.COLOR_ATTACHMENT0, format(color)[0], width, height, samples) : null;
       const depthStore =
-        rt.depthBuffer && (multisample || !depth) ? storage(gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24) : null;
-      const entry = { id, multisample, depthStore, pages };
+        rt.depthBuffer && (multisample || !depth) ? storage(gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24, width, height, samples) : null;
+      const entry = { draw: multisample || pages[0], multisample, depthStore, pages, width, height };
       targets.set(rt, entry);
       function dispose() {
-        if (id) gl.deleteFramebuffer(id);
-        if (pages) for (let i = 1; i < pages.length; i++) gl.deleteFramebuffer(pages[i]);
+        for (const page of pages) if (page) gl.deleteFramebuffer(page);
+        if (entry.scratch) {
+          gl.deleteFramebuffer(entry.scratch);
+          for (const b of entry.temporary) gl.deleteRenderbuffer(b);
+        }
         if (multisample) gl.deleteFramebuffer(multisample);
         if (colorStore) gl.deleteRenderbuffer(colorStore);
         if (entry.depthStore) gl.deleteRenderbuffer(entry.depthStore);
@@ -357,68 +377,107 @@ export class WebGLRenderer {
       rt.addEventListener('dispose', dispose);
       return entry;
     }
+    // A multisample blit needs identical source and destination bounds.
+    // A single-sample shift can instead put its short rows at any y.
+    const colorOnly = [gl.COLOR_ATTACHMENT0], depthOnly = [gl.DEPTH_ATTACHMENT];
+    const withDepth = [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT];
+    function resolve(y, h, depth) {
+      const w = frame.width, page = target.origin && !target.stripHeight ? target.origin / (target.band - 2) : 0;
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, frame.pages[page]);
+      const bits = gl.COLOR_BUFFER_BIT | (depth ? gl.DEPTH_BUFFER_BIT : 0);
+      gl.blitFramebuffer(0, 0, w, h, 0, y, w, y + h, bits, gl.NEAREST);
+      gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, depth ? withDepth : colorOnly);
+    }
     // Resolve once at a pass boundary. Camera overlays and individual
     // villagers share the same multisampled depth until the last layer.
-    function finish(rt) {
-      const entry = targets.get(rt);
-      if (!entry.dirty) return;
-      entry.dirty = false;
-      const { id, multisample } = entry;
-      if (multisample) {
-        // A multisample blit must have identical source and destination
-        // bounds. The chosen array layer supplies the horizontal offset.
-        const w = rt.band || rt.width,
-          h = rt.height;
-        const saveDepth = rt.depthTexture && rt.resolveDepthBuffer !== false;
+    function finish() {
+      if (!frame?.dirty) return;
+      frame.dirty = false;
+      if (frame.multisample) {
+        const saveDepth = target.depthTexture && target.resolveDepthBuffer !== false;
         // This framebuffer is still bound for drawing. A colour-only
         // resolve no longer needs the multisample depth on a tile GPU.
-        if (!saveDepth && entry.depthStore) gl.invalidateFramebuffer(fb, [gl.DEPTH_ATTACHMENT]);
-        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, rt.origin ? entry.pages[rt.origin / (rt.band - 2)] : id);
-        gl.blitFramebuffer(
-          0,
-          0,
-          w,
-          h,
-          0,
-          0,
-          w,
-          h,
-          gl.COLOR_BUFFER_BIT | (saveDepth ? gl.DEPTH_BUFFER_BIT : 0),
-          gl.NEAREST,
-        );
-        gl.invalidateFramebuffer(
-          gl.READ_FRAMEBUFFER,
-          saveDepth ? [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT] : [gl.COLOR_ATTACHMENT0],
-        );
+        if (!saveDepth && frame.depthStore) gl.invalidateFramebuffer(fb, depthOnly);
+        resolve(0, frame.height, saveDepth);
       }
-      if (rt.texture.generateMipmaps) {
-        gl.bindTexture(tex, textures.get(rt.texture).id);
+      if (target.texture.generateMipmaps) {
+        if (selected >= 0) units[selected] = undefined;
+        gl.bindTexture(tex, textures.get(target.texture).id);
         gl.generateMipmap(tex);
       }
+    }
+    // Both the underpainting and the final display use tile()'s
+    // ownership rule for the two overlapping columns.
+    this.displayBands = (rt) => {
+      const { pages } = targets.get(rt);
+      const { width, height, band } = rt;
+      for (let x = 0, i = 0; x < width; x += band - 2, i++) {
+        const l = i ? 1 : 0, r = Math.min(band - 1, width - x);
+        if (l >= r) break;
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, pages[i]);
+        gl.blitFramebuffer(l, 0, r, height, x + l, 0, x + r, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      }
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, frame?.draw ?? null);
+    };
+    this.commitStrip = () => {
+      finish();
+      gl.bindFramebuffer(fb, frame.multisample);
+    };
+    // Whole-texel shifts write one colour and depth per destination.
+    // Leave multisampling to the newly exposed edges. On small viewports
+    // the extra pass transitions cost more than the samples saved.
+    this.projectShift = (paint, quad, reverse) => {
+      const entry = frame;
+      const { width: w, height: h, multisample } = entry;
+      if (!multisample || target.width * h < 4.5e6) return false;
+      const rows = Math.ceil(h / 8);
+      if (!entry.scratch) {
+        const page = framebuffer();
+        entry.temporary = [
+          storage(gl.COLOR_ATTACHMENT0, gl.RGBA8, w, rows),
+          storage(gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24, w, rows),
+        ];
+        entry.scratch = page;
+      }
+      // Depth comes from the same array we are updating. Traverse rows
+      // in source-safe order, as with the left/right order of the bands.
+      for (let start = 0; start < h; start += rows) {
+        const b = Math.min(h - start, rows);
+        const y = reverse ? h - start - b : start;
+        gl.bindFramebuffer(fb, entry.scratch);
+        gl.viewport(-target.origin, -y, target.width, h);
+        paint(quad);
+        entry.dirty = false;
+        resolve(y, b, true);
+      }
+      gl.bindFramebuffer(fb, multisample);
+      return true;
+    };
+    function viewport(x) {
+      gl.bindFramebuffer(fb, frame?.draw ?? null);
+      gl.viewport(x, 0, target ? target.width : size.x, target ? target.height : size.y);
     }
     this.getRenderTarget = () => target;
     this.setRenderTarget = (next) => {
       if (target === next) return;
-      if (target) finish(target);
+      finish();
       target = next;
-      const entry = next && (targets.get(next) || allocate(next));
-      gl.bindFramebuffer(fb, entry ? entry.multisample || entry.id : null);
+      frame = next && (targets.get(next) || allocate(next));
       if (next) next.origin = 0;
-      gl.viewport(0, 0, next ? next.width : width, next ? next.height : height);
+      viewport(0);
     };
     this.nextBand = (origin) => {
       if (origin === target.origin) return;
-      finish(target);
+      finish();
       target.origin = origin;
-      gl.bindFramebuffer(fb, targets.get(target).multisample);
-      gl.viewport(-origin, 0, target.width, target.height);
+      viewport(-origin);
     };
     // Leave the actual projection untouched so that an integer viewport
     // translation preserves all four sample locations, even at odd widths.
-    this.clipBand = (f) => {
-      if (target?.band) {
+    this.clipBand = (f, origin = target?.origin, rt = target) => {
+      if (rt?.band) {
         const [right, left] = f.planes;
-        const { band, width, origin } = target;
+        const { band, width } = rt;
         const scale = (right.constant + left.constant) / width;
         left.constant -= origin * scale;
         right.constant -= Math.max(0, width - origin - band) * scale;
@@ -428,12 +487,11 @@ export class WebGLRenderer {
     this.releaseDepth = (rt) => {
       const entry = targets.get(rt);
       if (!entry?.depthStore || entry.multisample) return;
-      const prev = target && targets.get(target);
-      gl.bindFramebuffer(fb, entry.id);
+      gl.bindFramebuffer(fb, entry.draw);
       gl.framebufferRenderbuffer(fb, gl.DEPTH_ATTACHMENT, rb, null);
       gl.deleteRenderbuffer(entry.depthStore);
       entry.depthStore = null;
-      gl.bindFramebuffer(fb, prev ? prev.multisample || prev.id : null);
+      gl.bindFramebuffer(fb, frame?.draw ?? null);
     };
     const buffers = new WeakMap(),
       layouts = new WeakMap();
@@ -444,53 +502,83 @@ export class WebGLRenderer {
     // A lighting proxy may have uploaded a workshop before seal(). For
     // late arrivals, wait for both static buffers on their first layout.
     function finishPicks(g) {
-      if (g.pickOwner && buffers.has(g.index) && buffers.has(g.attributes.position)) {
-        weldPicks(g.pickOwner);
-        g.pickOwner = null;
+      if (g.pendingPick && buffers.has(g.index) && buffers.has(g.attributes.position)) {
+        weldPicks(g);
+        g.pendingPick = false;
       }
+    }
+    function visitBuffers(g, instances, visit) {
+      for (const name in g.attributes) visit(g.attributes[name]);
+      if (g.index) visit(g.index);
+      for (const name in instances) visit(instances[name]);
     }
     this.seal = (...scenes) => {
       for (const scene of scenes)
         scene.traverse((o) => {
           const g = o.geometry;
           if (!g) return;
-          if (!g.boundingSphere) g.computeBoundingSphere();
-          if (o.userData.site && g.index && g.pickOwner === undefined) {
-            g.pickOwner = o;
+          localSphere(g);
+          if (o.userData.site && g.index && g.pendingPick === undefined) {
+            g.pendingPick = true;
             finishPicks(g);
           }
-          for (const a of [
-            ...Object.values(g.attributes),
-            g.index,
-            ...Object.values(o.userData.instances || {}),
-          ]) {
-            if (!a || a.usage === T.DynamicDrawUsage) continue;
-            if (o.userData.site && (a === g.attributes.position || a === g.index)) continue;
+          visitBuffers(g, o.userData.instances, (a) => {
+            if (!a || a.usage === T.DynamicDrawUsage) return;
+            if (o.userData.site && (a === g.attributes.position || a === g.index)) return;
             immutable.add(a);
-            if (buffers.has(a.sheet || a)) a.array = null;
-          }
+            if (buffers.has(a)) a.array = null;
+          });
         });
     };
     const scalar = new Map([
-      [Float32Array, gl.FLOAT],
-      [Uint16Array, gl.UNSIGNED_SHORT],
-      [Int16Array, gl.SHORT],
-      [Uint8Array, gl.UNSIGNED_BYTE],
-      [Int8Array, gl.BYTE],
-      [Uint32Array, gl.UNSIGNED_INT],
+      [Float32Array, gl.FLOAT], [Uint32Array, gl.UNSIGNED_INT],
+      [Int16Array, gl.SHORT], [Uint16Array, gl.UNSIGNED_SHORT],
+      [Int8Array, gl.BYTE], [Uint8Array, gl.UNSIGNED_BYTE],
     ]);
+    function release(a) {
+      const entry = buffers.get(a);
+      if (!entry) return;
+      gl.deleteBuffer(entry.id);
+      buffers.delete(a);
+    }
+    // Visibility lists share a large staging array. Reserve only the
+    // visible prefix on the GPU with room for a pan, keeping the VAO.
+    function grow(entry, slot, n) {
+      entry.limit = Math.min(slot.count, n + (n >> 2) + 32);
+      gl.bufferData(gl.ARRAY_BUFFER, slot.array, slot.usage, 0, entry.limit);
+    }
     function upload(a, kind, count) {
       let entry = buffers.get(a);
       if (!entry) {
-        const data = a.pointFrame ? packPoints(a) : a.array;
-        entry = { id: gl.createBuffer(), version: a.version, type: scalar.get(data.constructor) };
+        let data = a.array, size = a.itemSize;
+        if (a.ink || (size === 3 && data.BYTES_PER_ELEMENT < 4 && a.usage !== T.DynamicDrawUsage)) {
+          data = packPoints(a);
+          size = 4;
+          a.ink = null;
+        }
+        // Identical full-detail body triangles have their own shared
+        // buffer. Each haircut and the shorter distance ranges stay local.
+        const header = a.header;
+        if (header) {
+          if (!header.users) {
+            header.array = data.subarray(0, header.span);
+            upload(header, kind);
+            header.array = null;
+            header.users = 0;
+          }
+          header.users++;
+          data = data.subarray(header.span + (a.detail?.length || 0));
+        }
+        entry = { id: gl.createBuffer(), version: a.version, size, type: scalar.get(data.constructor) };
         buffers.set(a, entry);
         gl.bindBuffer(kind, entry.id);
-        gl.bufferData(kind, data, a.usage);
+        if (a.stream && count) grow(entry, a, count);
+        else gl.bufferData(kind, data, a.usage);
       } else {
         gl.bindBuffer(kind, entry.id);
         if (entry.version !== a.version) {
-          gl.bufferSubData(kind, 0, a.array, 0, Math.min(a.count, count ?? a.count) * a.itemSize);
+          if (entry.limit && count > entry.limit) grow(entry, a, count);
+          else gl.bufferSubData(kind, 0, a.array, 0, Math.min(a.count, count ?? a.count) * a.itemSize);
           entry.version = a.version;
         }
       }
@@ -500,94 +588,88 @@ export class WebGLRenderer {
     // Generic attribute values live on the context, outside the VAO.
     // Keep equal default inputs across meshes only within one pass.
     const attributes = [];
+    let bound;
     function layout(o, g, p, m) {
       const instances = o.userData.instances;
       // The meadow reuses a different visible instance list per viewport
       // strip. Its vertex binding follows that list between frames.
       const slot = instances?.slot;
-      const owner = slot?.strip ? slot : slot || o.isInstancedMesh ? o : g;
+      const owner = slot?.strip ? slot : slot ? o : g;
       let layoutsForMesh = layouts.get(owner);
       if (!layoutsForMesh) {
-        if (g.attributes.skinIndex) {
-          packRig(g);
-          immutable.add(g.attributes.rig);
-        }
-        const { position, pigment, fiber } = g.attributes;
+        if (g.attributes.skinIndex) packRig(g);
+        const { position, pigment, fiber, color } = g.attributes;
         if (pigment && position !== fiber) {
-          if (!g.boundingSphere) g.computeBoundingSphere();
-          const { center: c, radius: r } = g.boundingSphere;
+          const { center: c, radius: r } = localSphere(g);
           if (r > 0 && r < 4) position.pointFrame = [c.x, c.y, c.z, r / 32767];
+        }
+        // Tint for stone, crowns and foliage fits beside the coordinates.
+        if (instances && color?.itemSize === 1) {
+          position.ink = color.array;
+          g.deleteAttribute('color');
         }
         layoutsForMesh = new Map();
         layouts.set(owner, layoutsForMesh);
         const onDispose = () => {
           g.paletteMap?.dispose();
           for (const v of layoutsForMesh.values()) gl.deleteVertexArray(v.vao);
+          layoutsForMesh.clear();
           layouts.delete(owner);
-          const sheet = g.index?.sheet;
-          const element = sheet ? (--sheet.users ? null : sheet) : g.index;
-          for (const a of [...Object.values(g.attributes), element, ...Object.values(instances || {})]) {
-            if (!a || !buffers.has(a)) continue;
-            gl.deleteBuffer(buffers.get(a).id);
-            buffers.delete(a);
-          }
+          const header = g.index?.header;
+          // Release the captured slot even if the meadow has switched strips.
+          visitBuffers(g, slot?.strip ? { slot } : instances, release);
+          if (header && !--header.users) release(header);
+          release(g.index?.detail);
+          release(g.index?.projection);
           g.removeEventListener('dispose', onDispose);
         };
         g.addEventListener('dispose', onDispose);
       }
       let binding = layoutsForMesh.get(p);
       if (!binding) {
+        const attrs = g.attributes, { position, pigment } = attrs;
         const vao = gl.createVertexArray();
         const defaults = [],
           dynamic = [];
-        gl.bindVertexArray(vao);
-        for (const { name, loc, cols } of p.inputs) {
-          const instance =
-            instances?.[name] ||
-            (name === 'instanceMatrix'
-              ? o.instanceMatrix
-              : name === 'instanceColor'
-                ? o.instanceColor
-                : null);
+        gl.bindVertexArray((bound = vao));
+        for (const { name, loc } of p.inputs) {
+          const instance = instances?.[name];
           // Light projections and fixed lists draw the source order directly.
           if (name === 'slot' && !instance?.version) continue;
-          const a = instance || g.attributes[name];
+          const a = instance || attrs[name];
           if (!a) {
-            const v = (name === 'sheetStart' && [
-              instances?.slot?.sheetStart || 0,
-              instances?.slot?.version,
-            ]) ||
-              (name === 'pointFrame' && g.attributes.position.pointFrame) ||
-              m.defaultAttributeValues?.[name] || [0, 0, 0, 1];
+            const v = (name === 'sheetStart' && [slot?.sheetStart || 0, slot?.version, slot?.recordStride]) ||
+              (name === 'pointFrame' && position.pointFrame) ||
+              m.defaultAttributeValues?.[name] || [0];
             defaults.push([loc, v[0], v[1] || 0, v[2] || 0, v[3] ?? 1]);
             continue;
           }
-          if ((name === 'rig' || name === 'pigment') && !g.paletteMap) g.paletteMap = swatches(g.attributes);
-          const b = upload(a, gl.ARRAY_BUFFER);
-          if (immutable.has(a)) a.array = null;
-          if (a.usage === T.DynamicDrawUsage) dynamic.push(a);
-          const n = a.itemSize / cols;
-          for (let i = 0; i < cols; i++) {
-            gl.enableVertexAttribArray(loc + i);
-            gl.vertexAttribPointer(loc + i, n, b.type, a.normalized, cols === 1 ? 0 : 64, i * 16);
-            if (instance) gl.vertexAttribDivisor(loc + i, 1);
+          // Pack before the first upload of either position or normal.
+          if ((a === position || attrs.rig) && pigment && !g.paletteMap) {
+            g.paletteMap = swatches(attrs);
+            position.ink = pigment.array;
+            pigment.array = null;
           }
+          const b = upload(a, gl.ARRAY_BUFFER);
+          // New hires arrive after seal(). Their poses change only in the
+          // bone uniforms, so drop each static array after its first upload.
+          if (a.usage === T.DynamicDrawUsage) dynamic.push(a);
+          else if (o.isSkinnedMesh || immutable.has(a)) a.array = null;
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, b.size, b.type, a.normalized, 0, 0);
+          if (instance || name === 'anchor') gl.vertexAttribDivisor(loc, 1);
         }
-        const sheet = g.index?.sheet;
-        const index = g.index && upload(sheet || g.index, gl.ELEMENT_ARRAY_BUFFER);
-        if (sheet) sheet.array = null;
-        if (index && immutable.has(g.index)) g.index.array = null;
+        const order = g.index?.projection && m.blendEquation === T.MaxEquation ? g.index.projection : g.index;
+        const index = order && upload(order, gl.ELEMENT_ARRAY_BUFFER);
+        if (index && (order === g.index.projection || o.isSkinnedMesh || immutable.has(order))) order.array = null;
         finishPicks(g);
         binding = { vao, defaults, dynamic, index };
         layoutsForMesh.set(p, binding);
-        // Lighting maps only need these bindings during construction.
-        if (m.transient)
-          m.addEventListener('dispose', () => {
-            gl.deleteVertexArray(vao);
-            layoutsForMesh.delete(p);
-          });
+        // One release per projection program. The geometry's long-lived
+        // disposal closure never needs to retain a temporary material.
+        p.temporary?.push(layoutsForMesh);
       } else {
-        gl.bindVertexArray(binding.vao);
+        if (binding.vao !== bound) gl.bindVertexArray((bound = binding.vao));
         for (let i = 0; i < binding.dynamic.length; i++) {
           const a = binding.dynamic[i];
           if (buffers.get(a).version !== a.version) upload(a, gl.ARRAY_BUFFER, o.count);
@@ -602,30 +684,49 @@ export class WebGLRenderer {
       }
       return binding.index;
     }
-    const programs = new Map(),
-      variants = new WeakMap();
+    const stages = new Map(), programs = new Map(), variants = new WeakMap();
+    // Cache the original source strings already owned by the materials.
+    // Expanded vertex and fragment text only has to live through linking.
+    const scripts = [];
+    function script(text) {
+      const index = scripts.indexOf(text);
+      return index < 0 ? scripts.push(text) - 1 : index;
+    }
+    function ownBake(m, p) {
+      p.temporary = [];
+      m.addEventListener('dispose', function release() {
+        m.removeEventListener('dispose', release);
+        for (const bindings of p.temporary) {
+          const layout = bindings.get(p);
+          if (layout) gl.deleteVertexArray(layout.vao);
+          bindings.delete(p);
+        }
+        if (active === p) gl.useProgram((active = null));
+        if (lastShader === p) lastShader = lastMaterial = null;
+        gl.deleteProgram(p.program);
+        variants.delete(m);
+      });
+    }
+    function programFor(m, mode) {
+      const shadow = mode === 4 && m.blendEquation === T.MaxEquation;
+      let defines = '';
+      for (const name in m.defines) defines += `#define ${name} ${m.defines[name]}\n`;
+      const key = !m.transient && [script(m.vertexShader), script(m.fragmentShader), mode, shadow, defines].join();
+      const cached = key && programs.get(key);
+      if (cached) return cached;
+      const [vs, fs] = sources(m, mode, shadow, defines);
+      const p = link(gl, vs, fs, stages);
+      if (key) programs.set(key, p);
+      else ownBake(m, p);
+      return p;
+    }
     function compile(m, mode) {
       let modes = variants.get(m);
-      if (!modes) {
-        modes = [];
-        variants.set(m, modes);
-      }
-      if (!modes[mode]) {
-        const [vs, fs] = sources(m, mode),
-          key = vs + '\n' + fs;
-        if (!programs.has(key)) programs.set(key, link(gl, vs, fs));
-        modes[mode] = programs.get(key);
-      }
-      return modes[mode];
+      if (!modes) variants.set(m, (modes = []));
+      return modes[mode] ??= programFor(m, mode);
     }
-    function variant(o) {
-      return (
-        (o.isSkinnedMesh ? 1 : o.userData.instances ? 3 : o.isInstancedMesh ? 2 : 0) +
-        (o.geometry.attributes.pigment ? 4 : 0)
-      );
-    }
-    this.warm = (root) => {
-      root.traverse((o) => {
+    this.warm = (...roots) => {
+      for (const root of roots) root.traverse((o) => {
         if (o.isMesh) compile(o.material, variant(o));
       });
       gl.flush();
@@ -635,16 +736,17 @@ export class WebGLRenderer {
       compile(m, 5);
       gl.flush();
     };
-    const units = [];
+    // WebGL accepts a JS sequence too, but converts it on each call.
+    // A shared float buffer gives the driver its native format directly.
+    const matrix = new Float32Array(16), mat3 = matrix.subarray(0, 9), units = [];
     let selected;
     function uniform(entry, v) {
-      const { loc, type, size, unit } = entry;
+      const { loc, type, unit } = entry;
       // Program uniforms survive a shader switch. Cache the components,
       // since most of the scene's vector objects are mutated in place.
       switch (type) {
         case gl.FLOAT:
-          if (size > 1) gl.uniform1fv(loc, v);
-          else if (entry.x !== v) gl.uniform1f(loc, (entry.x = v));
+          if (entry.x !== v) gl.uniform1f(loc, (entry.x = v));
           break;
         case gl.INT:
         case gl.BOOL:
@@ -663,84 +765,78 @@ export class WebGLRenderer {
           gl.uniform4f(loc, (entry.x = v.x), (entry.y = v.y), (entry.z = v.z), (entry.w = v.w));
           break;
         case gl.FLOAT_MAT3:
-          gl.uniformMatrix3fv(loc, false, v.elements || v);
+          if (v.elements) mat3.set(v.elements);
+          gl.uniformMatrix3fv(loc, false, v.elements ? mat3 : v);
           break;
         case gl.FLOAT_MAT4:
           if (v.elements) {
             if (entry.matrix?.equals(v)) break;
             (entry.matrix ??= new T.Matrix4()).copy(v);
           } else entry.matrix = null;
-          gl.uniformMatrix4fv(loc, false, v.elements || v);
+          gl.uniformMatrix4fv(loc, false, v.elements ? v.toArray(matrix) : v);
           break;
-        case gl.SAMPLER_2D_ARRAY:
-        case gl.SAMPLER_2D:
-          if (units[unit] !== v) {
+        default:
+          if (unit < 0) throw Error('Unsupported shader uniform ' + type);
+          if (!v) units[unit] = undefined;
+          else if (units[unit] !== v || textures.get(v)?.version !== v.version) {
             if (unit !== selected) gl.activeTexture(gl.TEXTURE0 + (selected = unit));
             texture(v);
             units[unit] = v;
           }
-          break;
-        default:
-          throw Error('Unsupported shader uniform ' + type);
       }
     }
-    const renderer = this,
-      initial = {};
-    let lastShader, lastMaterial, face;
+    const renderer = this;
+    let lastShader, lastMaterial, face, active, blend, depthTest, compare, side;
+    let offset, factor, bias, depthWrite, colorWrite;
+    // The camera strips own the context between passes. Forget the driver
+    // state whenever control leaves the renderer or returns to the canvas.
+    function resetBindings() {
+      selected = -1;
+      units.fill(undefined);
+      face = bound = active = blend = depthTest = compare = side = null;
+      offset = factor = bias = depthWrite = colorWrite = null;
+    }
+    function toggle(flag, enabled) {
+      if (enabled) gl.enable(flag);
+      else gl.disable(flag);
+    }
+    function masks(depth, color, lock) {
+      if (depthWrite !== depth) gl.depthMask((depthWrite = depth));
+      const mask = color ? (lock ? 1 : 2) : 0;
+      if (colorWrite !== mask) gl.colorMask(color, color, color, (colorWrite = mask) === 2);
+    }
     function state(m) {
-      const old = lastMaterial,
-        custom = m.blending === T.CustomBlending;
-      if (custom || old.transparent !== m.transparent || old.blending !== m.blending) {
-        if (m.transparent || custom) {
-          gl.enable(gl.BLEND);
-          if (custom && m.blendEquation === T.MaxEquation) {
-            gl.blendEquation(gl.MAX);
-            gl.blendFunc(gl.ONE, gl.ONE);
-          } else {
-            gl.blendEquation(gl.FUNC_ADD);
-            if (custom) gl.blendColor(0, 0, 0, m.blendAlpha);
-            gl.blendFuncSeparate(
-              gl.SRC_ALPHA,
-              m.blending === T.AdditiveBlending ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA,
-              custom ? gl.CONSTANT_ALPHA : gl.ONE,
-              m.blending === T.AdditiveBlending ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA,
-            );
-          }
-        } else gl.disable(gl.BLEND);
+      const custom = m.blending === T.CustomBlending,
+        mode = custom || m.transparent ? m.blending : 0;
+      if (custom || blend !== mode) {
+        toggle(gl.BLEND, (blend = mode));
+        if (custom && m.blendEquation === T.MaxEquation) {
+          gl.blendEquation(gl.MAX);
+          gl.blendFunc(gl.ONE, gl.ONE);
+        } else if (mode) {
+          gl.blendEquation(gl.FUNC_ADD);
+          if (custom) gl.blendColor(0, 0, 0, m.blendAlpha);
+          const dest = mode === T.AdditiveBlending ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA;
+          gl.blendFuncSeparate(gl.SRC_ALPHA, dest, custom ? gl.CONSTANT_ALPHA : gl.ONE, dest);
+        }
       }
-      if (old.depthTest !== m.depthTest) {
-        if (m.depthTest) gl.enable(gl.DEPTH_TEST);
-        else gl.disable(gl.DEPTH_TEST);
+      if (depthTest !== m.depthTest) toggle(gl.DEPTH_TEST, (depthTest = m.depthTest));
+      if (compare !== m.depthFunc) {
+        compare = m.depthFunc;
+        gl.depthFunc(compare === T.AlwaysDepth ? gl.ALWAYS : compare === T.EqualDepth ? gl.EQUAL : gl.LEQUAL);
       }
-      if (old.depthFunc !== m.depthFunc)
-        gl.depthFunc(
-          m.depthFunc === T.AlwaysDepth ? gl.ALWAYS : m.depthFunc === T.EqualDepth ? gl.EQUAL : gl.LEQUAL,
-        );
-      if (old.depthWrite !== m.depthWrite) gl.depthMask(m.depthWrite);
-      if (old.colorWrite !== m.colorWrite)
-        gl.colorMask(m.colorWrite, m.colorWrite, m.colorWrite, m.colorWrite);
-      if (old.polygonOffset !== m.polygonOffset) {
-        if (m.polygonOffset) gl.enable(gl.POLYGON_OFFSET_FILL);
-        else gl.disable(gl.POLYGON_OFFSET_FILL);
-      }
-      if (
-        m.polygonOffset &&
-        (old.polygonOffset !== m.polygonOffset ||
-          old.polygonOffsetFactor !== m.polygonOffsetFactor ||
-          old.polygonOffsetUnits !== m.polygonOffsetUnits)
-      )
-        gl.polygonOffset(m.polygonOffsetFactor, m.polygonOffsetUnits);
-      if (old.side !== m.side) {
-        if (m.side === T.DoubleSide) gl.disable(gl.CULL_FACE);
-        else gl.enable(gl.CULL_FACE);
-      }
+      masks(m.depthWrite, m.colorWrite, target?.display);
+      if (offset !== m.polygonOffset) toggle(gl.POLYGON_OFFSET_FILL, (offset = m.polygonOffset));
+      if (offset && (factor !== m.polygonOffsetFactor || bias !== m.polygonOffsetUnits))
+        gl.polygonOffset((factor = m.polygonOffsetFactor), (bias = m.polygonOffsetUnits));
+      if (side !== m.side) toggle(gl.CULL_FACE, (side = m.side) !== T.DoubleSide);
     }
     const view = new T.Matrix4(),
       frustum = new T.Frustum(),
       center = new T.Vector3();
     // Stones and plants are measured before batching, in parent space.
     // Keep small gaps in place to avoid many tiny draws on the driver.
-    function drawPieces(o, a, type, start) {
+    function drawPieces(o, a, type, start, stride) {
       const m = modelView.multiplyMatrices(view, o.parent.matrixWorld).elements;
       const sx = Math.sqrt(m[0] ** 2 + m[4] ** 2 + m[8] ** 2),
         sy = Math.sqrt(m[1] ** 2 + m[5] ** 2 + m[9] ** 2);
@@ -752,7 +848,7 @@ export class WebGLRenderer {
         last;
       function issue() {
         const n = last - begin;
-        gl.drawElementsInstanced(gl.TRIANGLES, n, type, begin * (type === gl.UNSIGNED_INT ? 4 : 2), 1);
+        gl.drawElementsInstanced(gl.TRIANGLES, n, type, begin * stride, 1);
         render.calls++;
         render.triangles += n / 3;
       }
@@ -782,40 +878,50 @@ export class WebGLRenderer {
     // No mesh needs to retain a per-camera copy between draws.
     const modelView = new T.Matrix4(),
       normal = new T.Matrix3();
-    const opaque = [],
-      translucent = [];
-    function draw(o, scene, camera, baseOnly) {
+    function toView(o, camera) {
+      return modelView.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld);
+    }
+    // Reflection records each built-in's upload once. Keep the names
+    // here in GLSL spelling so the release can still rename JS members.
+    const byView = {
+      __proto__: null,
+      'viewMatrix': (x, c) => uniform(x, c.matrixWorldInverse),
+      'cameraPosition': (x, c) => uniform(x, c.position),
+      'projectionMatrix': (x, c) => uniform(x, c.projectionMatrix),
+    };
+    const byMesh = {
+      __proto__: null,
+      'soles': (x, o, m, g, c, batch) => gl.uniform4fv(x.loc, soles, 0, 8 * batch),
+      'models'(x, o, m, g, c, batch) {
+        if (batch) gl.uniformMatrix4fv(x.loc, false, models, 0, 16 * batch);
+        else gl.uniformMatrix4fv(x.loc, false, m.deferred?.get(o) || o.matrixWorld.toArray(matrix));
+      },
+      'modelMatrix': (x, o, m) => uniform(x, m.deferred?.get(o) || o.matrixWorld),
+      'modelViewMatrix': (x, o, m, g, c) => uniform(x, toView(o, c)),
+      'normalMatrix': (x, o, m, g, c) => uniform(x, normal.getNormalMatrix(toView(o, c))),
+      'bones': (x, o, m) => uniform(x, m.deferred?.get(o.skeleton) || o.skeleton.boneMatrices),
+      'paletteMap': (x, o, m, g) => uniform(x, g.paletteMap),
+      'skySlot': (x, o, m, g) => uniform(x, g.userData.skySlot || 0),
+      'expression': (x, o, m) => uniform(x, m.uniforms.expression.value),
+    };
+    const opaque = [], others = [], translucent = [];
+    function draw(o, scene, camera, baseOnly, batch = 0) {
       const g = o.geometry,
         m = scene.overrideMaterial || o.material;
       o.onBeforeRender(renderer, scene, camera, g, m, null);
-      if (g.drawRange.count === 0 && g.userData.slabs) return;
-      const p = compile(m, variant(o));
-      if (!p.inputs) reflect(gl, p);
+      if (!g.drawRange.count) return;
+      const p = compile(m, batch && !scene.overrideMaterial && g.design ? 12 : variant(o));
       if (p !== lastShader || lastMaterial !== m) {
         if (p !== lastShader) {
-          gl.useProgram(p.program);
-          if (!p.ready) {
-            for (const x of [...p.uniforms, ...p.perDraw]) if (x.unit >= 0) gl.uniform1i(x.loc, x.unit);
-            p.ready = true;
+          if (active !== p) {
+            activate(gl, p, stages, byView, byMesh);
+            active = p;
           }
-          for (let i = 0; i < p.camera.length; i++) {
-            const x = p.camera[i];
-            uniform(
-              x,
-              x.name === 'viewMatrix'
-                ? camera.matrixWorldInverse
-                : x.name === 'cameraPosition'
-                  ? camera.position
-                  : camera.projectionMatrix,
-            );
-          }
+          for (const x of p.camera) x.write(x, camera);
           lastShader = p;
         }
         if (lastMaterial !== m) state(m);
-        for (let i = 0; i < p.uniforms.length; i++) {
-          const x = p.uniforms[i];
-          uniform(x, m.uniforms[x.name].value);
-        }
+        for (const x of p.uniforms) uniform(x, m.uniforms[x.name].value);
         lastMaterial = m;
       }
       if (m.side !== T.DoubleSide) {
@@ -827,101 +933,110 @@ export class WebGLRenderer {
         if (!m.deferred) o.skeleton.update();
       }
       const index = layout(o, g, p, m);
-      for (let i = 0; i < p.perDraw.length; i++) {
-        const x = p.perDraw[i],
-          a = x.loc;
-        switch (x.name) {
-          case 'modelMatrix':
-            uniform(x, m.deferred?.get(o) || o.matrixWorld);
-            break;
-          case 'modelViewMatrix':
-            uniform(x, modelView.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld));
-            break;
-          case 'normalMatrix':
-            uniform(
-              x,
-              normal.getNormalMatrix(modelView.multiplyMatrices(camera.matrixWorldInverse, o.matrixWorld)),
-            );
-            break;
-          case 'bones':
-            uniform(x, o.skeleton.boneMatrices);
-            break;
-          case 'paletteMap':
-            uniform(x, g.paletteMap);
-            break;
-          case 'skySlot':
-            uniform(x, g.userData.skySlot || 0);
-            break;
-          case 'expression':
-            uniform(x, m.uniforms.expression.value);
-            break;
-          case 'brush':
-            gl.uniform4f(a, m.color.r, m.color.g, m.color.b, m.opacity);
-            break;
-          default:
-            uniform(x, o[x.name]);
-        }
-      }
+      for (const x of p.perDraw) x.write(x, o, m, g, camera, batch);
       let { start, count } = g.drawRange;
-      if (baseOnly != null && o.userData.liveStart) {
-        if (baseOnly) count = o.userData.liveStart;
-        else start = o.userData.liveStart;
+      const split = baseOnly != null && o.userData.liveStart;
+      if (split) {
+        if (baseOnly) count = split;
+        else start = split;
       }
       const total = (g.index || g.attributes.position).count;
       const n = Math.min(total - start, count),
-        copies = o.userData.instances || o.isInstancedMesh ? o.count : 1;
+        copies = o.userData.instances || g.attributes.anchor ? o.count : batch || 1;
       if (m.points) gl.drawArrays(gl.POINTS, 0, g.attributes.position.count);
       else if (index) {
-        const pieces = g.userData.pieces;
+        const pieces = g.userData.pieces, stride = index.type === gl.UNSIGNED_INT ? 4 : 2;
         // The shorter far range of a plot has its own unmodified indices.
-        if (pieces && target?.band && camera.isOrthographicCamera && start + n === pieces[pieces.length - 1])
-          return drawPieces(o, pieces, index.type, start);
-        let size = n;
-        if (g.index.shift) {
-          // The first actor's ranges are contiguous, as are the lower
-          // detail levels and shadow draws for every other actor.
-          const head = Math.min(size, Math.max(0, g.index.sheet.prefix - start));
-          if (head) {
-            gl.drawElementsInstanced(gl.TRIANGLES, head, index.type, start * 2, copies);
-            render.calls++;
-            size -= head;
+        if (!batch && pieces && target?.band && camera.isOrthographicCamera && start + n === pieces[pieces.length - 1])
+          return drawPieces(o, pieces, index.type, start, stride);
+        const { skyRange, villageRange, mapRange } = g.userData;
+        let size = n, mode = gl.TRIANGLES;
+        if (skyRange) {
+          const { header, detail } = g.index;
+          const range = !start ? skyRange : start === villageRange.start ? villageRange : mapRange;
+          mode = gl.TRIANGLE_STRIP;
+          size = range.length;
+          start = range.first;
+          if (header) {
+            if (!start) {
+              gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.get(header).id);
+              gl.drawElementsInstanced(mode, header.span, index.type, 0, copies);
+              size -= header.span;
+              if (size) render.calls++;
+              if (detail) {
+                if (detail.rows) detail.array = refine(detail);
+                upload(detail, gl.ELEMENT_ARRAY_BUFFER);
+                detail.rows = detail.array = null;
+                gl.drawElementsInstanced(mode, size, index.type, 0, copies);
+                size = 0;
+              }
+              gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index.id);
+            } else start -= header.span + (detail?.length || 0);
           }
-          start += head + g.index.shift;
         }
-        if (size)
-          gl.drawElementsInstanced(
-            gl.TRIANGLES,
-            size,
-            index.type,
-            start * (index.type === gl.UNSIGNED_INT ? 4 : 2),
-            copies,
-          );
+        if (size) gl.drawElementsInstanced(mode, size, index.type, start * stride, copies);
       } else gl.drawArraysInstanced(gl.TRIANGLES, start, n, copies);
       render.calls++;
       if (!m.points) render.triangles += (n * copies) / 3;
     }
-    // An actor's full movement sphere is much wider than their current
-    // pose. Cull only if every bone sphere lies outside the same plane.
-    function inBand(o, clip) {
-      const [right, left] = clip.planes,
-        n = left.normal;
-      let a = false,
-        b = false;
-      for (let i = 0; i < o.reach.length; i++) {
-        const m = o.skeleton.bones[i].matrixWorld.elements;
-        const c = m[12] * n.x + m[13] * n.y + m[14] * n.z;
-        const x = m[0] * n.x + m[1] * n.y + m[2] * n.z;
-        const y = m[4] * n.x + m[5] * n.y + m[6] * n.z;
-        const z = m[8] * n.x + m[9] * n.y + m[10] * n.z;
-        const r = o.reach[i] * Math.sqrt(x * x + y * y + z * z);
-        a ||= c + r >= -left.constant;
-        b ||= c - r <= right.constant;
-        if (a && b) return true;
-      }
-      return false;
+    const models = new Float32Array(32 * 16),
+      soles = new Float32Array(8 * 8),
+      grouped = new WeakMap(),
+      batches = [];
+    function gather(o) {
+      const g = o.geometry;
+      let group = grouped.get(g);
+      if (!group) grouped.set(g, (group = []));
+      if (!group.length) batches.push(group);
+      group.push(o);
     }
-    const order = (a, b) => a.renderOrder - b.renderOrder || a.material.id - b.material.id || a.id - b.id;
-    const backToFront = (a, b) => a.renderOrder - b.renderOrder || b._depth - a._depth || a.id - b.id;
+    function renderGroups(scene, camera, baseOnly) {
+      const held = scene.overrideMaterial?.deferred;
+      for (const group of batches) {
+        for (let i = 0; i < group.length; i += 32) {
+          const n = Math.min(32, group.length - i);
+          if (n === 1) draw(group[i], scene, camera, baseOnly);
+          else {
+            for (let j = 0; j < n; j++) {
+              const o = group[i + j], prior = held?.get(o);
+              if (prior) models.set(prior, 16 * j);
+              else {
+                const a = o.matrixWorld.elements;
+                for (let k = 0; k < 16; k++) models[16 * j + k] = a[k];
+              }
+            }
+            draw(group[i], scene, camera, baseOnly, n);
+          }
+        }
+        group.length = 0;
+      }
+      batches.length = 0;
+    }
+    function rows(scene, camera, baseOnly) {
+      let design, start;
+      const live = baseOnly === false;
+      // Keep each lot's order. Bordering verges also stay in order by
+      // grouping one design at a time until their image has been baked.
+      for (let i = 0; i <= opaque.length; i++) {
+        const o = opaque[i];
+        const plan = o?.lot && o.geometry.design;
+        const next = plan && inside(o, live ? 1.98 : plan.inside) && (live || plan);
+        if (design !== next) {
+          if (design) {
+            if (opaque[start].lot === opaque[i - 1].lot) {
+              for (let j = start; j < i; j++) draw(opaque[j], scene, camera, baseOnly);
+            } else {
+              for (let j = start; j < i; j++) gather(opaque[j]);
+              batches.sort(byPart);
+              renderGroups(scene, camera, baseOnly);
+            }
+          }
+          design = next;
+          start = i;
+        }
+        if (o && !design) draw(o, scene, camera, baseOnly);
+      }
+    }
     // Terrain remains opaque, in the same material and draw order.
     // Visibility and detail can change independently on every band.
     this.orderTerrain = (scene) => {
@@ -931,8 +1046,8 @@ export class WebGLRenderer {
       });
       if (!sorted.some((o) => o.material.transparent)) scene.terrain = sorted.sort(order);
     };
-    this.render = (scene, camera, casters, clip, baseOnly) => {
-      if (target) targets.get(target).dirty = true;
+    this.render = (scene, camera, casters, clip, baseOnly, list) => {
+      if (frame) frame.dirty = true;
       if (this.info.autoReset) this.info.reset();
       if (!casters) {
         if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
@@ -940,17 +1055,22 @@ export class WebGLRenderer {
         view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         clip ??= this.clipBand(frustum.setFromProjectionMatrix(view));
       }
+      if (!target) resetBindings();
       if (this.autoClear || scene.background) {
         if (scene.background) this.clear(scene.background, 1);
         else this.clear();
       }
-      lastShader = face = null;
-      selected = -1;
-      lastMaterial = initial;
+      lastShader = lastMaterial = null;
       attributes.fill(null);
-      units.fill(undefined);
       if (casters) {
-        for (const o of casters) draw(o, scene, camera);
+        // MAX keeps only the greatest height at each texel, so copies
+        // of each rigid part can share the same shadow draw.
+        const project = scene.overrideMaterial?.blendEquation === T.MaxEquation;
+        for (const o of casters) {
+          if (project && variant(o) === 4) gather(o);
+          else draw(o, scene, camera);
+        }
+        if (project) renderGroups(scene, camera);
         return;
       }
       const sorted = scene.terrain;
@@ -963,30 +1083,49 @@ export class WebGLRenderer {
         }
         return;
       }
-      let solid = 0,
-        clear = 0;
+      let solid = 0, clear = 0, ordered = true, last;
       function visit(o) {
         if (!o.isMesh || !o.layers.test(camera.layers) || !o.material.visible) return;
         // Split assemblies contribute to both passes. Picking, portraits
         // and shadow maps always use the complete geometry.
         if (baseOnly != null && !o.userData.liveStart && baseOnly !== !!o.userData.fixed) return;
-        if (o.frustumCulled && !clip.intersectsObject(o)) return;
-        if (target?.band && o.reach && !inBand(o, clip)) return;
+        if (!list && o.frustumCulled && !clip.intersectsObject(o)) return;
+        if (o.reach && camera.isOrthographicCamera && clip.planes) {
+          const p = clip.planes;
+          if (!inBand(o, p[1], p[0]) || (p[2] && !inBand(o, p[2], p[3]))) return;
+        }
         if (o.material.transparent) {
-          const g = o.geometry;
-          if (!g.boundingSphere) g.computeBoundingSphere();
-          o._depth = center.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).applyMatrix4(view).z;
+          o._depth = center.copy(localSphere(o.geometry).center).applyMatrix4(o.matrixWorld).applyMatrix4(view).z;
           translucent[clear++] = o;
-        } else opaque[solid++] = o;
+        } else if (list && !o.lot) others.push(o);
+        else {
+          if (ordered && last && order(last, o) > 0) ordered = false;
+          opaque[solid++] = last = o;
+        }
       }
-      visibleMeshes(scene, visit);
+      if (list) for (let i = 0; i < list.length; i++) visit(scene.drawn[list[i]]);
+      else visibleMeshes(scene, visit);
       opaque.length = solid;
       translucent.length = clear;
-      if (solid > 1) opaque.sort(order);
+      // Cloned shops follow their creation order, with later hires
+      // interspersed in the visible tree. Sort and merge the visitors.
+      if (!ordered) opaque.sort(order);
+      if (others.length) {
+        others.sort(order);
+        let j = solid;
+        solid += others.length;
+        for (let end = solid; others.length;) {
+          const o = others.pop();
+          while (j && order(o, opaque[j - 1]) < 0) opaque[--end] = opaque[--j];
+          opaque[--end] = o;
+        }
+      }
       if (clear > 1) translucent.sort(backToFront);
       // Bound geometry queued by each full-map lighting pass. Keep the
       // same target, draw order, MAX blend and final mip generation.
       if (scene.overrideMaterial?.transient) {
+        // Queue every visible projection before checking the first link.
+        for (const o of opaque) compile(scene.overrideMaterial, variant(o));
         let mark = render.triangles;
         for (const o of opaque) {
           draw(o, scene, camera, baseOnly);
@@ -997,9 +1136,74 @@ export class WebGLRenderer {
         }
         // Release the light pass before the next scene is assembled.
         opaque.length = 0;
-        lastMaterial = initial;
-      } else for (let i = 0; i < solid; i++) draw(opaque[i], scene, camera, baseOnly);
-      for (let i = 0; i < clear; i++) draw(translucent[i], scene, camera);
+        lastMaterial = null;
+      } else if (list && scene.drawn.length > 1024 && solid > 90 &&
+          !scene.overrideMaterial && !scene.userData.moving && camera.top >= 9)
+        rows(scene, camera, baseOnly);
+      else for (let i = 0; i < solid; i++) draw(opaque[i], scene, camera, baseOnly);
+      // Keep every overlapping decal in depth order. Consecutive copies
+      // of one plane can share the draw, including independent footprints.
+      for (let i = 0; i < clear;) {
+        const first = translucent[i], g = first.geometry;
+        if (!g.decal) {
+          draw(first, scene, camera);
+          i++;
+          continue;
+        }
+        let n = 0;
+        do {
+          const o = translucent[i++];
+          toView(o, camera).toArray(models, 16 * n);
+          const marks = o.soles;
+          if (marks) {
+            marks[0].toArray(soles, 8 * n);
+            marks[1].toArray(soles, 8 * n + 4);
+            soles[8 * n + 3] = marks[2];
+          }
+        } while (++n < 8 && i < clear && translucent[i].geometry === g);
+        draw(first, scene, camera, null, n);
+      }
     };
   }
 }
+
+// A moving part can join its neighbours only inside its own plot.
+// Test both horizontal radii, including non-uniform scaling and shear.
+function inside(o, limit) {
+  const g = o.geometry, b = g.half;
+  if (!b) return true;
+  const p = o.lot.position, m = o.matrixWorld.elements;
+  const c = g.boundingSphere.center;
+  const edge = limit * o.lot.scale.x;
+  for (let j = 0; j < 3; j += 2) {
+    const x = m[j], y = m[j + 4], z = m[j + 8];
+    const d = Math.abs(c.x * x + c.y * y + c.z * z + m[j + 12] - (j ? p.z : p.x));
+    if (d + b.x * Math.abs(x) + b.y * Math.abs(y) + b.z * Math.abs(z) >= edge) return false;
+  }
+  return true;
+}
+function dotColumn(m, i, n) {
+  return m[i] * n.x + m[i + 1] * n.y + m[i + 2] * n.z;
+}
+// An actor's full movement sphere is much wider than their current
+// pose. Cull only if every bone sphere lies outside the same plane.
+function inBand(o, left, right) {
+  const n = left.normal, lo = -left.constant, hi = right.constant;
+  let a = false,
+    b = false;
+  for (let i = 0; i < o.reach.length; i++) {
+    const m = o.skeleton.bones[i].matrixWorld.elements;
+    const c = dotColumn(m, 12, n);
+    if (c >= lo && c <= hi) return true;
+    const x = dotColumn(m, 0, n), y = dotColumn(m, 4, n), z = dotColumn(m, 8, n);
+    const r = o.reach[i] * Math.sqrt(x * x + y * y + z * z);
+    a ||= c + r >= lo;
+    b ||= c - r <= hi;
+    if (a && b) return true;
+  }
+  return false;
+}
+const byPart = (a, b) => a[0].geometry.rank - b[0].geometry.rank;
+
+const order = (a, b) => a.renderOrder - b.renderOrder || a.material.id - b.material.id || a.id - b.id;
+const backToFront = (a, b) => a.renderOrder - b.renderOrder || b._depth - a._depth || a.id - b.id;

@@ -1,4 +1,4 @@
-import * as T from 'three';
+import { clamp } from '../noise.js';
 import { down } from './land.js';
 
 export const views = {
@@ -23,37 +23,30 @@ export const views = {
   treeline: [26.63, 4.75, 3.5],
 };
 
-// Bound all four corners of the projected ground plane. The skirt provides
-// room for the crowns and for the overscan used during a moving shot.
+// Leave room at the projected corners for crowns and moving-camera overscan.
+const extent = (aspect) => aspect * Math.SQRT1_2 + 0.5 / down;
 export function constrain([x, z, top], aspect) {
-  const extent = aspect * Math.SQRT1_2 + 0.5 / down;
-  const size = T.MathUtils.clamp(top, 1.28, Math.min(62, 79.75 / extent));
-  const limit = Math.max(0, 79.75 - size * extent);
-  return [T.MathUtils.clamp(x, -limit, limit), T.MathUtils.clamp(z, -limit, limit), size];
+  const span = extent(aspect);
+  const size = Math.max(1.28, Math.min(top, 62, 79.75 / span));
+  const limit = Math.max(0, 79.75 - size * span);
+  return [clamp(x, -limit, limit), clamp(z, -limit, limit), size];
 }
 
 export function shot(key, aspect) {
-  const frame = views[key];
+  let [x, z, span] = views[key];
   if (key === 'map') {
-    // Keep the lower meadow above the toolbar as the window widens.
-    // Move along the view axis so the village stays centred horizontally.
-    const portrait = T.MathUtils.clamp((1.1 - aspect) / 0.39, 0, 1);
-    const narrow = T.MathUtils.clamp((0.71 - aspect) / 0.25, 0, 1);
-    // On ultrawide screens the controls sit off to the right, freeing
-    // up the full height for the top and bottom points of the village.
-    const wide = T.MathUtils.clamp(Math.min((aspect - 0.84) / 0.48, (2.65 - aspect) / 0.35), 0, 1);
-    const offset = 2.3 * portrait + 3.1 * wide;
-    const span = frame[2] + 17.5 * portrait + 7.2 * narrow + 2 * wide;
-    const limit = (79.75 - 3.1 * wide) / (aspect * Math.SQRT1_2 + 0.5 / down);
-    return constrain([offset, offset, Math.min(span, limit)], aspect);
-  }
-  if (key === 'field') {
-    const portrait = T.MathUtils.clamp((1.4 - aspect) / 0.7, 0, 1);
-    return constrain([frame[0] + portrait, frame[1] + 2.3 * portrait, frame[2] + 3.4 * portrait], aspect);
-  }
-  if (key === 'ridge')
-    return constrain([frame[0], frame[1], Math.max(frame[2], Math.min(18, 10.5 / aspect))], aspect);
-  if (['trail', 'stop', 'forest', 'grove'].includes(key))
-    return constrain([frame[0], frame[1], frame[2] * Math.max(1, 1 / aspect)], aspect);
-  return constrain(frame, aspect);
+    // Shift along the view axis to clear the toolbar, except on ultrawide screens.
+    const portrait = clamp((1.1 - aspect) / 0.39);
+    const narrow = clamp((0.71 - aspect) / 0.25);
+    const wide = clamp(Math.min((aspect - 0.84) / 0.48, (2.65 - aspect) / 0.35));
+    x = z = 2.3 * portrait + 3.1 * wide;
+    span = Math.min(span + 17.5 * portrait + 7.2 * narrow + 2 * wide, (79.75 - 3.1 * wide) / extent(aspect));
+  } else if (key === 'field') {
+    const portrait = clamp((1.4 - aspect) / 0.7);
+    x += portrait;
+    z += 2.3 * portrait;
+    span += 3.4 * portrait;
+  } else if (key === 'ridge') span = Math.max(span, Math.min(18, 10.5 / aspect));
+  else if (['trail', 'stop', 'forest', 'grove'].includes(key)) span *= Math.max(1, 1 / aspect);
+  return constrain([x, z, span], aspect);
 }

@@ -7,41 +7,43 @@ import { smooth } from '../scenery/core.js';
 const slope = Math.SQRT1_2 / Math.tan((48.6 * Math.PI) / 180);
 const outlines = new WeakMap();
 function outline(root) {
-  if (outlines.has(root)) return outlines.get(root);
+  // Every copy of a workshop shares its one static, pickable roof mesh.
+  // Cache by the vertex array so rebuilding the pick data cannot leave stale bounds.
+  const key =
+    root.children.find((m) => m.isMesh && m.userData.site)?.geometry.attributes.position.array ?? root;
+  const old = outlines.get(key);
+  if (old && old.scale === root.scale.x && old.scale === root.scale.z) return old;
   const edges = Array.from({ length: 24 }, (_, i) => ({
     x: Math.cos((i * Math.PI) / 12),
     z: Math.sin((i * Math.PI) / 12),
     limit: -Infinity,
   }));
-  let height = 0,
-    ridge = 0;
-  for (const mesh of root.children) {
-    if (!mesh.isMesh || !mesh.userData.site) continue;
-    const pos = mesh.geometry.attributes.position;
-    for (let k = 0; k < pos.count; k++) {
-      const y = pos.getY(k);
+  const points = [];
+  for (const m of root.children)
+    if (m.isMesh && m.userData.site) points.push(m.geometry.attributes.position.array);
+  let ridge = 0, height = 0, left = Infinity, right = -Infinity;
+  // Get the ridge first. Only the upper storey centres the roof marker.
+  for (const p of points)
+    for (let i = 1; i < p.length; i += 3)
+      if (p[i] >= 0.2) ridge = Math.max(ridge, p[i]);
+
+  for (const p of points) {
+    for (let k = 0; k < p.length; k += 3) {
+      const y = p[k + 1];
+      if (y >= ridge * 0.72) {
+        const u = (p[k] - p[k + 2]) * root.scale.x * 0.5;
+        left = Math.min(left, u);
+        right = Math.max(right, u);
+      }
       if (y < 0.2) continue;
-      ridge = Math.max(ridge, y);
-      const x = (pos.getX(k) - slope * y) * root.scale.x;
-      const z = (pos.getZ(k) - slope * y) * root.scale.z;
-      // Project the far edge back onto the vertical line through the plot.
-      // A notification here clears overhanging eaves as well as the ridge.
+      const x = (p[k] - slope * y) * root.scale.x;
+      const z = (p[k + 2] - slope * y) * root.scale.z;
+      // Project the far edge back onto the vertical through the plot.
       height = Math.max(height, -(x + z) / (2 * slope));
-      for (const edge of edges) edge.limit = Math.max(edge.limit, x * edge.x + z * edge.z);
-    }
-  }
-  // Find the centre of the upper storey in screen space. A canopy,
-  // chimney or long millrace can put it to one side of the plot centre.
-  let left = Infinity,
-    right = -Infinity;
-  for (const mesh of root.children) {
-    if (!mesh.isMesh || !mesh.userData.site) continue;
-    const pos = mesh.geometry.attributes.position;
-    for (let k = 0; k < pos.count; k++) {
-      if (pos.getY(k) < ridge * 0.72) continue;
-      const u = (pos.getX(k) - pos.getZ(k)) * root.scale.x * 0.5;
-      left = Math.min(left, u);
-      right = Math.max(right, u);
+      for (let i = 0; i < edges.length; i++) {
+        const e = edges[i], limit = x * e.x + z * e.z;
+        if (limit >= e.limit) e.limit = Math.max(e.limit, limit);
+      }
     }
   }
   const offset = (left + right) * 0.5;
@@ -52,8 +54,8 @@ function outline(root) {
     const rise = -(e.x + e.z) * slope;
     if (rise > 0.0001) top = Math.min(top, (e.limit - (e.x - e.z) * offset) / rise);
   }
-  const profile = { edges, height, anchor: { offset, top } };
-  outlines.set(root, profile);
+  const profile = { edges, height, scale: root.scale.x, anchor: { offset, top } };
+  outlines.set(key, profile);
   return profile;
 }
 
@@ -88,9 +90,8 @@ export function villageView(scene, models, lot, light) {
     effects = [];
   function paintRoof(renderer, camera, { root, opacity }) {
     root.visible = true;
-    parts.length = effects.length = 0;
     root.traverseVisible((o) => {
-      if (!o.isMesh && !o.isPoints && !o.isSprite) return;
+      if (!o.isMesh) return;
       if (o.material === light.material) parts.push(o);
       else effects.push(o);
     });
@@ -98,30 +99,37 @@ export function villageView(scene, models, lot, light) {
       for (const o of effects) o.visible = false;
       for (const o of parts) o.material = light.cover;
       renderer.render(root, camera);
-      light.veil.uniforms.opacity.value = opacity;
+      light.veil.uniforms.roofAlpha.value = opacity;
       for (const o of parts) o.material = light.veil;
       renderer.render(root, camera);
     } finally {
       for (const o of parts) o.material = light.material;
       for (const o of effects) o.visible = true;
+      parts.length = effects.length = 0;
     }
   }
-  return (renderer, camera, focus) => {
+  function clearFades() {
+    if (!faded.length) return;
     for (const { root } of faded) root.userData.seeThrough = false;
     faded.length = 0;
-    if (focus?.visible) {
+  }
+  function drawFollowing(renderer, camera, focus) {
+    clearFades();
+    if (focus?.visible && camera.top < 4.7) {
       const close = smooth(4.7, 2.3, camera.top);
-      const plots = Object.values(models).map(({ root }) => ({ root, width: root.scale.x * 1.964 }));
-      plots.push({ root: lot, width: 0.836 });
-      for (const plot of plots) {
-        if (!plot.root.visible || plot.root === focus.home) continue;
-        const opacity = roofOpacity(plot.root, focus, plot.width);
-        plot.opacity = 1 - close * (1 - opacity);
-        if (plot.opacity >= 0.999) continue;
-        plot.root.userData.seeThrough = plot.opacity < 0.48;
-        faded.push(plot);
-        plot.root.visible = false;
+      function fade(root, width) {
+        if (!root.visible || root === focus.home) return;
+        const opacity = 1 - close * (1 - roofOpacity(root, focus, width));
+        if (opacity >= 0.999) return;
+        root.userData.seeThrough = opacity < 0.48;
+        faded.push({ root, opacity });
+        root.visible = false;
       }
+      for (const id in models) {
+        const root = models[id].root;
+        fade(root, root.scale.x * 1.964);
+      }
+      fade(lot, 0.836);
     }
     try {
       // Following a walker can temporarily hide the whole workshop.
@@ -131,5 +139,6 @@ export function villageView(scene, models, lot, light) {
     } finally {
       for (const plot of faded) plot.root.visible = true;
     }
-  };
+  }
+  return { drawFollowing, clearFades };
 }

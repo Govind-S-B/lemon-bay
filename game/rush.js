@@ -1,9 +1,9 @@
-import { grantTimed, perks, RUSH_TIME, RUSH_FACTOR } from './perks.js';
-export { RUSH_TIME, RUSH_FACTOR } from './perks.js';
+import { RUSH_TIME, RUSH_FACTOR } from './perks.js';
+export { RUSH_TIME, RUSH_FACTOR };
 
 // One coach, one shop, one attempt. All times on the company clock are ms.
 const minute = 60000;
-const spacing = 5 * minute;
+export const spacing = 5 * minute;
 export const RUSH_GOAL = 2000;
 export const RUSH_STEP = 200;
 export const MAX_RUSH = 100;
@@ -24,7 +24,10 @@ function draw(n) {
   n = Math.imul(n ^ (n >>> 15), 0x846ca68b);
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
-export function schedule(state, first = state.time + Math.floor((3 + 2 * draw(state.time)) * minute)) {
+const invalid = (n, min, max = Infinity) => !Number.isSafeInteger(n) || n < min || n > max;
+const trip = (first, now) => Math.floor((now - first) / spacing);
+const firstVisit = (time) => time + Math.floor((3 + 2 * draw(time)) * minute);
+export function schedule(state, first = firstVisit(state.time)) {
   state.rush = { first, at: 0, next: first, shop: null, spent: false, bay: 0 };
 }
 
@@ -33,7 +36,7 @@ export function schedule(state, first = state.time + Math.floor((3 + 2 * draw(st
 export function visitClock(state) {
   const r = state.rush;
   if (!r || state.time < r.next) return;
-  const n = Math.floor((state.time - r.first) / spacing);
+  const n = trip(r.first, state.time);
   r.at = r.first + n * spacing;
   r.next = r.at + spacing;
   r.bay = n % BAYS.length;
@@ -46,37 +49,18 @@ export function visitClock(state) {
 // A bonus must belong to a real visit on the saved clock and have
 // started during its play window, before the snapshot was taken.
 export function restoreBoost(r, id, saved, time) {
-  if (
-    !Number.isSafeInteger(r?.first) ||
-    r.first <= 0 ||
-    r.first > time ||
-    r.at !== r.first + Math.floor((time - r.first) / spacing) * spacing
-  )
-    return;
+  if (invalid(r?.first, 1, time) || r.at !== r.first + trip(r.first, time) * spacing) return;
   let head, tail;
-  // A ten-minute boost can span two subsequent arrivals. Keep the
-  // decreasing sequence of factors that take over as stronger wins expire.
+  // Successive boosts take over only as earlier, stronger wins expire.
   for (let entry = saved; entry; entry = entry.next) {
     const { until, factor = RUSH_FACTOR, at = r.at, shop = r.shop } = entry;
     const won = until - RUSH_TIME - at;
-    if (
-      !Number.isSafeInteger(until) ||
-      until <= time ||
-      until > time + RUSH_TIME ||
-      !Number.isSafeInteger(at) ||
-      at < r.first ||
-      at > r.at ||
-      (r.at - at) % spacing ||
-      shop !== id ||
-      (at === r.at && (r.spent !== true || r.shop !== id)) ||
-      won < OPEN ||
-      won >= LAST_CALL + ROUND_LIMIT ||
-      !Number.isSafeInteger(factor) ||
-      factor < RUSH_FACTOR ||
-      factor > MAX_RUSH ||
-      (tail && (at <= tail.at || factor >= tail.factor))
-    )
-      break;
+    if (!Number.isSafeInteger(until) || until <= time || until > time + RUSH_TIME ||
+        invalid(at, r.first, r.at) || (r.at - at) % spacing ||
+        shop !== id || (at === r.at && (r.spent !== true || r.shop !== id)) ||
+        won < OPEN || won >= LAST_CALL + ROUND_LIMIT ||
+        invalid(factor, RUSH_FACTOR, MAX_RUSH) ||
+        (tail && (at <= tail.at || factor >= tail.factor))) break;
     const item = { until, at, shop, factor };
     if (tail) tail.next = item;
     else head = item;
@@ -87,16 +71,16 @@ export function restoreBoost(r, id, saved, time) {
 
 export function restoreVisits(state, saved, now) {
   if (Object.keys(state.sites).length < 2) return;
-  if (!Number.isSafeInteger(saved?.first) || saved.first <= 0 || saved.first > state.time + 5 * minute) {
+  if (invalid(saved?.first, 1) || saved.first > state.time + spacing) {
     // Recover a missing or malformed timetable without granting a reward.
-    schedule(state, now + Math.floor((3 + 2 * draw(now)) * minute));
+    schedule(state, firstVisit(now));
     return;
   }
   schedule(state, saved.first);
   visitClock(state);
   const r = state.rush;
   if (!r.at || r.at !== saved.at) return;
-  // A newly opened shop must not redirect a coach already on its way.
+  // A new shop cannot redirect a coach already on its way.
   const id = saved.shop;
   r.shop = typeof id === 'string' && id !== 'vault' && Object.hasOwn(state.sites, id) ? id : null;
   r.spent = !r.shop || saved.spent === true;
@@ -135,22 +119,25 @@ export function enterRush(state, id) {
 export function abandonRush(state) {
   tickets.delete(state.sites);
 }
+function activeTicket({ sites, time }) {
+  const ticket = tickets.get(sites);
+  if (ticket && time >= ticket.opened && time - ticket.opened < ROUND_LIMIT) return ticket;
+}
+export const roundActive = (state) => !!activeTicket(state);
 export function winRush(state, id, score = RUSH_GOAL) {
-  const ticket = tickets.get(state.sites);
+  const ticket = activeTicket(state);
   const factor = rushFactor(score);
-  if (
-    !ticket ||
-    factor <= ticket.factor ||
-    id !== state.rush?.shop ||
-    !state.rush.spent ||
-    !state.sites[id] ||
-    state.time < ticket.opened ||
-    state.time - ticket.opened >= ROUND_LIMIT
-  )
-    return false;
+  const { rush, sites } = state;
+  if (!ticket || factor <= ticket.factor || id !== rush?.shop || !rush.spent || !sites[id]) return false;
   // Higher scores improve this same award without restarting its timer.
   ticket.factor = factor;
   ticket.start ??= state.time;
-  grantTimed(state.sites[id], perks.rushHour, ticket.start, { at: state.rush.at, shop: id, factor });
+  // Newer wins end later. Only retain older wins while stronger.
+  let owner = sites[id].perks, key = 'rushHour';
+  while (owner[key]?.factor > factor) {
+    owner = owner[key];
+    key = 'next';
+  }
+  owner[key] = { until: ticket.start + RUSH_TIME, at: rush.at, shop: id, factor };
   return true;
 }

@@ -32,8 +32,8 @@ export const finishes = `
     float s=mix(p.x-.8*p.y+2.59,p.z-.82,upper);
     float r=mix(p.z-.985,-p.x-1.773,upper);
     vec2 stream=vec2(s-.84*time,r+.012*cos(7.*s-3.*time+14.*r));
-    vec4 streak=texture2D(grain,stream*vec2(.091,1.16))-.5;
-    vec4 wash=texture2D(grain,vec2(s-.59*time,r)*vec2(.192,.34))-.5;
+    vec4 streak=texture(grain,stream*vec2(.091,1.16))-.5;
+    vec4 wash=texture(grain,vec2(s-.59*time,r)*vec2(.192,.34))-.5;
     float edge=abs(r)+.072*wash.b+.028*streak.b;
     float bend=smoothstep(.181,.389,p.y)*(1.-smoothstep(.84,.985,p.y));
     float wake=1.-smoothstep(.059,.4,length(vec2(p.x+1.093,edge*.78))+.084*wash.a);
@@ -68,9 +68,9 @@ export const finishes = `
     vec3 illumination=mix(shadeLight,vec3(1.189,1.122,1.015),sunlit);
     vec3 sheen=vec3(0.);
     if(type<25.5 || abs(type-27.)<.5){
-      vec4 pulp=texture2D(grain,uv*vec2(.043,.36))-.5;
+      vec4 pulp=texture(grain,uv*vec2(.043,.36))-.5;
       vec2 ring=uv+vec2(.0,.022*pulp.a+.031*pulp.b+.007*sin(uv.x*4.+uv.y*21.));
-      vec4 grainLine=texture2D(grain,ring*vec2(.101,1.116))-.5;
+      vec4 grainLine=texture(grain,ring*vec2(.101,1.116))-.5;
       float stain=dot(pulp,vec4(.023,.036,.094,.126))+dot(grainLine,vec4(.029,.048,.116,.061));
       paint*=1.+stain;
       if(type>26.5){
@@ -80,12 +80,12 @@ export const finishes = `
             +vec3(.084,.048,.018)*falloff;
       }
     }else if(type<26.5){
-      vec4 zincWash=texture2D(grain,uv*vec2(.039,.221))-.5;
+      vec4 zincWash=texture(grain,uv*vec2(.039,.221))-.5;
       paint*=1.+dot(zincWash,vec4(.027,.048,.058,.076));
       float glint=smoothstep(-.37,1.,dot(n,vec3(.58,.743,.115)));
       sheen=vec3(.057,.065,.081)*glint*(.26+.74*day);
     }else{
-      vec4 lime=texture2D(grain,plane*.184)-.5;
+      vec4 lime=texture(grain,plane*.184)-.5;
       paint*=1.+dot(lime,vec4(.026,.048,.083,.073));
     }
     // These models get much of their silhouette from the turnover of
@@ -95,7 +95,7 @@ export const finishes = `
       float charred=1.-smoothstep(.25,.54,paint.r);
       float height=smoothstep(.16,3.38,p.y);
       float shoulder=smoothstep(-1.4,1.8,p.y*.36-p.z*.67+p.x*.4-.51);
-      vec4 broad=texture2D(grain,plane*.052)-.5;
+      vec4 broad=texture(grain,plane*.052)-.5;
       float bloom=.153*broad.a+.052*broad.b+.039*broad.g;
       float gloss=charred*(.53+.47*height);
       illumination*=.872+.155*height+.098*shoulder+bloom;

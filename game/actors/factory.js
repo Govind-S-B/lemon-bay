@@ -1,8 +1,6 @@
 import { TAU, clamp, mix, smooth } from '../../scenery/core.js';
 import { loadingBay } from '../objects/mill.js';
-import { walkPath } from '../routes.js';
-import { holdAt } from '../objects/carry.js';
-import { pulse, ramp, turn } from './steps.js';
+import { pulse, ramp, turn, roundTrip, station, grasp } from './steps.js';
 
 const { bottom, top, floor, steps, shelf, hopper } = loadingBay;
 const rise = floor / steps,
@@ -12,11 +10,26 @@ const low = bottom + tread / 2,
 const x = 1.478,
   rest = 0.355,
   ground = [0.824, 0.04, -1.799];
-const entry = walkPath([
+const approach = 0.942,
+  flight = 2.692,
+  crossing = 1.302,
+  transfer = 1.494;
+const deck = approach + flight,
+  collect = deck + crossing,
+  depart = collect + 1.189;
+const serve = depart + transfer,
+  leave = serve + 1.847,
+  replace = leave + transfer;
+const returnTrip = replace + 1.119,
+  descend = returnTrip + crossing,
+  foot = descend + flight;
+const duration = foot + approach;
+
+const entry = walk(approach, [
   [ground[0], ground[2]],
   [x, low],
 ]);
-const landing = walkPath([
+const landing = walk(crossing, [
   [x, high],
   [x, -0.337],
   [1.403, -0.239],
@@ -26,7 +39,7 @@ const landing = walkPath([
   [0.844, -0.389],
   [0.788, shelf[2]],
 ]);
-const toHopper = walkPath([
+const toHopper = walk(transfer, [
   [0.788, shelf[2]],
   [0.851, -0.314],
   [0.968, -0.217],
@@ -35,23 +48,15 @@ const toHopper = walkPath([
   [hopper, -0.26],
 ]);
 const quarter = Math.PI / 2;
+const shelved = { x: shelf[0], z: shelf[2], y: shelf[1], yaw: -quarter, tilt: 0 };
 
-// Traverse the landing in both directions. Finish each turn before handling
-// the scoop so that a load stays clear of the loft post and the guard rail.
-function walk(line, t, duration, back, heading, facing) {
-  const { distance, speed } = ramp(t, duration);
-  const p = line.sample((back ? 1 - distance : distance) * line.length);
-  const angle = p.yaw + (back ? Math.PI : 0);
+// Finish each turn before bringing the scoop past the rail.
+function walk(duration, points) {
   const pivot = Math.min(0.546, duration * 0.5);
-  const start = smooth(0, pivot, t),
-    stop = smooth(duration - pivot, duration, t);
-  return {
-    x: p.x,
-    y: floor,
-    z: p.z,
-    yaw: turn(turn(heading, angle, start), facing, stop),
-    walk: speed,
-    distance: distance * line.length,
+  const route = roundTrip(points, duration, 0, pivot, pivot, 0);
+  return (t, back, heading, facing) => {
+    const { x, z, yaw, speed, distance } = route(t, back, heading, facing);
+    return { x, y: floor, z, yaw, walk: speed, distance };
   };
 }
 
@@ -72,13 +77,11 @@ function stairFlight(t, duration, descending) {
   };
 }
 
-// Each planted boot belongs to one tread. During recovery it clears both
-// nosings before the knee straightens. Play the same contacts backwards
-// on descent, with the toes pointing the other way.
+// Plant each sole on one tread. Replay the contacts backwards on descent.
 function climb(leg, height, stair, dir, scale, who, weight) {
   const { thigh, shin, foot, s, sole } = leg;
   const side = s < 0 ? 1 : 0;
-  // Each leg releases a little after the weight transfers to the other.
+  // Release after the weight shifts.
   const release = 0.396;
   const last = 2 * Math.floor((stair + 1 - release - side) / 2) + side;
   const a = Math.max(0, last),
@@ -101,25 +104,10 @@ function climb(leg, height, stair, dir, scale, who, weight) {
   sole.z = mix(sole.z, Math.abs(lift / scale), weight);
 }
 
-const approach = 0.942,
-  flight = 2.692,
-  crossing = 1.302,
-  transfer = 1.494;
-const deck = approach + flight,
-  collect = deck + crossing,
-  depart = collect + 1.189;
-const serve = depart + transfer,
-  leave = serve + 1.847,
-  replace = leave + transfer;
-const returnTrip = replace + 1.119,
-  descend = returnTrip + crossing,
-  foot = descend + flight;
-const duration = foot + approach;
-
 function position(t) {
   if (t < approach || t >= foot) {
     const back = t >= foot;
-    const p = walk(entry, t - (back ? foot : 0), approach, back, back ? Math.PI : rest, back ? rest : 0);
+    const p = entry(t - (back ? foot : 0), back, rest, back ? Math.PI : 0);
     p.y = mix(ground[1], rise + 0.005, smooth(0.98, 1.224, p.x));
     return p;
   }
@@ -129,30 +117,25 @@ function position(t) {
   }
   if (t < collect || t >= returnTrip) {
     const back = t >= returnTrip;
-    return walk(
-      landing,
-      t - (back ? returnTrip : deck),
-      crossing,
-      back,
-      back ? -quarter : 0,
-      back ? Math.PI : -quarter,
-    );
+    return landing(t - (back ? returnTrip : deck), back, back ? Math.PI : 0, -quarter);
   }
   const back = t >= leave;
-  return walk(
-    toHopper,
-    t - (back ? leave : depart),
-    transfer,
-    back,
-    back ? 0 : -quarter,
-    back ? -quarter : 0,
+  return toHopper(t - (back ? leave : depart), back, -quarter, 0);
+}
+
+const exit = [ground, [ground[0], 0.04, -1.94]];
+// Finish a stair flight or a pour before stopping for a greeting.
+function finishMotion(t) {
+  return (
+    (t >= approach && t < deck) ||
+    (t >= descend && t < foot) ||
+    (t >= deck + 0.27 && t < collect - 0.143) ||
+    (t >= serve + 0.099 && t < leave)
   );
 }
 
 export function factoryShift({ shop, root, limbs, who, scale }) {
-  const body = root.getObjectByName('Spine');
-  const head = root.getObjectByName('Look');
-  const measure = shop.getObjectByName('Grain measure');
+  const [head, measure] = station(root, shop, 'Grain measure');
   const stride = (who.stride * 0.722) / who.scale;
 
   function sample(t) {
@@ -163,19 +146,23 @@ export function factoryShift({ shop, root, limbs, who, scale }) {
     const reach =
       pulse(t, collect, collect + 0.481, collect + 0.548, depart) +
       pulse(t, replace, replace + 0.427, replace + 0.552, replace + 0.998);
-    const liftClear = smooth(0.785, 0.994, p.x + 0.175 * Math.sin(p.yaw));
-    const y = p.y + scale * (who.shoulder * 0.001 - 0.129) + 0.007 * Math.sin(p.distance * 18);
-    const d = 0.235 * scale;
-    const cup = {
-      x: mix(shelf[0], p.x + d * Math.sin(p.yaw), lift),
-      z: mix(shelf[2], p.z + d * Math.cos(p.yaw), lift),
-      y: mix(shelf[1], mix(shelf[1] + 0.032, y, liftClear), lift),
-      yaw: turn(-quarter, p.yaw, lift),
-      tilt: 1.684 * tilt,
-    };
-    p.z += 0.072 * tilt;
-    cup.y = mix(cup.y, Math.min(1.972, floor + 0.498 * scale), tilt);
-    cup.z = mix(cup.z, 0.003, tilt);
+    let cup = shelved;
+    if (lift) {
+      const side = Math.sin(p.yaw);
+      const clear = smooth(0.785, 0.994, p.x + 0.175 * side);
+      const y = p.y + scale * (who.shoulder * 0.001 - 0.129) + 0.007 * Math.sin(p.distance * 18);
+      const d = 0.235 * scale;
+      const high = mix(shelved.y, mix(shelved.y + 0.032, y, clear), lift);
+      const z = mix(shelved.z, p.z + d * Math.cos(p.yaw), lift);
+      cup = {
+        x: mix(shelved.x, p.x + d * side, lift),
+        z: mix(z, 0.003, tilt),
+        y: mix(high, Math.min(1.972, floor + 0.498 * scale), tilt),
+        yaw: turn(shelved.yaw, p.yaw, lift),
+        tilt: 1.684 * tilt,
+      };
+      p.z += 0.072 * tilt;
+    }
     const pouring = t - serve;
     const service = {
       t,
@@ -215,29 +202,17 @@ export function factoryShift({ shop, root, limbs, who, scale }) {
   function update({ hold, stair, direction, cup, align, rail }) {
     head.rotation.x += 0.068 * hold + 0.058 * cup.tilt;
     if (direction < 0) head.rotation.x += 0.323 * pulse(stair, 0, 1, steps - 2, steps - 1);
-    for (const limb of limbs) {
-      if (align > 0) {
-        const level = stair ?? (root.position.y > floor / 2 ? steps - 1 : 0);
-        climb(limb, root.position.y, level, direction ?? 1, scale, who, align);
-        if (limb.s === direction) {
-          const z = root.position.z - 0.026;
-          // The palm rests a glove thickness above the rail's centerline.
-          holdAt(body, limb, shop, 1.724, 0.777 + (z + 1.775) * 1.025 - loadingBay.lower, z, rail);
-        }
+    if (align > 0) {
+      const level = stair ?? (root.position.y > floor / 2 ? steps - 1 : 0);
+      for (const limb of limbs) climb(limb, root.position.y, level, direction ?? 1, scale, who, align);
+      if (direction) {
+        const z = root.position.z - 0.026;
+        // The palm rests a glove thickness above the rail's centerline.
+        grasp(limbs, direction, shop, rail, 1.724, 0.777 + (z + 1.775) * 1.025 - loadingBay.lower, z);
       }
-      holdAt(body, limb, measure, limb.s * 0.131, 0, 0, hold);
     }
+    grasp(limbs, 0, measure, hold, 0.131);
   }
 
-  // Finish a stair flight or a pour before stopping for a greeting.
-  function finishMotion(t) {
-    return (
-      (t >= approach && t < deck) ||
-      (t >= descend && t < foot) ||
-      (t >= deck + 0.27 && t < collect - 0.143) ||
-      (t >= serve + 0.099 && t < leave)
-    );
-  }
-
-  return { duration, sample, update, finishMotion, exit: [ground, [ground[0], 0.04, -1.94]] };
+  return { duration, sample, update, finishMotion, exit };
 }

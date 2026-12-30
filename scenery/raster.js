@@ -1,18 +1,15 @@
-import * as T from 'three';
+import * as T from '../vendor/three.module.js';
 import { grainBytes as fallback } from './fallback.js';
 import { pipeline, prefix } from '../engine.js';
 
 // The 16-row grain kernel is generated from kernels/grain.wat.
 // Keep a JS generator for clients with restricted WebAssembly.
-function compile(s) {
-  return new WebAssembly.Module(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
-}
 let noise,
   grainBytes = makeGrain;
 try {
-  noise = compile(
-    'AGFzbQEAAAABCwJgAn9/AXxgAX8AAwMCAAEFBAEBAQEHCQIBbQIAAWYAAQrtAgI9AQF/IABBsc/ZsgFsIAFBr9bTvgJsaiECIAIgAkENdnNB4b7G3wRsIQIgAiACQRB2c7hEAAAAAADgbz6iC6wCAgh/BHwDQCACIAJBAnZB/wNxIAAgAkELdmoQAPwCOgAAIAJBBGoiAkGAgAJJDQALA0AgByAHIAdsQYAGIAdrbLhEAAAAAAAAUD6iOQOAgAIgB0EIaiIHQYAESQ0ACwNAIAFBAWoiASECQYAEIAFBAmx2IgZBAWshAwNAIAAgAkELdmogBmwiB0EJdiEFIAdB/wNxKwOAgAIhDEEAIQQDQCAKIQlBlQQgAWwgBCADcWoiCCAFEAAhCiAKIAwgCCAFQQFqIANxEAAgCqGioCEKIAQEQCAKIAmhIQtBACEHA0AgAiAJIAsgBysDgIACoqD8AjoAACAHIAZqIQcgAkEEaiECIAdBgARJDQALCyAEQQFqIgQgBk0NAAsgAkGAgAJJDQALIAFBA0kNAAsL',
-  );
+  noise = new WebAssembly.Module(Uint8Array.from(atob(
+    'AGFzbQEAAAABCwJgAn9/AXxgAX8AAwMCAAEFBAEBAQEHCQIBbQIAAWYAAQrtAgI9AQF/IABBsc/ZsgFsIAFBr9bTvgJsaiECIAIgAkENdnNB4b7G3wRsIQIgAiACQRB2c7hEAAAAAADgbz6iC6wCAgh/BHwDQCACIAJBAnZB/wNxIAAgAkELdmoQAPwCOgAAIAJBBGoiAkGAgAJJDQALA0AgByAHIAdsQYAGIAdrbLhEAAAAAAAAUD6iOQOAgAIgB0EIaiIHQYAESQ0ACwNAIAFBAWoiASECQYAEIAFBAmx2IgZBAWshAwNAIAAgAkELdmogBmwiB0EJdiEFIAdB/wNxKwOAgAIhDEEAIQQDQCAKIQlBlQQgAWwgBCADcWoiCCAFEAAhCiAKIAwgCCAFQQFqIANxEAAgCqGioCEKIAQEQCAKIAmhIQtBACEHA0AgAiAJIAsgBysDgIACoqD8AjoAACAHIAZqIQcgAkEEaiECIAdBgARJDQALCyAEQQFqIgQgBk0NAAsgAkGAgAJJDQALIAFBA0kNAAsL'
+  ), c => c.charCodeAt(0)));
 } catch {
   grainBytes = fallback;
 }
@@ -37,10 +34,9 @@ function cook(renderer, size, ink, vertex, fragment, data) {
     depthBuffer: false,
     generateMipmaps: true,
     format: T.RedFormat,
-    minFilter: T.LinearMipmapLinearFilter,
   });
   const t = target.texture;
-  if (size === 512) t.wrapS = t.wrapT = T.RepeatWrapping;
+  if (size === 512) t.tileable = true;
   renderer.setRenderTarget(target);
   renderer.clear({ r: ink / 255, g: 0, b: 0 });
   const { program } = pipeline(gl, prefix + vertex, prefix + fragment);
@@ -76,28 +72,13 @@ function cook(renderer, size, ink, vertex, fragment, data) {
 
 const corner = 'vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.';
 
-// A short pair stores the origin in sixteenths of a texel. The two local
-// axes use 1/256 texel steps. Opacity sign selects the canopy pigment wash.
-export function raster(renderer, size, count) {
-  const data = new Int16Array(count * 8);
-  let n = 0;
-  function mark(x, y, dx, dy, u, v, tone, opacity) {
-    data[n++] = Math.round(x * 16);
-    data[n++] = Math.round(y * 16);
-    data[n++] = Math.round(dx * 256);
-    data[n++] = Math.round(dy * 256);
-    data[n++] = Math.round(u * 256);
-    data[n++] = Math.round(v * 256);
-    data[n++] = tone;
-    data[n++] = Math.round(opacity * 8192);
-  }
-  function texture() {
-    const grass = size === 512;
-    return cook(
-      renderer,
-      size,
-      grass ? 117 : 120,
-      `
+export function raster(renderer, size, data) {
+  const grass = size === 512;
+  return cook(
+    renderer,
+    size,
+    grass ? 117 : 120,
+    `
       layout(location=0) in vec4 A;
       layout(location=1) in vec4 B;
       flat out vec4 a,b;
@@ -119,7 +100,7 @@ export function raster(renderer, size, count) {
         p=${grass ? 'a.zw*.5+c*(abs(a.zw)*.5+vec2(b.x,0.)+8.)' : 'c*(.56*abs(a.zw)+abs(b.xy)+1.)'};
         gl_Position=vec4(((p+a.xy)*${2 / size}-1.)*vec2(1.,${grass ? '-1.' : '1.'}),0.,1.);
       }`,
-      `
+    `
       flat in vec4 a,b;
       in vec2 p;
       out vec4 color;
@@ -129,10 +110,8 @@ export function raster(renderer, size, count) {
         ${grass ? blade : leaf}
         color=vec4(ink/255.,0.,0.,alpha);
       }`,
-      data,
-    );
-  }
-  return { mark, texture };
+    data,
+  );
 }
 
 // Each cluster consumes 39 LCG samples, three shared and six per dab.

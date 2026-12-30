@@ -4,7 +4,7 @@ import { offer, visitAge, OPEN, LAST_CALL, RUSH_TIME, RUSH_FACTOR } from './rush
 
 // Reuse the cream collection pointer, but give the clock a red enamel
 // case and a raised alarm mark to distinguish it from a speed combo.
-export const alarm = `<svg class="alarm" aria-hidden="true" viewBox="0 0 64 64" stroke="#482529" stroke-width="3" stroke-linejoin="round">
+export const alarm = `<svg class="alarm" aria-hidden="true" viewBox="0 0 64 64">
   <path fill="#e8522b" d="M6 25C-3 14 10 1 22 8Zm31-18c7-8 21 4 16 12Z"/>
   <path stroke-width="5" stroke-linecap="round" d="m14 50-4 6m29-5 5 5"/>
   <circle cx="27" cy="33" r="23" fill="#ec582c"/>
@@ -15,7 +15,7 @@ export const alarm = `<svg class="alarm" aria-hidden="true" viewBox="0 0 64 64" 
   <circle fill="#ffcf21" cx="49" cy="50" r="7"/>
   <path stroke="#fff8bc" d="m49 23 .2-6h5" stroke-linecap="round" fill="none"/>
 </svg>`;
-export const bolt = `<svg class="bolt" aria-hidden="true" viewBox="0 0 28 38"><path d="M12 2h14L16 15h9L6 36l5-15H2Z" fill="#ffe446" stroke="#543125" stroke-width="2" stroke-linejoin="round"/></svg>`;
+export const bolt = `<svg class="bolt" aria-hidden="true" viewBox="0 0 28 38"><path d="M12 2h14L16 15h9L6 36l5-15H2Z"/></svg>`;
 export const clockText = (ms) => {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
@@ -52,21 +52,26 @@ export function clockPosition({ width, height, buttons }, x, y, size, side, boos
   return { x: center, y: pinY, shift: side ? middle - x - half - 3 : 0 };
 }
 
+export function show(el, visible) {
+  if (el.hidden !== !visible) el.hidden = !visible;
+}
+
+export function pinAt(el, x, y, scale) {
+  el.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-100%) scale(${scale})`;
+}
+
 export function rushPins(hud, panel, state) {
+  const contents = '<span></span><time></time>';
   hud.insertAdjacentHTML(
     'beforeend',
     `
-    <button id="rush-pin" class="rush-pin" hidden>
-      <span class="rush-clock">${alarm}</span><span class="rush-win">${bolt}<span></span></span>
-      <time></time>
-    </button>
-    <button id="rush-guide" hidden>${alarm}<span><b></b><small></small></span>${icon('focus')}</button>
+    <button id="rush-pin" class="rush-pin" hidden>${contents}</button>
+    <button id="rush-guide" hidden></button>
     <span class="sr" role="status" id="rush-note"></span>`,
   );
-  const pin = hud.querySelector('#rush-pin'),
-    guide = hud.querySelector('#rush-guide');
+  const [pin, guide, note] = ['#rush-pin', '#rush-guide', '#rush-note'].map(s => hud.querySelector(s));
   const markers = new Map();
-  let phase, id, name, revision, wasHidden, wasFollowing, lastSites;
+  let phase, id, name, revision, display, lastSites, liveBoost;
   let loaded, bounds;
   const load = () =>
     (loaded ??= import('./arcade/play.js').catch((e) => {
@@ -74,27 +79,23 @@ export function rushPins(hud, panel, state) {
       throw e;
     }));
   function sync(project, blocked, following, view, zoom, dirty, coinScale) {
-    const r = state.rush;
-    if (!r && !phase && !markers.size) return false;
+    const { rush, sites } = state;
     const age = visitAge(state);
-    const live = offer(state);
-    const shop = state.sites[r?.shop];
+    if (!phase && !markers.size && (!rush || (!dirty && age >= LAST_CALL))) return false;
+    const live = offer(state), shopId = rush?.shop, shop = sites[shopId];
     const arriving = age < OPEN;
-    const mode = live ? 'play' : arriving ? 'arrive' : '';
-    let change = phase !== mode || id !== r?.shop || name !== shop?.name || lastSites !== state.sites;
+    const heading = arriving ? 'Visitors arriving' : live && 'Rush Hour';
+    let change = phase !== heading || id !== shopId || name !== shop?.name || lastSites !== sites;
     if (change) {
-      phase = mode;
-      id = r?.shop;
+      phase = heading;
+      id = shopId;
       name = shop?.name;
-      lastSites = state.sites;
-      const note = hud.querySelector('#rush-note');
-      note.textContent = live
-        ? 'Rush Hour at ' + name + '. Tap the clock to play.'
-        : arriving
-          ? 'Visitors arriving. Follow the coach.'
-          : '';
+      lastSites = sites;
+      note.textContent = live ? phase + ' at ' + name + '. Tap the clock to play.'
+        : arriving ? phase + '. Follow the coach.' : '';
       if (phase) {
-        guide.querySelector('b').textContent = arriving ? 'Visitors arriving' : 'Rush Hour';
+        if (!guide.firstChild) guide.innerHTML = `${alarm}<span><b></b><small></small></span>${icon('focus')}`;
+        guide.querySelector('b').textContent = phase;
         guide.querySelector('small').textContent = arriving ? 'Follow the coach' : name;
         guide.dataset.do = 'rush-locate';
         guide.dataset.id = arriving ? 'coach' : id;
@@ -103,37 +104,45 @@ export function rushPins(hud, panel, state) {
       }
     }
 
-    // A new offer takes priority over a boost on the same roof. Other
-    // shops keep their own badges and independent countdowns.
-    for (const [key, marker] of markers) {
-      const boost = key === live ? null : state.sites[key]?.perks.rushHour;
-      if (marker.boost !== boost || (marker.el === pin) !== (key === id)) {
-        if (marker.el === pin) pin.hidden = true;
-        else marker.el.remove();
+    // The offer can hide a boost on the same roof. Its expiry still
+    // updates an open sales panel without announcing a second visit.
+    const covered = shop?.perks.rushHour;
+    change ||= liveBoost !== covered;
+    liveBoost = covered;
+    // The economy bumps the revision on every win, expiry and demolition.
+    if (change || dirty) {
+      for (const [key, { el, boost }] of markers) {
+        const current = key === live ? null : sites[key]?.perks.rushHour;
+        if (boost === current && (el === pin) === (key === id)) continue;
+        if (el === pin) pin.hidden = true;
+        else el.remove();
         markers.delete(key);
         change = true;
       }
     }
-    if (change || dirty) {
-      for (const key in state.sites) {
-        const site = state.sites[key];
+    // A new award belongs to the current visit. Other tills changing
+    // need no village scan while the visit and its reward stay the same.
+    if (change) {
+      for (const key in sites) {
+        const site = sites[key];
         const boost = key === live ? null : site.perks?.rushHour;
         if ((!boost && key !== live) || markers.has(key)) continue;
-        const el = key === id ? pin : pin.cloneNode(true);
+        const el = key === id ? pin : pin.cloneNode(false);
         if (el !== pin) {
           el.removeAttribute('id');
+          el.innerHTML = contents;
           hud.append(el);
         }
         el.dataset.do = boost ? 'open' : 'rush';
         el.dataset.id = key;
         el.classList.toggle('serving', !!boost);
-        if (boost) el.querySelector('.rush-win span').textContent = boost.factor + '×';
-        el.setAttribute(
-          'aria-label',
-          boost ? site.name + ' · ' + boost.factor + '× sales' : 'Play Rush Hour at ' + site.name,
-        );
+        const badge = el.querySelector('span');
+        badge.className = boost ? 'rush-win' : 'rush-clock';
+        const award = boost && boost.factor + '×';
+        badge.innerHTML = boost ? bolt + '<span></span>' : alarm;
+        if (boost) badge.querySelector('span').textContent = award;
+        el.setAttribute('aria-label', boost ? site.name + ' · ' + award + ' sales' : 'Play Rush Hour at ' + site.name);
         markers.set(key, { el, boost, timer: el.querySelector('time'), shift: 0 });
-        change = true;
       }
     }
     for (const marker of markers.values()) {
@@ -148,57 +157,35 @@ export function rushPins(hud, panel, state) {
         }
       }
     }
-    const hidden = blocked || panel.open;
-    if (
-      !change &&
-      !dirty &&
-      revision === view &&
-      hidden === wasHidden &&
-      following === wasFollowing
-    )
-      return false;
-    wasHidden = hidden;
-    wasFollowing = following;
+    const next = blocked || panel.open ? 'hidden' : following ? 'guide' : 'pins';
+    if (!change && !dirty && revision === view && display === next) return false;
+    display = next;
     revision = view;
-    if (
-      !hidden &&
-      markers.size &&
-      (change || !bounds || bounds.width !== innerWidth || bounds.height !== innerHeight)
-    ) {
+    const visible = display === 'pins';
+    if (change) bounds = null;
+    if (visible && markers.size && (bounds?.width !== innerWidth || bounds.height !== innerHeight)) {
       bounds = {
         width: innerWidth,
         height: innerHeight,
-        buttons: Array.from(hud.querySelectorAll('.corner, .toolbelt'), (el) =>
-          el.getBoundingClientRect(),
-        ).filter((box) => box.width),
+        buttons: Array.from(hud.querySelectorAll('.corner, .toolbelt'), el => el.getBoundingClientRect())
+          .filter(box => box.width),
       };
     }
+    const size = Math.min(1.1, Math.max(0.88, innerHeight / (zoom * 61)));
     for (const [key, marker] of markers) {
       const { el, boost } = marker;
-      const site = state.sites[key];
-      marker.shift = 0;
-      let visible = false;
-      if (!hidden && !following) {
+      let position;
+      if (visible) {
         const [x, y] = project(key);
-        const size = Math.min(1.1, Math.max(0.88, innerHeight / (zoom * 61)));
-        const side = tillFull(site) ? 40 * coinScale : 0;
-        const position = clockPosition(bounds, x, y, size, side, boost);
-        if (position) {
-          marker.shift = position.shift;
-          visible = true;
-          el.style.transform = `translate3d(${position.x}px,${position.y}px,0) translate(-50%,-100%) scale(${size})`;
-        }
+        const side = tillFull(sites[key]) ? 40 * coinScale : 0;
+        position = clockPosition(bounds, x, y, size, side, boost);
       }
-      if (el.hidden === visible) el.hidden = !visible;
+      marker.shift = position?.shift ?? 0;
+      show(el, position);
+      if (position) pinAt(el, position.x, position.y, size);
     }
-    const showGuide = !hidden && (arriving || (live && pin.hidden));
-    if (guide.hidden === !!showGuide) guide.hidden = !showGuide;
+    show(guide, display !== 'hidden' && (arriving || (live && pin.hidden)));
     return change;
   }
-  function anchor(project, key) {
-    const p = project(key);
-    p[0] += markers.get(key)?.shift ?? 0;
-    return p;
-  }
-  return { sync, load, anchor };
+  return { sync, load, shift: key => markers.size ? markers.get(key)?.shift ?? 0 : 0 };
 }

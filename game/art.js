@@ -6,101 +6,27 @@ import { ids } from './economy.js';
 export const faces = ['press', 'mine', 'drill', 'works'];
 // Link the roster, the shop panel and the figure on the plot by the
 // permanent establishment id. Moving a shop never reassigns its worker.
-export const names = [
-  'Pip',
-  'Flint',
-  'Viola',
-  'Poppy',
-  'Ash',
-  'Rowan',
-  'Clover',
-  'Basil',
-  'Rue',
-  'Oak',
-  'Ivy',
-  'Theo',
-  'Robin',
-  'Alder',
-  'Hazel',
-  'Leo',
-  'Nora',
-  'Finn',
-  'Ginger',
-  'Felix',
-  'Nico',
-  'Lina',
-  'Pearl',
-  'Elio',
-  'Milo',
-  'Rose',
-  'Sage',
-  'Iris',
-  'Jules',
-  'Maple',
-  'Coco',
-  'Hugo',
-  'Mina',
-  'Alfie',
-  'Cleo',
-  'Nova',
-  'Kai',
-  'Tilly',
-  'Ollie',
-  'Mabel',
-  'Amara',
-  'Otto',
-  'Mira',
-  'Sunny',
-  'Dax',
-  'Hana',
-  'Arlo',
-  'Esme',
-  'Taj',
-  'Ada',
-  'Remy',
-  'Suki',
-  'Ravi',
-  'Daisy',
-  'Zuri',
-  'Oscar',
-  'Luna',
-  'Rafi',
-  'Ines',
-  'Louis',
-  'Eden',
-  'Asha',
-  'Zane',
-  'Bea',
-  'Sam',
-  'Tessa',
-  'Atlas',
-  'Noa',
-  'Anya',
-  'Luca',
-  'Indie',
-  'Koji',
-  'Selma',
-  'Ezra',
-  'Alma',
-  'Rio',
-  'Yara',
-  'Ari',
-  'Dot',
-  'Tala',
-];
-const family = ['Brook', 'Reed', 'Vale', 'Shore', 'Finch', 'Hill', 'Frost'];
+export const names = `Pip Flint Viola Poppy Ash Rowan Clover Basil Rue Oak Ivy Theo Robin Alder Hazel Leo
+Nora Finn Ginger Felix Nico Lina Pearl Elio Milo Rose Sage Iris Jules Maple Coco Hugo
+Mina Alfie Cleo Nova Kai Tilly Ollie Mabel Amara Otto Mira Sunny Dax Hana Arlo Esme
+Taj Ada Remy Suki Ravi Daisy Zuri Oscar Luna Rafi Ines Louis Eden Asha Zane Bea
+Sam Tessa Atlas Noa Anya Luca Indie Koji Selma Ezra Alma Rio Yara Ari Dot Tala`.split(/\s+/);
+const family = 'Brook Reed Vale Shore Finch Hill Frost'.split(' ');
 export function employeeFor(id) {
-  const n = Number(id.split('-')[1]) - 1;
+  const start = id.indexOf('-') + 1;
+  const n = id.slice(start) - 1;
   const first = n % names.length;
   const round = Math.floor(n / names.length);
   // Once the full cast has appeared, stagger surnames across neighbouring shops.
-  const last = round > family.length ? round + 1 : family[(first + round) % family.length];
-  const name = names[first] + (round ? ' ' + last : '');
+  let name = names[first];
+  if (round) name += ' ' + (round > family.length ? round + 1 : family[(first + round) % family.length]);
   const variant = n % looks;
-  return { name, face: faces[variant % faces.length], variant, portrait: id.split('-')[0] + '-' + variant };
+  return { name, face: faces[variant % faces.length], variant, portrait: id.slice(0, start) + variant };
 }
-const pictures = [ids, faces.map((id) => 'crew-' + id)];
-const drawings = {
+const pictures = [...ids, 'crew-mine', 'crew-drill'];
+export const columns = Math.ceil(pictures.length / 2);
+const sprite = css => `<span aria-hidden="true" class="${css}"></span>`;
+const icons = {
   sparkle: 'M9 3Q10 11 17 12Q10 13 9 21Q8 13 1 12Q8 11 9 3ZM19 1Q19.5 5 23 5.5Q19.5 6 19 10Q18.5 6 15 5.5Q18.5 5 19 1ZM18 15Q18.5 18 21 18.5Q18.5 19 18 22Q17.5 19 15 18.5Q17.5 18 18 15Z',
   x: 'M6 6l12 12M18 6 6 18',
   check: 'm4 12 5 5L20 6',
@@ -121,16 +47,24 @@ const drawings = {
   up: 'm5 16 7-7 7 7',
 };
 
+// Cache the static markup shared by every panel, holding and perk badge.
+for (const name of Object.keys(icons))
+  icons[name] = `<svg aria-hidden="true" viewBox="0 0 24 24" class="icon ${name}"><path d="${icons[name]}"/></svg>`;
+icons.coin = sprite('coin');
+icons.lemon = sprite('crest');
+let positions = '';
+pictures.forEach((name, i) => {
+  const x = (i % columns) * 100 / (columns - 1);
+  const kind = i < ids.length ? 'model' : 'person';
+  icons[name] = sprite(`sprite ${kind} ${name}`);
+  positions += `.sprite.${name}{background-position:${x}% ${i < columns ? 0 : 100}%}`;
+});
+
+export function spriteSheet(url) {
+  return `.sprite{background-image:url(${url});background-size:${100 * columns}% 200%}` + positions;
+}
+
 export function icon(name) {
-  // Static HUD coins and flying deposits share the same tilted model.
-  if (name === 'coin') return '<span aria-hidden="true" class="coin"></span>';
-  if (name === 'lemon') return '<span aria-hidden="true" class="crest"></span>';
-  for (let i = 0; i < pictures.length; i++) {
-    const x = pictures[i].indexOf(name);
-    if (x < 0) continue;
-    return `<span aria-hidden="true" class="sprite ${['model', 'person'][i]} ${name}" style="background-position:${(x * 100) / (ids.length - 1)}% ${i * 100}%"></span>`;
-  }
-  const path = drawings[name];
-  if (!path) throw new Error('Unknown interface glyph ' + name);
-  return `<svg aria-hidden="true" viewBox="0 0 24 24" class="icon ${name}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.15"><path d="${path}"/></svg>`;
+  if (!Object.hasOwn(icons, name)) throw new Error('Unknown interface glyph ' + name);
+  return icons[name];
 }

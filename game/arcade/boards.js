@@ -1,26 +1,53 @@
 import { pantry, food, goods, house, mug } from './art.js';
 import { cluster } from './games.js';
 
-const button = (i, content, label) =>
-  `<button data-tap="${i}"${label ? ` aria-label="${label}"` : ''}>${content}</button>`;
-const cells = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join('');
+function button(i, content, label, shortcut) {
+  let attrs = label ? ` aria-label="${label}"` : '';
+  if (shortcut) {
+    attrs += ` aria-keyshortcuts="${shortcut}"`;
+    content += `<kbd aria-hidden="true">${shortcut}</kbd>`;
+  }
+  return `<button data-tap="${i}"${attrs}>${content}</button>`;
+}
+const tiles = (g, face) => g.cells.map((_, i) => button(i, face)).join('');
+function mount(field, markup, selector = 'button') {
+  field.innerHTML = markup;
+  return field.querySelectorAll(selector);
+}
+export function scaleBar(el, ratio) {
+  el.style.transform = 'scaleX(' + ratio + ')';
+}
+
 const motion = matchMedia('(prefers-reduced-motion: no-preference)');
 export function pulse(el, frames, duration = 210, easing = 'ease-out') {
   if (motion.matches) el.animate(frames, { duration, easing });
 }
 
-function press(field, g) {
-  field.innerHTML = pantry(0, 4) + cells(20, (i) => button(i, ''));
-  const tiles = field.querySelectorAll('button');
+function fly(el, transform, duration, easing) {
+  pulse(el, { transform, opacity: [1, 1, 0] }, duration, easing);
+}
+
+function addPrompt(hint, className) {
+  hint.insertAdjacentHTML('beforeend', `<b class="${className}"></b>`);
+  return hint.lastChild;
+}
+
+const fruitNames = ['lemons', 'strawberries', 'grapes', 'pears'];
+
+function press(field, g, hint) {
+  const order = addPrompt(hint, 'order-fruit');
+  const fruit = mount(field, pantry(0, 4) + tiles(g, ''));
+  const groups = [];
   let linked = [];
   function preview(i) {
-    const group = g.cells[i] === g.fruit ? cluster(g.cells, i) : [];
-    for (const j of linked) tiles[j].classList.remove('linked');
-    linked = group.length > 1 ? group : [];
-    for (const j of linked) tiles[j].classList.add('linked');
+    const group = g.cells[i] === g.fruit ? groups[i] : null;
+    if (linked === group) return;
+    for (const j of linked) fruit[j].classList.remove('linked');
+    linked = group?.length > 1 ? group : [];
+    for (const j of linked) fruit[j].classList.add('linked');
   }
   field.addEventListener('pointerover', (e) => {
-    if (e.pointerType === 'mouse') preview(e.target.dataset.tap == null ? null : +e.target.dataset.tap);
+    if (e.pointerType === 'mouse') preview(+e.target.dataset.tap);
   });
   field.addEventListener('pointerleave', () => preview());
   field.addEventListener('focusin', (e) => {
@@ -30,20 +57,28 @@ function press(field, g) {
   return (t, changed) => {
     if (!changed) return;
     preview();
+    if (g.feedback?.points < 0) return;
+    order.innerHTML = food(g.fruit) + fruitNames[g.fruit];
+    groups.length = 0;
     for (let col = 0; col < 5; col++) {
-      // Map surviving fruit back to their original row. Fresh fruit start
-      // above the board. Only the artwork moves, never the hit targets.
+      // Slide fruit from their old rows without moving hit targets.
       let from = col + 15;
       for (let i = from; i >= 0; i -= 5) {
         while (g.picked?.includes(from)) from -= 5;
-        const el = tiles[i],
+        const el = fruit[i],
           value = g.cells[i];
         if (el.value !== String(value)) {
           el.value = value;
           el.innerHTML = food(value);
         }
-        const size = cluster(g.cells, i).length;
-        el.ariaLabel = goods[value] + (size > 1 ? ', group of ' + size : ', single');
+        // Share a group across its labels and hover/focus previews.
+        if (!groups[i]) {
+          const group = cluster(g.cells, i);
+          for (const j of group) groups[j] = group;
+        }
+        const size = groups[i].length;
+        const label = goods[value] + (size > 1 ? ', group of ' + size : ', single');
+        if (el.ariaLabel !== label) el.ariaLabel = label;
         if (from < i) {
           const rows = (i - from) / 5;
           pulse(
@@ -64,72 +99,67 @@ function press(field, g) {
 }
 
 function news(field, g) {
-  field.innerHTML = ['#ed9a3d', '#328cd2', '#aa69c8', '#60a181', '#ce7b53', '#5d809f']
-    .map((color, i) =>
-      button(i, house(color) + '<span class="broadsheet"></span><span class="flag-time"><i></i></span>'),
-    )
-    .join('');
-  const homes = field.querySelectorAll('button');
+  const colors = ['#ed9a3d', '#328cd2', '#aa69c8', '#60a181', '#ce7b53', '#5d809f'];
+  const paper = '<span class="broadsheet"></span><span class="flag-time"><i></i></span>';
+  const homes = mount(field, colors.map((color, i) => button(i, house(color) + paper, null, i + 1)).join(''));
   let last, time, switched;
   return (t, changed) => {
-    const target = t < g.lock && g.feedback?.points > 0 ? -1 : g.target;
+    const target = t < g.lock ? -1 : g.target;
     if (last !== target || switched !== g.switched) {
       last = target;
       switched = g.switched;
       homes.forEach((home, i) => {
-        home.classList.toggle('flag', i === target);
         const decoy = target >= 0 && i === g.decoy;
+        const label = 'House ' + (i + 1) + (i === target ? ', red flag' : decoy ? ', blue flag' : '');
+        if (home.ariaLabel === label) return;
+        home.classList.toggle('flag', i === target);
         home.classList.toggle('decoy', decoy);
-        home.ariaLabel = 'House ' + (i + 1) + (i === target ? ', red flag' : decoy ? ', blue flag' : '');
+        home.ariaLabel = label;
       });
       time = homes[target]?.querySelector('i');
     }
-    if (time) time.style.transform = 'scaleX(' + (g.change - t) / (g.change - (g.switched ?? 0)) + ')';
+    if (time) scaleBar(time, (g.change - t) / (g.change - switched));
     if (changed && g.feedback?.points > 0)
-      pulse(
+      fly(
         homes[g.feedback.i].querySelector('.broadsheet'),
-        {
-          transform: ['translateY(240%) rotate(-50deg)', 'translateY(-30%) rotate(15deg)', 'scale(.6)'],
-          opacity: [1, 1, 0],
-        },
+        ['translateY(240%) rotate(-50deg)', 'translateY(-30%) rotate(15deg)', 'scale(.6)'],
         265,
       );
   };
 }
 
 function pizza(field, g) {
-  field.innerHTML =
+  const [ticket, pie, ...toppings] = mount(
+    field,
     pantry(6, 10) +
-    '<div class="ticket" role="status"></div><div class="pie"></div>' +
-    cells(4, (i) => button(i, food(6 + i), goods[6 + i]));
-  const ticket = field.querySelector('.ticket'),
-    pie = field.querySelector('.pie');
-  const buttons = field.querySelectorAll('button');
-  let order;
+      '<div class="ticket" role="status"></div><div class="pie"></div>' +
+      [6, 7, 8, 9].map((n, i) => button(i, food(n), goods[n], i + 1)).join(''),
+    '.ticket,.pie,button',
+  );
+  let order, label;
   return (t, changed) => {
     const fresh = order !== g.order;
-    if (!changed && !fresh) return;
+    if (!fresh && (!changed || g.feedback.points < 0)) return;
     if (fresh) {
       order = g.order;
+      label = 'Order. ' + order.map((n) => goods[n + 6]).join(', ') + '. Next ';
       ticket.innerHTML = order.map((n) => `<span>${food(6 + n)}</span>`).join('');
       pie.replaceChildren();
       pulse(pie, { transform: ['translateX(-70%) rotate(-16deg)', 'none'] }, 115);
     }
     const served = g.index === order.length;
-    for (let i = 0; i < order.length; i++)
-      ticket.children[i].className = i < g.index ? 'added' : i === g.index ? 'needed' : '';
-    ticket.ariaLabel = served
-      ? 'Pizza served'
-      : 'Order. ' + order.map((n) => goods[n + 6]).join(', ') + '. Next ' + goods[6 + order[g.index]];
+    if (g.index) ticket.children[g.index - 1].className = 'added';
+    if (!served) ticket.children[g.index].className = 'needed';
+    ticket.ariaLabel = served ? 'Pizza served' : label + goods[6 + order[g.index]];
     field.classList.toggle('serving', served);
-    if (!g.index || g.feedback.points < 0) return;
+    if (!g.index) return;
     const angle = (2 * Math.PI * (g.index - 1)) / order.length;
-    const ingredient = order[g.index - 1];
-    pulse(buttons[ingredient].firstChild, { transform: ['scale(.78)', 'scale(1.08)', 'none'] }, 145);
-    pie.insertAdjacentHTML('beforeend', food(6 + ingredient));
-    const topping = pie.lastChild;
+    const ingredient = toppings[order[g.index - 1]].firstChild;
+    pulse(ingredient, { transform: ['scale(.78)', 'scale(1.08)', 'none'] }, 145);
+    const topping = ingredient.cloneNode(true);
     topping.style.left = 50 + 27 * Math.sin(angle) + '%';
     topping.style.top = 50 - 27 * Math.cos(angle) + '%';
+    pie.append(topping);
     pulse(topping, { scale: [1.68, 0.89, 1] }, 150);
     if (served)
       pulse(pie, { transform: ['none', 'scale(1.06)', 'translateX(250%) rotate(30deg)'] }, 125, 'ease-in');
@@ -137,8 +167,9 @@ function pizza(field, g) {
 }
 
 function coffee(field, g) {
-  field.innerHTML = button(0, mug + '<span class="key golden"></span>');
-  const [cup, stream, fill, band, surface, key] = field.querySelectorAll(
+  const [cup, stream, fill, band, surface, key] = mount(
+    field,
+    button(0, mug + '<span class="key golden"></span>'),
     'button,.stream,.coffee-fill,.goal-band,.surface,.key',
   );
   let last, amount, flowing, aligned, width;
@@ -164,39 +195,40 @@ function coffee(field, g) {
       cup.classList.toggle('on-target', ready);
     }
     if (amount === level) return;
+    if (!amount || !level) surface.style.display = fill.style.display = level ? '' : 'none';
     amount = level;
     const shift = 'translate(0 ' + (118 - level * 1.1) + ')';
     fill.setAttribute('transform', shift);
     surface.setAttribute('transform', shift);
-    surface.style.display = fill.style.display = level ? '' : 'none';
   };
 }
 
 function market(field, g) {
-  field.innerHTML = pantry(0, 10) + cells(12, (i) => button(i, '<span class="face"></span>'));
-  const tiles = field.querySelectorAll('button');
+  const crates = mount(field, pantry(0, 10) + tiles(g, '<span class="face"></span>'));
   let last, shelf;
-  return (t, changed) => {
-    if (!changed && g.open.length === last && shelf === g.cells) return;
+  return () => {
+    if (g.open.length === last && shelf === g.cells) return;
     shelf = g.cells;
     last = g.open.length;
-    tiles.forEach((el, i) => {
-      const found = g.found.includes(i),
-        open = found || g.open.includes(i);
+    crates.forEach((el, i) => {
+      const found = g.found.includes(i);
+      const open = found || g.open.includes(i);
+      const seen = g.seen.has(i);
+      const state = found ? 'found' : !open ? 'covered' : last === 2 ? 'mismatch' : '';
+      const style = seen ? (state ? state + ' seen' : 'seen') : state;
+      if (el.className === style) return;
       const face = el.firstChild;
-      if (found && !el.classList.contains('found')) pulse(face, { scale: [1, 1.09, 1] }, 225);
-      el.classList.toggle('found', found);
-      el.classList.toggle('covered', !open);
-      el.classList.toggle('mismatch', open && !found && last === 2);
-      el.classList.toggle('seen', g.seen.has(i));
+      if (found) pulse(face, { scale: [1, 1.09, 1] }, 225);
+      el.className = style;
       el.ariaLabel = found
         ? goods[g.cells[i]] + ', paired'
         : open
           ? goods[g.cells[i]]
-          : 'Crate ' + (i + 1) + (g.seen.has(i) ? ', seen' : '');
-      if (open !== !!face.firstChild || (open && el.value !== String(g.cells[i]))) {
-        el.value = open ? g.cells[i] : '';
-        face.innerHTML = open ? food(g.cells[i]) : '';
+          : 'Crate ' + (i + 1) + (seen ? ', seen' : '');
+      const value = open ? String(g.cells[i]) : '';
+      if (el.value !== value) {
+        el.value = value;
+        face.innerHTML = open ? food(value) : '';
         pulse(face, { transform: ['rotateY(76deg)', 'none'] }, 135);
       }
     });
@@ -204,14 +236,15 @@ function market(field, g) {
 }
 
 function factory(field, g) {
-  field.innerHTML = button(
-    0,
-    `<span class="dock"></span><span class="tower-blocks"></span>
-     <span class="traveller"><span class="cargo sling"></span><span class="plumb"></span></span>
-     <span class="cargo tumble"></span><span class="key golden">Drop</span>`,
-    'Drop crate',
-  );
-  const [control, pile, carrier, plumb, missed] = field.querySelectorAll(
+  const [control, pile, carrier, plumb, missed] = mount(
+    field,
+    button(
+      0,
+      `<span class="dock"></span><span class="tower-blocks"></span>
+      <span class="traveller"><span class="cargo sling"></span><span class="plumb"></span></span>
+      <span class="cargo tumble"></span><span class="key golden">Drop</span>`,
+      'Drop crate',
+    ),
     'button,.tower-blocks,.traveller,.plumb,.tumble',
   );
   let ready, aligned;
@@ -221,24 +254,21 @@ function factory(field, g) {
       if (g.feedback?.points < 0) {
         missed.style.left = g.drop + '%';
         const side = g.drop < g.stack.at(-1) ? -1 : 1;
-        pulse(
+        fly(
           missed,
-          {
-            transform: ['none', 'translateY(310%)', `translate(${side * 38}%,720%) rotate(${side * 65}deg)`],
-            opacity: [1, 1, 0],
-          },
+          ['none', 'translateY(310%)', `translate(${side * 38}%,720%) rotate(${side * 65}deg)`],
           g.cooldown,
           'ease-in',
         );
       } else {
-        // Pan down one crate at a time so the landing area stays visible
-        // even at the end of a long streak.
+        // Keep the landing area in view through long streaks.
         if (pile.children.length === g.stack.length) {
           pile.firstChild.remove();
-          Array.from(pile.children).forEach((box, i) => {
-            box.style.bottom = i * 11.4 + '%';
+          let i = 0;
+          for (const box of pile.children) {
+            box.style.bottom = i++ * 11.4 + '%';
             pulse(box, { transform: ['translateY(-100%)', 'none'] }, 155);
-          });
+          }
         }
         const box = document.createElement('span');
         box.className = 'cargo';
@@ -265,23 +295,25 @@ function factory(field, g) {
       ready = active;
       carrier.hidden = !active;
       control.classList.toggle('loading', !active);
-      control.setAttribute('aria-disabled', !active);
+      control.ariaDisabled = !active;
       if (active && g.feedback) pulse(carrier.firstChild, { scale: [0.75, 1] }, 105);
     }
-    if (aligned !== (active && g.aligned)) {
-      aligned = active && g.aligned;
+    const onTarget = active && g.aligned;
+    if (aligned !== onTarget) {
+      aligned = onTarget;
       control.classList.toggle('on-target', aligned);
     }
     if (active) carrier.style.transform = 'translate3d(' + (g.x - 50) + '%,0,0)';
   };
 }
 
-function tower(field, g) {
-  field.innerHTML = g.cells.map((n, i) => button(i, `<span>${n}</span>`, 'Floor ' + n)).join('');
-  const floors = field.querySelectorAll('button');
+function tower(field, g, hint) {
+  const next = addPrompt(hint, 'next-floor');
+  const floors = mount(field, tiles(g, '<span></span>'));
   let panel;
   return (t, changed) => {
-    if (!changed && panel === g.cells) return;
+    if (panel === g.cells && (!changed || g.feedback.points < 0)) return;
+    next.textContent = g.index === 12 ? 'Clear!' : (g.down ? 'Down ' : 'Up ') + g.next;
     floors.forEach((el, i) => {
       const n = g.cells[i];
       if (panel !== g.cells) {
@@ -289,55 +321,43 @@ function tower(field, g) {
         el.ariaLabel = 'Floor ' + n;
       }
       const lit = g.down ? n > g.next : n < g.next;
-      if (lit && !el.classList.contains('lit')) pulse(el.firstChild, { scale: [0.78, 1.14, 1] }, 180);
+      if (el.ariaPressed === String(lit)) return;
+      if (lit) pulse(el.firstChild, { scale: [0.78, 1.14, 1] }, 180);
       el.classList.toggle('lit', lit);
-      el.setAttribute('aria-pressed', lit);
+      el.ariaPressed = lit;
     });
     panel = g.cells;
   };
 }
 
-export function board(field, game) {
-  const paint = { press, news, pizza, coffee, market, factory, tower }[game.kind](field, game);
+export function board(field, game, hint) {
+  const { kind } = game;
+  const paint = { press, news, pizza, coffee, market, factory, tower }[kind](field, game, hint);
   const keys = field.querySelectorAll('[data-tap]');
-  if (game.buttons)
-    keys.forEach((el, i) => {
-      el.setAttribute('aria-keyshortcuts', i + 1);
-      el.insertAdjacentHTML('beforeend', `<kbd aria-hidden="true">${i + 1}</kbd>`);
-    });
   const pop = document.createElement('span');
   pop.className = 'rush-pop';
-  pop.setAttribute('aria-hidden', 'true');
-  let last, target;
-  return (t) => {
+  pop.ariaHidden = true;
+  let target;
+  return (t, changed) => {
     const f = game.feedback;
-    paint(t, last !== f);
-    if (target && (last !== f || t - last.t >= 440 || game.start != null || game.open?.length === 1)) {
+    paint(t, changed);
+    if (target && (changed || t - f.t >= 440 || game.start != null || game.open?.length === 1)) {
       target.classList.remove('miss');
       pop.remove();
       target = null;
     }
-    if (last === f) return;
-    last = f;
-    if (!f?.points || (game.kind === 'market' && f.points > 0)) return;
+    if (!changed || !f?.points) return;
     const miss = f.points < 0;
-    if (!miss && (game.kind === 'tower' || (game.kind === 'pizza' && game.index < game.order.length))) return;
+    if (!miss && (kind === 'tower' || kind === 'market' || (game.order && game.index < game.order.length)))
+      return;
     target = keys[Math.max(0, f.i)];
     if (miss) {
       target.classList.add('miss');
       pulse(target.firstChild, { translate: ['-3px', '3px', '-2px', '2px', '0'] }, 155);
     }
-    let text = miss ? '−1s' : '+' + f.points;
-    if (game.kind === 'coffee' && miss) text = game.fill < game.lastLine ? 'Low −1s' : 'High −1s';
-    pop.textContent = text;
+    const side = kind === 'coffee' ? (game.fill < game.lastLine ? 'Low ' : 'High ') : '';
+    pop.textContent = miss ? side + '−1s' : '+' + f.points;
     target.append(pop);
-    pulse(
-      pop,
-      {
-        transform: ['translateY(20%) scale(.85)', 'translateY(-16%) scale(1.06)', 'translateY(-36%)'],
-        opacity: [1, 1, 0],
-      },
-      440,
-    );
+    fly(pop, ['translateY(20%) scale(.85)', 'translateY(-16%) scale(1.06)', 'translateY(-36%)'], 440);
   };
 }

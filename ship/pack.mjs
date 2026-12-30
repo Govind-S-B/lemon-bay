@@ -1,647 +1,632 @@
-// node pack.mjs [source-dir] [new-output-dir] [--plain] [--fast] [--mangle] [--tuples] [--profiles | --mixed-profiles] [--shader-pool] [--separate-licenses] [--webgl-enums]
-import {
-  globSync,
-  realpathSync,
-  existsSync,
-  readFileSync,
-  writeFileSync,
-  mkdirSync,
-  readdirSync,
-} from 'node:fs';
+// node ship/pack.mjs [source-dir] [new-output-dir]
+import { globSync, realpathSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve, relative, join, sep } from 'node:path';
-import { brotliCompressSync, constants as z } from 'node:zlib';
-import { parse, tokenizer } from 'acorn';
-import { build } from 'esbuild';
+import { gzipSync, brotliCompressSync, constants as z } from 'node:zlib';
+import { parse } from 'acorn';
+import { hash } from 'node:crypto';
+import { deepStrictEqual } from 'node:assert';
+import { build, transform } from 'esbuild';
+import { knots } from '../game/knots.js';
 import { minify } from 'terser';
 
-const args = process.argv.slice(2);
-const plain = args.includes('--plain'),
-  fast = args.includes('--fast');
-const [src = '.', dst = 'dist'] = args.filter((a) => !a.startsWith('--'));
-const root = realpathSync(src),
-  dir = resolve(dst);
+const [src = '.', dst = 'dist'] = process.argv.slice(2);
+const root = realpathSync(src), dir = resolve(dst);
 if (existsSync(dir)) throw Error('Choose a new output directory. Already exists: ' + dir);
-const posix = (p) => p.split(sep).join('/');
+const posix = (p) => p.replaceAll(sep, '/');
 const read = (p) => readFileSync(join(root, p));
-const home = read('index.html').toString();
-const map = home.match(/<script type="importmap">([\s\S]*?)<\/script>/);
-const alias = map ? JSON.parse(map[1]).imports : {};
+const source = (p) => read(p).toString();
+const home = source('index.html');
 
-// Edit only standalone GLSL template spans. Non-GLSL spans and JavaScript
-// string literals always retain their text, even inside a larger shader.
+const syntax = { ecmaVersion: 'latest', sourceType: 'module' };
 const words = /\b[A-Za-z_]\w*\b/g;
 const shaderSpan = (s) =>
-  /\b(?:[biu]?vec[234]|mat[234]|float|int|bool|void|gl_Position|gl_FragColor)\b/.test(s) &&
-  /[;()]/.test(s) &&
-  !/\\|\/\*/.test(s);
-const tokens = (s) => tokenizer(s, { ecmaVersion: 'latest', sourceType: 'module' });
-const strip = (s) => s.replace(/\/\/(?!\s*deform\b).*/g, '');
-const names = new Map();
-if (args.includes('--mangle')) {
-  // Protect declarations visible at the shader interfaces, preprocessor
-  // tokens, component selectors, built-ins and all untouched snippets.
-  const fixed = ['main distance noise gl_Position gl_FragColor'];
-  const blocks = [];
-  for (const file of globSync(['game/**/*.js', 'scenery/**/*.js', 'engine.js'], {
-    cwd: root,
-  }).sort()) {
-    const code = read(file).toString();
-    for (const token of tokens(code)) {
-      const kind = token.type.label;
-      if (kind !== 'template' && kind !== 'string') continue;
-      const s = token.value || '';
-      if (
-        kind === 'template' &&
-        file !== 'engine.js' &&
-        shaderSpan(code.slice(token.start, token.end))
-      )
-        blocks.push(strip(s));
-      else fixed.push(s);
-    }
-  }
-  const source = blocks.join('\n');
-  for (const m of source.matchAll(/#.*|\b(?:uniform|varying|attribute|in|out)\s+[^;]*;|\.\w+/g))
-    fixed.push(m[0]);
-  const avoid = new Set(fixed.join(' ').match(words));
-  const used = new Set(source.match(words));
-  const declarations = new Set();
-  for (const [, word] of source.matchAll(
-    /\b(?:[ibu]?vec[234]|mat[234]|float|uint|bool|int|void)\s+([a-zA-Z_]\w{2,})\b/g,
-  ))
-    if (!avoid.has(word)) declarations.add(word);
-  let i = 0;
-  // Uppercase pairs are never GLSL keywords or reserved gl_ symbols.
-  for (const word of declarations) {
-    let next;
-    do {
-      if (i >= 676) throw Error('Shader symbol table exhausted');
-      next = String.fromCharCode(65 + ((i / 26) | 0), 65 + (i++ % 26));
-    } while (used.has(next) || avoid.has(next));
-    names.set(word, next);
-  }
-}
+  /\b(?:[biu]?vec[234]|mat[234]|float|int|bool|void|gl_Position|frag)\b/.test(s) &&
+  /[;()]/.test(s) && !/\\|\/\*/.test(s);
 
-// In this source family, placement, profile and coordinate tuples are
-// ordinary arrays. Read their slots directly, avoiding iterator setup in
-// the mesh builders. Leave assignments and variable-length tuples alone.
-function tuples(path, source) {
-  const file = posix(relative(root, path));
-  if (!args.includes('--tuples') || !/^(?:game\/(?:actors|objects)\/|scenery\/)/.test(file))
-    return source;
-  const changes = [];
-  function walk(n) {
-    if (!n || typeof n !== 'object') return;
-    if (n.type === 'AssignmentExpression') return walk(n.right);
-    if (n.type === 'ArrayPattern' && n.elements.every((el) => el?.type === 'Identifier')) {
-      const props = n.elements.map((el, i) => i + ':' + el.name);
-      changes.push([n.start, n.end, '{' + props.join(',') + '}']);
-      return;
+// Only visit syntax nodes. An accepted rewrite owns its entire subtree.
+function walk(code, visit, onToken) {
+  function descend(node, key, parent) {
+    if (!node?.type || visit(node, key, parent) === false) return;
+    for (const field in node) {
+      const child = node[field];
+      if (Array.isArray(child)) for (const n of child) descend(n, field, node);
+      else if (child?.type) descend(child, field, node);
     }
-    // Symmetric sides and end caps always use the same small integer ranges.
-    if (
-      n.type === 'ForOfStatement' && !n.await && n.left.kind === 'const' &&
-      n.left.declarations[0].id.type === 'Identifier' && n.right.type === 'ArrayExpression'
-    ) {
-      const id = n.left.declarations[0].id.name;
-      const list = source.slice(n.right.start, n.right.end).replace(/\s+/g, '');
-      const step = {
-        '[-1,1]': `-1;${id}<2;${id}+=2`,
-        '[-1,0,1]': `-1;${id}<2;${id}++`,
-        '[0,1]': `0;${id}<2;${id}++`,
-        '[1,-1]': `1;${id}>-2;${id}-=2`,
-      }[list];
-      if (step) changes.push([n.start, n.body.start, `for(let ${id}=${step})`]);
-    }
-    for (const v of Object.values(n)) walk(v);
   }
-  walk(parse(source, { ecmaVersion: 'latest', sourceType: 'module' }));
-  let out = '', end = 0;
-  for (const [start, next, text] of changes.sort((a, b) => a[0] - b[0])) {
-    out += source.slice(end, start) + text;
-    end = next;
-  }
-  return out + source.slice(end);
+  descend(parse(code, { ...syntax, onToken }));
 }
-
-// These WebGL 2 constants have fixed values independent of the GPU.
-// Only replace direct reads on the renderer's gl binding. The parser
-// excludes shader text, comments, object keys and other identifiers.
-const glEnums = {"ACTIVE_ATTRIBUTES":35721,"ACTIVE_UNIFORMS":35718,"ALWAYS":519,"ARRAY_BUFFER":34962,"BLEND":3042,"BOOL":35670,"BYTE":5120,"CCW":2305,"CLAMP_TO_EDGE":33071,"COLOR_ATTACHMENT0":36064,"COLOR_BUFFER_BIT":16384,"CONSTANT_ALPHA":32771,"CULL_FACE":2884,"CW":2304,"DEPTH_ATTACHMENT":36096,"DEPTH_BUFFER_BIT":256,"DEPTH_COMPONENT":6402,"DEPTH_COMPONENT24":33190,"DEPTH_TEST":2929,"DRAW_FRAMEBUFFER":36009,"ELEMENT_ARRAY_BUFFER":34963,"EQUAL":514,"FLOAT":5126,"FLOAT_MAT3":35675,"FLOAT_MAT4":35676,"FLOAT_VEC2":35664,"FLOAT_VEC3":35665,"FLOAT_VEC4":35666,"FRAGMENT_SHADER":35632,"FRAMEBUFFER":36160,"FUNC_ADD":32774,"INT":5124,"INT_SAMPLER_2D":36298,"LEQUAL":515,"LINEAR":9729,"LINEAR_MIPMAP_LINEAR":9987,"LINK_STATUS":35714,"MAX":32776,"MAX_RENDERBUFFER_SIZE":34024,"MAX_SAMPLES":36183,"MAX_TEXTURE_SIZE":3379,"NEAREST":9728,"ONE":1,"ONE_MINUS_SRC_ALPHA":771,"POINTS":0,"POLYGON_OFFSET_FILL":32823,"R8":33321,"READ_FRAMEBUFFER":36008,"RED":6403,"RENDERBUFFER":36161,"REPEAT":10497,"RG":33319,"RG8":33323,"RGBA":6408,"RGBA32F":34836,"RGBA32I":36226,"RGBA8":32856,"RGBA_INTEGER":36249,"SAMPLER_2D":35678,"SAMPLER_2D_ARRAY":36289,"SAMPLES":32937,"SHORT":5122,"SRC_ALPHA":770,"TEXTURE0":33984,"TEXTURE_2D":3553,"TEXTURE_2D_ARRAY":35866,"TEXTURE_MAG_FILTER":10240,"TEXTURE_MIN_FILTER":10241,"TEXTURE_WRAP_S":10242,"TEXTURE_WRAP_T":10243,"TRIANGLES":4,"UNPACK_ALIGNMENT":3317,"UNSIGNED_BYTE":5121,"UNSIGNED_INT":5125,"UNSIGNED_SHORT":5123,"VERTEX_SHADER":35633,"SCISSOR_TEST":3089,"STREAM_DRAW":35040,"TRIANGLE_STRIP":5};
-function enumReads(source) {
-  if (!args.includes('--webgl-enums')) return source;
-  const reads = [];
-  function visit(node) {
-    if (!node || typeof node !== 'object') return;
-    if (node.type === 'MemberExpression' && !node.computed && !node.optional &&
-        node.object.type === 'Identifier' && node.object.name === 'gl' &&
-        Object.hasOwn(glEnums, node.property.name)) {
-      reads.push(node);
-      return;
-    }
-    for (const child of Object.values(node)) visit(child);
-  }
-  visit(parse(source, { ecmaVersion: 'latest', sourceType: 'module' }));
-  let out = '', end = 0;
-  for (const node of reads.sort((a, b) => a.start - b.start)) {
-    out += source.slice(end, node.start) + glEnums[node.property.name];
+function rewrite(code, edits) {
+  let text = '', end = 0;
+  for (const [node, value] of edits.sort(([a], [b]) => a.start - b.start)) {
+    if (node.start < end) throw Error('Overlapping edits');
+    text += code.slice(end, node.start) + value;
     end = node.end;
   }
-  return out + source.slice(end);
-}
-
-function shaders(path) {
-  const input = readFileSync(path, 'utf8');
-  const file = posix(relative(root, path));
-  const source = tuples(path, file === 'scenery/render.js' || file === 'scenery/raster.js' ? enumReads(input) : input);
-  const panel = args.includes('--mangle') && posix(relative(root, path)) === 'game/panels.js';
-  let out = '',
-    end = 0;
-  for (const t of tokens(source)) {
-    if (t.type.label !== 'template') continue;
-    const span = source.slice(t.start, t.end);
-    // Only indentation between panel elements. Keep labels and interpolations untouched.
-    if (panel) {
-      out += source.slice(end, t.start) + span.replace(/(^|>)\n[ \t]+(?=<|$)/g, '$1');
-      end = t.end;
-      continue;
-    }
-    if (!shaderSpan(span)) continue;
-    out +=
-      source.slice(end, t.start) +
-      strip(span)
-        .replace(words, (word) => names.get(word) || word)
-        .replace(/[ \t]*\n[ \t]*/g, '\n')
-        .replace(/\n+/g, '\n')
-        .replace(/^[^#\n].*$/gm, (line) => line.replace(/[ \t]*([(){};,])[ \t]*/g, '$1'));
-    end = t.end;
-  }
-  return { contents: out + source.slice(end) };
-}
-
-// Short aliases for heavily used standard math functions. Avoid new names
-// present anywhere in the emitted module (including nested scopes).
-function mathAliases(code) {
-  const seen = new Set(),
-    hits = new Map(),
-    spans = [];
-  const allow = new Set(
-    'sin cos tan hypot abs min max atan2 floor ceil round sqrt PI pow acos asin exp imul sign fround SQRT1_2'.split(
-      ' ',
-    ),
-  );
-  let prev, dot, before;
-  for (const t of tokens(code)) {
-    if (t.type.label === 'name') seen.add(t.value);
-    if (prev?.type.label === 'name' && prev.value === 'Math') {
-      // A local binding, assignment or property called Math invalidates
-      // the assumption that all logged calls refer to the built-in.
-      if (
-        before?.type.label === '.' ||
-        before?.type.label === '?.' ||
-        dot.type.label !== '.' ||
-        t.type.label !== 'name'
-      )
-        return code;
-      if (allow.has(t.value)) {
-        spans.push({ key: t.value, start: prev.start, end: t.end });
-        hits.set(t.value, (hits.get(t.value) || 0) + 1);
-      }
-    }
-    before = prev;
-    prev = dot;
-    dot = t;
-  }
-  const bindings = new Map();
-  let i = 0;
-  for (const [key, count] of [...hits].sort((a, b) => b[1] - a[1])) {
-    if (count < 8) continue;
-    let id;
-    do {
-      if (i >= 676) return code;
-      id = String.fromCharCode(97 + Math.floor(i / 26), 65 + (i++ % 26));
-    } while (seen.has(id));
-    bindings.set(key, id);
-  }
-  if (!bindings.size) return code;
-  let text = 'const ' + [...bindings].map(([key, id]) => id + '=Math.' + key).join(',') + ';',
-    end = 0;
-  for (const t of spans)
-    if (bindings.has(t.key)) {
-      text += code.slice(end, t.start) + bindings.get(t.key);
-      end = t.end;
-    }
   return text + code.slice(end);
 }
 
-// Geometry profiles are rows of signed thousandths or integer measurements.
-// Split the two base-92 digits into separate strings so Brotli can compress
-// the repeated leading digits without the more variable low digits in between.
-// ASCII 32 and 33 mark row and profile ends. Digits occupy 35 through 126.
+// WebGL 2 constants have fixed values independent of the GPU. Apply them
+// only to direct reads from the renderer's gl binding.
+const glEnums = {
+  ACTIVE_ATTRIBUTES:35721,ACTIVE_UNIFORMS:35718,ALWAYS:519,ARRAY_BUFFER:34962,BLEND:3042,
+  BOOL:35670,BYTE:5120,CCW:2305,CLAMP_TO_EDGE:33071,COLOR_ATTACHMENT0:36064,COLOR_BUFFER_BIT:16384,
+  CONSTANT_ALPHA:32771,CULL_FACE:2884,CW:2304,DEPTH_ATTACHMENT:36096,DEPTH_BUFFER_BIT:256,
+  DEPTH_COMPONENT:6402,DEPTH_COMPONENT24:33190,DEPTH_TEST:2929,DRAW_FRAMEBUFFER:36009,
+  ELEMENT_ARRAY_BUFFER:34963,EQUAL:514,FLOAT:5126,FLOAT_MAT3:35675,FLOAT_MAT4:35676,
+  FLOAT_VEC2:35664,FLOAT_VEC3:35665,FLOAT_VEC4:35666,FRAGMENT_SHADER:35632,FRAMEBUFFER:36160,
+  FUNC_ADD:32774,INT:5124,INT_SAMPLER_2D:36298,LEQUAL:515,LINEAR:9729,LINEAR_MIPMAP_LINEAR:9987,
+  LINK_STATUS:35714,MAX:32776,MAX_RENDERBUFFER_SIZE:34024,MAX_SAMPLES:36183,MAX_TEXTURE_SIZE:3379,
+  NEAREST:9728,ONE:1,ONE_MINUS_SRC_ALPHA:771,POINTS:0,POLYGON_OFFSET_FILL:32823,R8:33321,
+  RGBA8_SNORM:36759,R16I:33331,RED_INTEGER:36244,RG16I:33337,RG_INTEGER:33320,
+  READ_FRAMEBUFFER:36008,RED:6403,RENDERBUFFER:36161,REPEAT:10497,RG:33319,RG8:33323,RGBA:6408,
+  RGBA32I:36226,RGBA8:32856,RGBA_INTEGER:36249,SAMPLER_2D:35678,SAMPLER_2D_ARRAY:36289,
+  SAMPLES:32937,SHORT:5122,SRC_ALPHA:770,TEXTURE0:33984,TEXTURE_2D:3553,TEXTURE_2D_ARRAY:35866,
+  TEXTURE_MAG_FILTER:10240,TEXTURE_MIN_FILTER:10241,TEXTURE_WRAP_S:10242,TEXTURE_WRAP_T:10243,
+  TRIANGLES:4,UNPACK_ALIGNMENT:3317,UNSIGNED_BYTE:5121,UNSIGNED_INT:5125,UNSIGNED_SHORT:5123,
+  VERTEX_SHADER:35633,SCISSOR_TEST:3089,STREAM_DRAW:35040,TRIANGLE_STRIP:5,
+};
+
+// Delay edits until every shader name and optional stylesheet is known.
+const scripts = new Map(), lazy = new Map();
+const blocks = [], fixed = ['main distance noise gl_Position frag'];
+for (const name of globSync(['game/**/*.js', 'scenery/**/*.js', 'engine.js'], { cwd: root }).sort()) {
+  const file = posix(name), text = source(file), edits = [];
+  scripts.set(file, () => ({ contents: (lazy.get(file) || '') + rewrite(text, edits) }));
+  const panel = /^game\/(combo-ui|library|management|panels|rush-ui|ui|arcade\/(art|boards|play))\.js$/.test(file);
+  const renderer = /^(engine|scenery\/(render|raster))\.js$/.test(file);
+  const geometry = /^(game\/(actors|objects)|scenery)\//.test(file);
+  walk(text, (node, key, parent) => {
+    if (!renderer && !geometry) return false;
+    if (renderer && node.type === 'MemberExpression' && !node.computed && !node.optional &&
+        node.object.name === 'gl' && Object.hasOwn(glEnums, node.property.name))
+      edits.push([node, glEnums[node.property.name]]);
+    if (!geometry) return;
+    // Fold control points before collecting ordinary coordinate tables.
+    if (node.type === 'TaggedTemplateExpression' && node.tag.name === 'knots') {
+      const rows = knots(node.quasi.quasis.map((q) => q.value.cooked));
+      edits.push([node, JSON.stringify(rows)]);
+      return false;
+    }
+    // Geometry builders use fixed arrays for coordinate tuples. Access
+    // their slots directly without creating an iterator per vertex.
+    if (parent?.type === 'AssignmentExpression' && key === 'left' && node.type.endsWith('Pattern')) return false;
+    if (node.type === 'ArrayPattern' && node.elements.every((e) => e?.type === 'Identifier'))
+      edits.push([node, '{' + node.elements.map((e, i) => i + ':' + e.name).join(',') + '}']);
+  }, t => {
+    if (t.type.label === 'string' && /[;{}#]/.test(t.value)) fixed.push(t.value);
+    if (t.type.label !== 'template') return;
+    const span = text.slice(t.start, t.end);
+    if (!panel && file !== 'engine.js' && shaderSpan(span)) {
+      const block = [t, span.replace(/\/\/(?!\s*deform\b).*/g, '')];
+      edits.push(block);
+      blocks.push(block);
+    } else {
+      fixed.push(t.value);
+      if (panel) edits.push([t, span.replace(/(^|>)\n[ \t]+(?=<|$)/g, '$1')]);
+    }
+  });
+}
+{
+  // Shorten private declarations after all interfaces are known.
+  const names = new Map(), glsl = blocks.map(([, s]) => s).join('\n');
+  const reserved = glsl.match(/#.*|\b(?:uniform|in|out)\s+[^;]*;|\.\w+/g) || [];
+  const avoid = new Set(fixed.concat(reserved).join(' ').match(words));
+  const uses = Map.groupBy(glsl.match(words) || [], word => word);
+  const declarations = /\b(?:[ibu]?vec[234]|mat[234]|float|uint|bool|int|void)\s+([a-zA-Z_]\w{2,})\b/g;
+  for (const [, word] of glsl.matchAll(declarations)) if (!avoid.has(word)) names.set(word, null);
+  const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+  const free = ['', ...letters].flatMap((a) => letters.map((b) => a + b))
+    .filter((id) => !uses.has(id) && !avoid.has(id));
+  if (free.length < names.size) throw Error('Shader symbol table exhausted');
+  [...names.keys()].sort((a, b) => uses.get(b).length - uses.get(a).length)
+    .forEach((w, i) => names.set(w, free[i]));
+  for (const block of blocks) {
+    block[1] = block[1]
+      .replace(words, (word) => names.get(word) || word)
+      .replace(/[ \t]*\n[ \t]*/g, '\n')
+      .replace(/\n+/g, '\n')
+      .replace(/^[^#\n].*$/gm, (line) => line.replace(/[ \t]*([(){};,])[ \t]*/g, '$1'))
+      .replace(/([;{}])\n(?=[a-zA-Z_.(){}])/g, '$1');
+  }
+}
+
+// esbuild resolves lexical scope. Save each common intrinsic once per module.
+const shared = [
+  ...'sin cos min max abs floor round ceil sqrt hypot atan2 pow fround exp sign PI SQRT1_2 SQRT2'
+    .split(' ').map((k) => 'Math.' + k),
+  ...('Object.keys Object.values Object.assign Number.isSafeInteger Uint8Array Uint16Array ' +
+    'Uint32Array Float32Array Int16Array WeakMap Error Number BigInt Array').split(' '),
+];
+const define = Object.fromEntries(shared.map((name, i) => [name, '__alias' + i + '_']));
+function intrinsics(text) {
+  const bindings = shared.filter(k => text.includes(define[k])).map(k => define[k] + '=' + k);
+  return bindings.length ? `const ${bindings.join(',')};${text}` : text;
+}
+
+// Each equal-width profile starts with its width. Similar high digits
+// compress together down columns. Keep low digits and arguments in
+// row order. A quote means argument, codes 35..38 mean integers 0..3.
 function profileReader(high, low) {
   const heads = high.split('!');
   const tails = low.split('!');
-  return (index) => {
-    const tail = tails[index];
-    let at = 0;
-    return heads[index].split(' ').map((row) => {
-      const values = [];
-      for (let j = 0; j < row.length; j++) {
-        const n = (row.charCodeAt(j) - 35) * 92 + tail.charCodeAt(at++) - 35;
-        values.push(n < 6470 ? (n - 1860) / 1000 : n - 7000);
-      }
-      return values;
-    });
-  };
-}
-
-// A quote in the high digit stream means to take the next JavaScript
-// argument. Both literal and dynamic values keep their original positions.
-function mixedProfileReader(high, low) {
-  const heads = high.split('!');
-  const tails = low.split('!');
   return (index, ...inputs) => {
+    const head = heads[index], tail = tails[index];
+    const width = head.charCodeAt(0) - 35;
+    const height = (head.length - 1) / width;
+    const rows = new Array(height);
     let at = 0, slot = 0;
-    const tail = tails[index];
-    return heads[index].split(' ').map((row) => {
-      const values = [];
-      for (let j = 0; j < row.length; j++) {
-        const c = row.charCodeAt(j);
-        if (c === 34) values.push(inputs[slot++]);
-        else {
-          const n = (c - 35) * 92 + tail.charCodeAt(at++) - 35;
-          values.push(n < 6470 ? (n - 1860) / 1000 : n - 7000);
-        }
+    for (let y = 0; y < height; y++) {
+      const row = rows[y] = new Array(width);
+      for (let x = 0, i = y + 1; i < head.length; x++, i += height) {
+        const c = head.charCodeAt(i);
+        if (c >= 39) {
+          const n = (c - 39) * 92 + tail.charCodeAt(at++) - 35;
+          row[x] = n < 5970 ? (n - 1760) / 1000 : n - 6620;
+        } else row[x] = c === 34 ? inputs[slot++] : c - 35;
       }
-      return values;
-    });
+    }
+    return rows;
   };
 }
 
-async function profiles(code, mixed = false) {
-  const changes = [];
-  const ast = parse(code, { ecmaVersion: 'latest', sourceType: 'module' });
-  const used = new Set();
-  function number(node) {
-    const neg = node?.type === 'UnaryExpression' && node.operator === '-';
-    const arg = neg ? node.argument : node;
-    if (arg?.type !== 'Literal' || typeof arg.value !== 'number') return;
-    return neg ? -arg.value : arg.value;
-  }
-  function digit(node) {
-    const v = number(node);
-    if (v === undefined || Object.is(v, -0)) return;
-    if (Number.isInteger(v) && v >= -530 && v < 1464) return v + 7000;
-    const mm = Math.round(v * 1000);
-    if (mm >= -1860 && mm < 4610 && Object.is(v, mm / 1000)) return mm + 1860;
-  }
-  function visit(node, parent, callee = false) {
-    if (!node || typeof node !== 'object') return;
-    if (node.type === 'Identifier') used.add(node.name);
-    if (node.type === 'ArrayExpression' && node.elements.length >= 2 &&
-        !(parent?.type === 'NewExpression' && parent.callee === node) &&
-        !(mixed && callee) &&
-        node.elements.every((e) => e?.type === 'ArrayExpression' && e.elements.length >= 2 &&
-          e.elements.every((v) => v && v.type !== 'SpreadElement'))) {
-      const inputs = [];
-      const rows = node.elements.map((e) => e.elements.map((v) => {
-        const n = digit(v);
-        if (n === undefined) inputs.push(v);
-        return n;
-      }));
-      if (!inputs.length || (mixed && inputs.length <= 256)) {
-        const heads = rows.map((r) => r.map((n) =>
-          n === undefined ? '"' : String.fromCharCode(35 + Math.floor(n / 92)),
-        ).join('')).join(' ');
-        const tails = rows.flat().filter((n) => n !== undefined)
-          .map((n) => String.fromCharCode(35 + (n % 92))).join('');
-        const args = inputs.map((v) => {
-          const s = code.slice(v.start, v.end);
-          return ',' + (v.type === 'SequenceExpression' ? '(' + s + ')' : s);
-        }).join('');
-        // Keep rows driven mostly by live parameters in the original
-        // builders. Some of these run once for every vertex.
-        if (tails.length > 2 * inputs.length &&
-            heads.length + tails.length + args.length + 10 < node.end - node.start) {
-          changes.push({ node, heads, tails, args, inputs });
-          return;
-        }
-      }
-    }
-    for (const child of Object.values(node)) {
-      if (Array.isArray(child)) child.forEach((n) => visit(n, node, callee));
-      else visit(child, node, callee || (node.type === 'NewExpression' && node.callee === child));
-    }
-  }
-  visit(ast);
-  if (changes.length < 8) return code;
-  let id = '$$';
-  while (used.has(id) || (mixed && code.includes(id))) id += '$';
-  // Nearby equal-width rows help the compressor. Their call sites keep
-  // source order, including all expressions passed as inputs.
-  if (mixed) changes.sort((a, b) =>
-    a.node.elements[0].elements.length - b.node.elements[0].elements.length);
-  const streams = [
-    changes.map((v) => v.heads).join('!'),
-    changes.map((v) => v.tails).join('!'),
-  ];
-  const factory = mixed ? mixedProfileReader : profileReader;
-  const read = factory(...streams);
-  const init = 'const ' + id + '=(' + factory + ')(' + streams.map((s) => JSON.stringify(s)).join(',') + ');';
-  let result = (await minify(init, { ecma: 2022, toplevel: false })).code;
-  for (const [i, change] of changes.entries()) {
-    change.index = i;
-    const decoded = read(i, ...change.inputs);
-    const rows = change.node.elements;
-    if (
-      rows.length !== decoded.length ||
-      rows.some(({ elements }, j) =>
-        elements.length !== decoded[j].length ||
-        elements.some((node, k) => !Object.is(
-          digit(node) === undefined ? node : number(node), decoded[j][k],
-        ))
-      )
-    ) throw Error('Profile round-trip mismatch');
-  }
-  let end = 0;
-  for (const { node, index, args } of changes.sort((a, b) => a.node.start - b.node.start)) {
-    const space = /[\w$]/.test(code[node.start - 1]) ? ' ' : '';
-    result += code.slice(end, node.start) + space + id + '(' + index + args + ')';
-    end = node.end;
-  }
-  return result + code.slice(end);
-}
-
-// Recover exact shader strings once, before any renderer setup. The escape
-// marker quotes original punctuation so shader conditionals and macros stay
-// byte-for-byte unchanged. The encoder below shares this decoder in its check.
+// Escape original punctuation before substituting words. Verify exact
+// recovery of every shader, including preprocessor directives.
 function shaderReader(text, keys, entries) {
   const words = entries.split('~');
-  return text.replace(/@.|[$^'`%!|:?#]/g, (c) =>
-    c[1] || words[keys.indexOf(c)]).split('~');
+  return text.replace(/@([A-Z])|@(.)|[$^'`%!|:?#]/g,
+    (token, letter, literal) => literal || words[keys.indexOf(letter || token)]).split('~');
 }
 
-async function shaderPool(code) {
-  if (!code.includes('smoothstep(')) return code;
-  const keys = "$^'`%!|:?#";
-  const words = [
-    ';\nfloat ', ';\nvec3 ', ';\nvec2 ', ';\n', 'smoothstep(',
-    'vec3(', 'vec2(', 'vec4(', 'uniform ', 'varying ',
-  ];
-  const edits = [], strings = [], used = new Set();
-  const fields = new Set(['value', 'init', 'consequent', 'alternate', 'left', 'right', 'arguments']);
-  function visit(node, field) {
-    if (!node || typeof node !== 'object') return;
-    if (node.type === 'Identifier') used.add(node.name);
-    const v = node.value;
-    if (node.type === 'Literal' && fields.has(field) && typeof v === 'string' &&
-        v.length >= 100 && v.includes('\n') && !/[~\x80-\uffff]/.test(v) && shaderSpan(v)) {
-      let index = strings.indexOf(v);
-      if (index < 0) index = strings.push(v) - 1;
-      edits.push({ start: node.start, end: node.end, index });
-    }
-    for (const key of Object.keys(node)) {
-      const child = node[key];
-      if (Array.isArray(child)) child.forEach((v) => visit(v, key));
-      else if (child && typeof child === 'object') visit(child, key);
-    }
-  }
-  visit(parse(code, { ecmaVersion: 'latest', sourceType: 'module' }));
-  if (strings.length < 8) return code;
-  let id = '$G';
-  while (used.has(id)) id += 'G';
+function shaderData(strings) {
+  // A punctuation mark or @ plus a letter. Escape original punctuation.
+  const short = "$^'`%!|:?#", keys = short + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const dictionary =
+    'float ~vec3~vec2~vec4~smoothstep(~uniform ~in ~frag~position~Matrix~void main(){~' +
+    'normalize(~texture~return ~gl_Position=projection~color~sampler2D~instance~dot(~max(~mix(~radius~' +
+    'clamp(~length(~out ~abs(~USE_INSTANCING~type~grain~model~groundField~shadeMap~direction~' +
+    'pigment~surface~bool ';
   let text = strings.join('~').replace(/[@$^'`%!|:?#]/g, '@$&');
-  words.forEach((word, i) => { text = text.split(word).join(keys[i]); });
-  const data = [text, keys, words.join('~')];
-  const check = shaderReader(...data);
-  if (strings.length !== check.length || strings.some((v, i) => v !== check[i]))
-    throw Error('Shader pool round-trip mismatch');
-  const init = 'const ' + id + '=(' + shaderReader + ')(' + data.map((v) => JSON.stringify(v)).join(',') + ');';
-  let result = (await minify(init, { ecma: 2022, toplevel: false })).code;
-  let end = 0;
-  for (const { start, end: next, index } of edits.sort((a, b) => a.start - b.start)) {
-    result += code.slice(end, start) + (/[\w$]/.test(code[start - 1]) ? ' ' : '') + id + '[' + index + ']';
-    end = next;
+  dictionary.split('~').forEach((word, i) => {
+    text = text.replaceAll(word, i < short.length ? keys[i] : '@' + keys[i]);
+  });
+  const data = [text, keys, dictionary];
+  deepStrictEqual(shaderReader(...data), strings, 'Shader pool round-trip mismatch');
+  return data;
+}
+
+// Scan the release once. Both tables use the same readers in the build
+// checks and in the game. Each accepted table owns its whole subtree.
+async function tables(code) {
+  const changes = [], refs = [], strings = [];
+  function digit(n) {
+    if (typeof n !== 'number' || Object.is(n, -0)) return;
+    if (Number.isInteger(n) && n >= -650 && n < 1476) return n + 6620;
+    const mm = Math.round(n * 1000);
+    if (mm >= -1760 && mm < 4210 && n === mm / 1000) return mm + 1760;
   }
-  return result + code.slice(end);
+  const fields = /^(value|init|consequent|alternate|left|right|arguments)$/;
+  walk(code, (node, key, parent) => {
+    const { type, value, elements } = node;
+    if (type === 'Literal' && fields.test(key) && typeof value === 'string' &&
+        value.length >= 100 && !/[~\x80-\uffff]/.test(value) && shaderSpan(value)) {
+      let index = strings.indexOf(value);
+      if (index < 0) index = strings.push(value) - 1;
+      refs.push([node, '[' + index + ']']);
+    }
+    if (key === 'callee' && parent.type === 'NewExpression') return false;
+    if (type !== 'ArrayExpression' || elements.length < 2) return;
+    const width = elements[0]?.elements?.length;
+    if (!(width >= 2 && width <= 91) || !elements.every((e) =>
+      e?.type === 'ArrayExpression' && e.elements.length === width &&
+      e.elements.every((v) => v && v.type !== 'SpreadElement'))) return;
+    const inputs = [], columns = Array(width).fill('');
+    let tails = '', args = '';
+    const rows = elements.map(row => row.elements.map((v, i) => {
+      const x = v.type === 'UnaryExpression' && v.operator === '-' && typeof v.argument.value === 'number'
+        ? -v.argument.value : v.value;
+      const n = digit(x);
+      if (n === undefined) {
+        const arg = code.slice(v.start, v.end);
+        args += v.type === 'SequenceExpression' ? ',(' + arg + ')' : ',' + arg;
+        inputs.push(v);
+        columns[i] += '"';
+        return v;
+      }
+      if (n >= 6620 && n < 6624) columns[i] += String.fromCharCode(35 + n - 6620);
+      else {
+        columns[i] += String.fromCharCode(39 + Math.floor(n / 92));
+        tails += String.fromCharCode(35 + n % 92);
+      }
+      return x;
+    }));
+    if (inputs.length > 256 || width * rows.length <= 2 * inputs.length) return;
+    const heads = String.fromCharCode(35 + width) + columns.join('');
+    if (heads.length + tails.length + args.length + 10 >= node.end - node.start) return;
+    changes.push({ node, heads, tails, args, inputs, rows });
+    return false;
+  });
+  let prefix = '';
+  const patches = [];
+  async function add(id, reader, args, edits) {
+    while (code.includes(id) || prefix.includes(id)) id += '$';
+    const init = `const ${id}=(${reader})(${args.map(v => JSON.stringify(v)).join(',')});`;
+    prefix = (await minify(init, { ecma: 2022 })).code + prefix;
+    for (const [node, suffix] of edits)
+      patches.push([node, (/[\w$]/.test(code[node.start - 1]) ? ' ' : '') + id + suffix]);
+  }
+  if (changes.length >= 8) {
+    const streams = ['heads', 'tails'].map((k) => changes.map((c) => c[k]).join('!'));
+    const read = profileReader(...streams);
+    const edits = changes.map(({ node, args, inputs, rows }, i) => {
+      deepStrictEqual(read(i, ...inputs), rows, 'Profile round-trip mismatch');
+      return [node, '(' + i + args + ')'];
+    });
+    await add('$$', profileReader, streams, edits);
+  }
+  if (strings.length >= 8) await add('$G', shaderReader, shaderData(strings), refs);
+  return prefix + rewrite(code, patches);
 }
 
-// Keep generated names in the large renderer on a smaller alphabet.
-// Terser still manages scope collisions and reserved identifiers.
-function lowerName(index) {
-  const letters = 'tenroailshfucpdvmxgywbzkqj';
-  let name = '';
-  do {
-    name += letters[index % letters.length];
-    index = Math.floor(index / letters.length) - 1;
-  } while (index >= 0);
-  return name;
+const settings = { module: true, ecma: 2022 }, format = { ecma: 2022, ascii_only: true };
+async function scopeTree(input, compress = false) {
+  const { ast } = await minify(input, {
+    ...settings, format: { ast: true, code: false }, mangle: false, compress,
+  });
+  ast.figure_out_scope(settings);
+  return ast;
 }
 
-const { outputFiles, metafile } = await build({
-  absWorkingDir: root,
-  outdir: dir,
-  outbase: root,
-  alias,
-  entryPoints: ['main.js', 'styles.css'],
-  // Only shorten explicitly reviewed renderer and game members. A single
-  // build keeps references consistent across chunks. Browser APIs, shader
-  // bindings and persisted company fields retain their names.
-  mangleProps: args.includes('--mangle')
-    ? new RegExp(
-        '^(?:' +
-          readFileSync(new URL('three-properties.txt', import.meta.url), 'utf8')
-            .trim()
-            .split(/\s+/)
-            .join('|') +
-          ')$',
-      )
-    : undefined,
-  bundle: true,
-  minify: true,
-  splitting: true,
-  format: 'esm',
-  target: 'es2022',
-  logOverride: { 'import-is-undefined': 'error' },
-  write: false,
-  metafile: true,
-  charset: 'utf8',
-  legalComments: 'inline',
-  plugins: [
-    {
-      name: 'village',
-      setup(ctx) {
-        if (args.includes('--webgl-enums')) {
-          ctx.onLoad({ filter: /[/\\]engine\.js$/ }, ({ path }) => ({
-            contents: enumReads(readFileSync(path, 'utf8')),
-          }));
+// Only top-level function declarations are hoisted. Group all other
+// statements in their original order, including every eager initializer.
+function arrange(code) {
+  const read = text => parse(text, syntax).body.map(n => ({
+    fn: n.type === 'FunctionDeclaration', text: text.slice(n.start, n.end)
+  }));
+  const blocks = [], grams = new Map(), edges = [];
+  const input = read(code);
+  if (input.map(n => n.text).join('') !== code) return code;
+  for (const node of input) {
+    if (!node.fn && blocks.at(-1)?.fn === false) blocks.at(-1).nodes.push(node);
+    else blocks.push({ fn: node.fn, nodes: [node], id: blocks.length });
+  }
+  // Count four-byte phrases once per block. Common syntax is less useful.
+  const n = blocks.length;
+  for (const block of blocks) {
+    const bytes = Buffer.from(block.nodes.map(v => v.text).join(''), 'ascii');
+    block.size = bytes.length;
+    block.weight = new Float64Array(n);
+    for (let i = 0; i + 4 <= bytes.length; i++) {
+      const key = bytes.readUInt32LE(i);
+      if (!grams.has(key)) grams.set(key, []);
+      const group = grams.get(key);
+      if (group.at(-1) !== block) group.push(block);
+    }
+  }
+  for (const g of grams.values()) if (g.length <= 12)
+    for (const a of g) for (const b of g) if (a !== b) a.weight[b.id] += 1 / (g.length - 1);
+  for (const a of blocks) for (const b of blocks)
+    if (a.id > b.id && a.weight[b.id]) edges.push({ a, b, w: a.weight[b.id] });
+
+  // A match loses value near the limit of the 32 KiB gzip window.
+  const score = new Float64Array(code.length + 1);
+  for (let d = 1; d < Math.min(score.length, 40960); d++)
+    score[d] = (20 + Math.max(0, 15 - Math.log2(d))) * Math.min(1, (40960 - d) / 16384);
+  const center = new Float64Array(n), gain = new Float64Array(n);
+  const moves = blocks.slice(1, -1).filter(v => v.fn).sort((a, b) => b.size - a.size);
+  for (let pass = 0; pass < 4; pass++) for (const x of moves) {
+    const prior = blocks.indexOf(x);
+    blocks.splice(prior, 1);
+    let p = 0;
+    for (let j = 0; j < blocks.length; j++) {
+      const a = blocks[j];
+      a.rank = j;
+      a.pos = p + (a.size >> 1);
+      center[j] = p + (x.size >> 1);
+      p += a.size;
+    }
+    // Inserting between similar blocks spreads their phrases apart.
+    gain.fill(0);
+    for (const { a, b, w } of edges) if (a !== x && b !== x) {
+      const d = Math.abs(a.pos - b.pos);
+      if (d >= 40960) continue;
+      const loss = w * (score[d] - score[d + x.size]);
+      gain[Math.min(a.rank, b.rank) + 1] -= loss;
+      gain[Math.max(a.rank, b.rank) + 1] += loss;
+    }
+    for (let j = 1; j < n; j++) gain[j] += gain[j - 1];
+    for (const a of blocks) if (a.weight[x.id]) {
+      for (let j = a.rank; j >= 0 && a.pos + x.size - center[j] < 40960; j--)
+        gain[j] += a.weight[x.id] * score[a.pos + x.size - center[j]];
+      for (let j = a.rank + 1; j < n - 1 && center[j] - a.pos < 40960; j++)
+        gain[j] += a.weight[x.id] * score[center[j] - a.pos];
+    }
+    let best = prior;
+    for (let j = 1; j < n - 1; j++) if (gain[j] > gain[best] + 1e-6) best = j;
+    blocks.splice(best, 0, x);
+  }
+  const order = blocks.flatMap(v => v.nodes);
+  const text = order.map(v => v.text).join('');
+  deepStrictEqual(read(text), order, 'Changed top-level statements');
+  return text;
+}
+
+// Reuse local names in similar expressions to help transfer compression.
+async function align(code) {
+  let prefix = '__local_';
+  while (code.includes(prefix)) prefix += '$';
+  async function inspect(input, rename) {
+    const ast = await scopeTree(input);
+    const scopes = new Set(), fixed = new Set(), keys = new Map();
+    ast.walk({ _visit(n, next) {
+      // Anonymous functions and classes can take their name from a binding.
+      if (/^(VarDef|Assign|DefaultAssign)$/.test(n.TYPE) &&
+          /^(Arrow|Function|ClassExpression)$/.test((n.value || n.right)?.TYPE))
+        fixed.add((n.name || n.left).definition?.());
+      if (n.TYPE === 'ObjectKeyVal' && n.key.length === 1)
+        keys.set(n.value.definition?.(), n.key.charCodeAt(0));
+      const s = n.block_scope || n;
+      if (s.variables && s !== ast) scopes.add(s);
+      next?.call(n);
+    } });
+    const vars = [...scopes].flatMap(s => [...s.variables.values()]).filter(v => v.name.length === 1 &&
+      !fixed.has(v) && !v.unmangleable() && v.orig.every(d => /^Symbol(Funarg|Let|Const)$/.test(d.TYPE)));
+    const result = rename && renameLocals(input, ast, scopes, vars, keys);
+    vars.forEach((v, i) => { v.mangled_name = prefix + i; });
+    return { result, normalized: ast.print_to_string(format) };
+  }
+  // Compare bindings after reparsing. Only the strings need to survive.
+  const { result, normalized } = await inspect(code, true);
+  deepStrictEqual((await inspect(result)).normalized, normalized, 'Changed bindings');
+  return result;
+}
+
+function renameLocals(code, ast, scopes, vars, keys) {
+  const chosen = new Map();
+  for (const v of vars) {
+    const at = [...v.orig, ...v.references].map(s => s.start.pos);
+    if (at.every(p => code[p] === v.name))
+      chosen.set(v, { v, at, count: 0, c: v.name.charCodeAt(0), avoid: new Set(), score: new Uint32Array(128) });
+  }
+  // Protect local peers and outer references in both directions.
+  for (const { variables, enclosed } of scopes) {
+    const local = [...variables.values()], visible = local.concat(enclosed);
+    for (const v of local) for (const u of visible) if (v !== u) {
+      chosen.get(v)?.avoid.add(u);
+      chosen.get(u)?.avoid.add(v);
+    }
+  }
+  for (const [v, row] of chosen) {
+    const used = row.used = new Uint32Array(128);
+    for (const u of row.avoid) if (u.name.length === 1) used[u.name.charCodeAt(0)]++;
+    if (used[row.c]) chosen.delete(v);
+  }
+  const rows = [...chosen.values()].sort((a, b) => b.at.length - a.at.length);
+  for (const row of rows) row.peers = [...row.avoid].map(u => chosen.get(u)).filter(Boolean);
+  const chars = Buffer.from(code, 'ascii');
+  function assign(row, c) {
+    for (const peer of row.peers) {
+      peer.used[row.c]--;
+      peer.used[c]++;
+    }
+    row.c = c;
+    for (const p of row.at) chars[p] = c;
+  }
+  const points = rows.flatMap(row => row.at.map(p => ({ p, row, next: null })));
+  const hits = new Uint32Array(128), present = [];
+  const letters = [...new Set(rows.map(row => row.c))];
+  // Shift overlapping bands across the gzip window. Give the first
+  // repeated phrase more weight than the next match of the same type.
+  for (let turn = 0; turn < 160; turn++) {
+    for (const { v, score } of rows) {
+      for (let i = 36; i < 123; i++) score[i] = score[i] * 3 >>> 2;
+      if (keys.has(v)) score[keys.get(v)] = 65536; // Prefer object shorthand.
+    }
+    const gap = turn % 5;
+    const bins = new Map();
+    for (const point of points) {
+      const p = point.p;
+      let k = Math.floor(p / 49152 + turn % 7 / 7);
+      for (let i = p - gap; i < p - gap + 5; i++) if (i !== p) k = k * 128 + (chars[i] ?? 0);
+      point.next = bins.get(k);
+      bins.set(k, point);
+    }
+    for (const head of bins.values()) if (head.next) {
+      for (let t = head; t; t = t.next) {
+        const c = chars[t.p];
+        if (!hits[c]++) present.push(c);
+        t.row.count++;
+      }
+      for (let t = head; t; t = t.next) if (t.row.count) {
+        const row = t.row, n = row.count;
+        row.count = 0;
+        for (const c of present)
+          row.score[c] += Math.round(1024 * n * Math.sqrt(Math.log2(1 + hits[c] - (row.c === c ? n : 0))));
+      }
+      for (const c of present) hits[c] = 0;
+      present.length = 0;
+    }
+    for (const row of rows) {
+      const own = row.c;
+      let high = row.score[own], choice, swap;
+      for (const c of letters) if (row.score[c] > high && !row.used[c]) {
+        high = row.score[c];
+        choice = c;
+      }
+      for (const peer of row.peers) {
+        const c = peer.c, value = row.score[c] + peer.score[own] - peer.score[c];
+        if (value > high && row.used[c] === 1 && peer.used[own] === 1) {
+          high = value;
+          choice = c;
+          swap = peer;
         }
-        ctx.onResolve({ filter: /.*/ }, (arg) =>
-          arg.kind === 'url-token' ? { path: arg.path, external: true } : null,
-        );
-        ctx.onLoad({ filter: /[/\\](game|scenery)[/\\].*\.js$/ }, ({ path }) => shaders(path));
-      },
-    },
-  ],
+      }
+      if (swap) assign(swap, own);
+      if (choice) assign(row, choice);
+    }
+  }
+  for (const row of rows) row.v.mangled_name = String.fromCharCode(row.c);
+  return ast.print_to_string(format);
+}
+
+// Eager and optional sheets share private variables, and must keep the
+// original import order. Fill the two placeholders as their modules run.
+const aliases = new Map();
+async function style(text) {
+  const { code } = await transform(text, { loader: 'css', minify: true, charset: 'utf8' });
+  if (/<\/style|@import/i.test(code)) throw Error('Unexpected CSS import or closing tag');
+  return code.trim().replace(/--[\w-]+/g, (key) => {
+    if (!aliases.has(key)) aliases.set(key, '--' + aliases.size.toString(36));
+    return aliases.get(key);
+  });
+}
+const deferred = {
+  'game/arcade/arcade.css': 'game/arcade/play.js',
+  'game/library.css': 'game/management.js',
+};
+let styles = '';
+const sheet = source('styles.css');
+const imports = /@import ['"]\.\/([^'"]+)['"];/g;
+for (const [, file] of sheet.matchAll(imports)) {
+  const css = await style(source(file));
+  if (/url\(/.test(css)) throw Error('Put asset links in styles.css: ' + file);
+  const module = deferred[file];
+  if (module) {
+    const id = 'sheet' + lazy.size;
+    styles += `<style id="${id}"></style>`;
+    lazy.set(module, `document.getElementById("${id}").textContent=${JSON.stringify(css)};`);
+  } else styles += '<style>' + css + '</style>';
+}
+const base = await style(sheet.replace(imports, ''));
+styles += '<style>' + base + '</style>';
+
+// Mangle only reviewed members. One pass keeps them consistent across all
+// modules. Browser APIs, DOM selectors and persisted fields stay public.
+const props = readFileSync(new URL('three-properties.txt', import.meta.url), 'utf8');
+const options = {
+  entryPoints: ['./main.js', './field.js'], outdir: dir,
+  bundle: true, minify: true, write: false, format: 'esm', target: 'es2022',
+  logOverride: { 'import-is-undefined': 'error' }, charset: 'utf8', legalComments: 'inline',
+};
+const { outputFiles, metafile } = await build({
+  ...options,
+  absWorkingDir: root, define, splitting: true, metafile: true,
+  mangleProps: new RegExp('^(?:' + props.trim().replace(/\s+/g, '|') + ')$'),
+  plugins: [{ name: 'village', setup(ctx) {
+    ctx.onLoad({ filter: /\.js$/ }, ({ path }) => scripts.get(posix(relative(root, path)))?.());
+  } }],
 });
+scripts.clear();
 
-const outputs = new Map(
-  Object.entries(metafile.outputs).map(([file, data]) => [
-    posix(relative(dir, resolve(root, file))),
-    data,
-  ]),
-);
-// Shorten only private UI variables. DOM selectors keep their original names.
-function hudStyle(code) {
-  const vars = [...new Set(code.match(/--[a-z-]+/g))];
-  if (vars.length > 26 || vars.some((v) => v.length < 4)) return code;
-  const names = new Map(vars.map((key, i) => [key, '--' + String.fromCharCode(97 + i)]));
-  return code.replace(/--[a-z-]+/g, (key) => names.get(key));
+// Merge shared chunks into main.js. Optional modules import their bindings
+// from that single entry, avoiding extra startup requests.
+const pathOf = (file) => './' + posix(relative(dir, file));
+const chunks = new Map(outputFiles.map((f) => [pathOf(f.path), f.text]));
+const bindings = new Map(), modules = new Map();
+let main = chunks.get('./main.js');
+for (const [output, { entryPoint }] of Object.entries(metafile.outputs)) {
+  if (!entryPoint || options.entryPoints.includes('./' + entryPoint)) continue;
+  const file = pathOf(resolve(root, output)), code = chunks.get(file);
+  const imports = [];
+  let end = 0;
+  for (const node of parse(code, syntax).body) {
+    if (node.type !== 'ImportDeclaration') continue;
+    if (code.slice(end, node.start).trim()) throw Error('Expected leading imports in ' + file);
+    for (const { imported, local } of node.specifiers) {
+      const key = imported.name + ':' + node.source.value;
+      if (!bindings.has(key)) {
+        const id = 'e' + bindings.size;
+        bindings.set(key, id);
+        main += `export{${imported.name} as ${id}}from"${node.source.value}";`;
+      }
+      imports.push(bindings.get(key) + ' as ' + local.name);
+    }
+    end = node.end;
+  }
+  const deps = imports.length ? `import{${imports.join(',')}}from"./main.js";` : '';
+  modules.set(file, deps + code.slice(end));
+}
+chunks.set('./main.js', main);
+
+// The worker shares its implementation with the page. Ignore empty
+// imports left by folding the control point tables.
+const [link, expose, extra] = parse(chunks.get('./field.js'), syntax).body
+  .filter((node) => node.type !== 'ImportDeclaration' || chunks.get(node.source.value) !== '');
+if (extra || link?.type !== 'ImportDeclaration' || expose?.type !== 'ExportNamedDeclaration')
+  throw Error('Expected one shared terrain module');
+const terrain = link.source.value;
+chunks.set('./field.js', chunks.get(terrain));
+const app = await build({
+  ...options,
+  plugins: [{ name: 'join', setup(ctx) {
+    ctx.onResolve({ filter: /.*/ }, ({ path, kind }) => path === terrain
+      ? { path: './field.js', external: true }
+      : { path, external: kind === 'dynamic-import', namespace: 'chunk' });
+    ctx.onLoad({ filter: /.*/ }, ({ path }) => ({ contents: chunks.get(path) }));
+  } }],
+});
+for (const f of app.outputFiles) modules.set(pathOf(f.path), f.text);
+
+async function compact(text) {
+  // Reserve short bindings for frequent globals, leaving common local names free.
+  const ast = await scopeTree(intrinsics(text), { passes: 2 });
+  const rename = (v) => !v?.unmangleable({ toplevel: true });
+  const vars = [...ast.variables.values()].filter(rename)
+    .sort((a, b) => b.references.length - a.references.length);
+  const letters = [...'$_ZYXWVUTSRQPONMLKJIHGFEDCBAzyxwvutsrqponmlkjihgfedcba']
+    .filter((c) => !ast.globals.has(c) && rename(ast.variables.get(c)));
+  const props = Object.fromEntries(vars.slice(0, letters.length).map((v, i) => ['$' + v.name, letters[i]]));
+  return minify(ast, { ...settings, nameCache: { vars: { props } }, format, compress: false });
+}
+for (const [file, text] of modules) {
+  const { code } = await compact(text);
+  modules.set(file, await align(file === './main.js' ? arrange(await tables(code)) : code));
 }
 
-function emblem(file, data) {
-  if (!/^game\/(mint|crest)\.svg$/.test(file)) return data;
-  const names = { metal: 'a', bay: 'b', peel: 'c', leaf: 'a', press: 'b', star: 'c' };
-  return Buffer.from(data.toString().trim().replace(/>\s+</g, '><')
-    .replace(/<\/?defs>/g, '')
-    .replace(/([#"])(metal|bay|peel|leaf|press|star)(["\)])/g, (_, l, id, r) => l + names[id] + r));
-}
-
+// Version the graph together and keep links relative for GitHub Pages.
+const folder = hash('sha256', [...modules.values()].join('\0')).slice(0, 12);
 const files = new Map();
-function asset(owner, url) {
+for (const [file, text] of modules) files.set(posix(join(folder, file)), Buffer.from(text));
+const preload = `<link rel="modulepreload" href="./${folder}/main.js">` +
+  `<script type="module" async src="./${folder}/field.js"></script>`;
+const html = home
+  .replace(/>\s*\n\s*</g, '><').trim()
+  .replace(/<link rel="stylesheet"[^>]+>/, () => preload + styles)
+  .replace(/\.\/main\.js[^"]*/, `./${folder}/main.js`);
+files.set('index.html', Buffer.from(html));
+
+const startup = new Set(['index.html']);
+function asset(url) {
   if (/^(?:data:|#)/.test(url)) return;
-  const file = posix(relative(root, resolve(root, dirname(owner), url.split(/[?#]/)[0])));
-  if (/^(?:\.\.\/|\/|\w+:)/.test(file)) throw Error('Non-local asset ' + url);
-  const data = read(file);
-  files.set(file, args.includes('--mangle') ? emblem(file, data) : data);
+  if (/^(?:\/|\w+:)/.test(url)) throw Error('Non-local asset ' + url);
+  const file = posix(relative(root, resolve(root, url.split(/[?#]/)[0])));
+  if (file.startsWith('../')) throw Error('Non-local asset ' + url);
+  if (!files.has(file)) files.set(file, read(file));
   return file;
 }
-const links = new Map();
-for (const f of outputFiles) {
-  const file = posix(relative(dir, f.path));
-  let code = f.text;
-  if (args.includes('--mangle') && file === 'styles.css') code = hudStyle(code);
-  if (!fast && file.endsWith('.js')) {
-    code = (await minify(code, {
-      module: true,
-      ecma: 2022,
-      format: { ascii_only: true },
-      compress: { passes: 2 },
-      mangle: args.includes('--mangle') && code.length > 250000 ? { nth_identifier: { get: lowerName } } : true,
-    })).code;
-    if (args.includes('--mangle') && code.length > 50000) code = mathAliases(code);
-    if (code.length > 50000 && (args.includes('--profiles') || args.includes('--mixed-profiles')))
-      code = await profiles(code, args.includes('--mixed-profiles'));
-    if (args.includes('--shader-pool') && code.length > 50000) code = await shaderPool(code);
-  }
-  files.set(file, Buffer.from(code));
-  const imports = outputs.get(file).imports.filter((i) => i.kind !== 'dynamic-import');
-  links.set(
-    file,
-    imports.map((i) =>
-      i.external ? asset(file, i.path) : posix(relative(dir, resolve(root, i.path))),
-    ),
-  );
-}
+for (const [, path] of html.matchAll(/<[^>]*?\s(?:href|src)="([^"]+)"/g)) startup.add(asset(path));
+for (const [, path] of base.matchAll(/url\(["']?([^'")]+)["']?\)/g)) asset(path);
+asset('vendor/three.LICENSE');
+for (const path of globSync('vendor/fonts/*OFL.txt', { cwd: root }).sort()) asset(path);
 
-// Preload the game modules while leaving optional diagnostics lazy.
-function closure(file, seen = new Set()) {
-  if (file && !seen.has(file)) {
-    seen.add(file);
-    for (const dep of links.get(file) ?? []) closure(dep, seen);
-  }
-  return seen;
-}
-{
-  const page = 'index.html';
-  let html = home.replace(/<script type="importmap">[\s\S]*?<\/script>/, '');
-  const deps = [];
-  for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-    const p = posix(join(dirname(page), url.split(/[?#]/)[0]));
-    deps.push(outputs.has(p) ? p : asset(page, url));
-  }
-  links.set(page, deps);
-  const preload = [...closure(page)]
-    .filter((p) => p.endsWith('.js') && !deps.includes(p))
-    .map((p) => '<link rel="modulepreload" href="' + posix(relative(dirname(page), p)) + '">')
-    .join('');
-  html = html
-    .replace('</head>', preload + '</head>')
-    .replace(/>\s*\n\s*</g, '><')
-    .trim();
-  files.set(page, Buffer.from(html));
-}
-files.set('vendor/three.LICENSE', read('vendor/three.LICENSE'));
-// Keep both copyright notices, including the reserved font name. Share
-// only a byte-identical copy of their terms. Unknown files pass through.
-const fonts = readdirSync(join(root, 'vendor/fonts'))
-  .filter((f) => f.endsWith('OFL.txt'))
-  .sort();
-const notices = fonts.map((f) => read('vendor/fonts/' + f).toString());
-const split = notices.map((s) => s.indexOf('This Font Software is licensed'));
-const terms = notices.map((s, i) => s.slice(split[i]));
-if (
-  !args.includes('--separate-licenses') &&
-  fonts.join() === 'lilitaone-OFL.txt,nunito-OFL.txt' &&
-  existsSync(join(root, 'vendor/fonts/bay-display.woff2')) &&
-  existsSync(join(root, 'vendor/fonts/nunito-800.woff2')) &&
-  split.every((i) => i > 0) &&
-  terms[0] === terms[1]
-) {
-  files.set(
-    'vendor/fonts/OFL.txt',
-    Buffer.from(
-      'nunito-800.woff2 (Nunito ExtraBold)\n' +
-        notices[1].slice(0, split[1]) +
-        'bay-display.woff2 (Bay Display, derived from Lilita One)\n' +
-        notices[0],
-    ),
-  );
-} else {
-  for (const f of fonts) files.set('vendor/fonts/' + f, read('vendor/fonts/' + f));
-}
-
+// Emit ordinary files. Actual transfer compression is up to the static host.
 mkdirSync(dirname(dir), { recursive: true });
 mkdirSync(dir);
 const sizes = {};
 for (const [file, data] of files) {
-  const binary = file.endsWith('.woff2');
-  const br = binary
-    ? data
-    : brotliCompressSync(data, {
-        params: {
-          [z.BROTLI_PARAM_QUALITY]: fast ? 5 : 11,
-          [z.BROTLI_PARAM_MODE]: z.BROTLI_MODE_TEXT,
-        },
-      });
-  const dest = join(dir, file + (plain || binary ? '' : '.br'));
+  const dest = join(dir, file);
   mkdirSync(dirname(dest), { recursive: true });
-  writeFileSync(dest, plain ? data : br);
-  sizes[file] = { raw: data.length, wire: br.length };
+  writeFileSync(dest, data);
+  const raw = data.length;
+  sizes[file] = file.endsWith('.woff2') ? { raw, gzip6: raw, br11: raw } : {
+    raw,
+    gzip6: gzipSync(data).length,
+    br11: brotliCompressSync(data, { params: { [z.BROTLI_PARAM_MODE]: z.BROTLI_MODE_TEXT } }).length,
+  };
 }
-
 console.table(sizes);
-for (const [label, paths] of [
-  ['Glade', closure('index.html')],
-  ['Complete site', files.keys()],
-]) {
-  const names = [...paths];
-  const sum = (key) => names.reduce((n, p) => n + sizes[p][key], 0);
-  console.log(
-    label,
-    names.length + ' files,',
-    sum('raw') + ' raw bytes,',
-    sum('wire') + ' compressed bytes',
-  );
-}
-if (!plain) {
-  const source = readFileSync(new URL('play.mjs', import.meta.url));
-  const play = fast
-    ? source
-    : Buffer.from((await minify(source.toString(), { module: true, ecma: 2022 })).code);
-  writeFileSync(join(dir, 'play.mjs'), play);
-  console.log(
-    'Including play.mjs,',
-    Object.values(sizes).reduce((n, p) => n + p.wire, play.length),
-    'bytes',
-  );
+for (const [label, paths] of [['Initial', startup], ['Complete site', files.keys()]]) {
+  const names = [...paths].filter(Boolean);
+  const sum = (key) => names.reduce((n, path) => n + sizes[path][key], 0);
+  console.log(label, names.length + ' files,', sum('raw') + ' raw,',
+    sum('gzip6') + ' gzip6,', sum('br11') + ' br11 bytes');
 }

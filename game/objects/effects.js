@@ -1,8 +1,10 @@
-import * as T from 'three';
-import { vec, TAU } from '../../scenery/core.js';
+import * as T from '../../vendor/three.module.js';
+import { TAU, smooth } from '../../scenery/core.js';
+import { LAMP } from './kit.js';
+import { sweep } from './sculpt.js';
 
 const spriteVertex = `
-  varying vec2 st;
+  out vec2 st;
   void main(){
     st=uv*2.-1.;
     vec4 center=modelViewMatrix*vec4(0.,0.,0.,1.);
@@ -13,31 +15,29 @@ const spriteVertex = `
     center.xy+=position.xy*vec2(hand*length(axes[0]),length(axes[1]));
     gl_Position=projectionMatrix*center;
   }`;
-const puff = `
-  varying vec2 st;
+const spriteFragment = `
+  in vec2 st;
   uniform float opacity;
+  uniform bool glowing;
   void main(){
+    if(glowing){
+      float d=length(st);
+      frag=vec4(1.,.49,.025,opacity*pow(max(0.,1.-d),2.3));
+      return;
+    }
     vec2 u=st;
     float d=min(length(u-vec2(-.28,.12))-.52,length(u-vec2(.26,-.06))-.58);
     d=min(d,length(u-vec2(.02,.38))-.43);
     d=min(d,length(u-vec2(-.23,-.31))-.38);
     float a=opacity*(1.-smoothstep(-.12,.145,d));
-    gl_FragColor=vec4(mix(vec3(.654,.612,.589),vec3(1.,.96,.843),.5+.57*st.y),a);
+    frag=vec4(mix(vec3(.654,.612,.589),vec3(1.,.96,.843),.5+.57*st.y),a);
   }`;
-const light = `
-  varying vec2 st;
-  uniform float opacity;
-  uniform vec3 tint;
-  void main(){
-    float d=length(st);
-    gl_FragColor=vec4(tint,opacity*pow(max(0.,1.-d),2.3));
-  }`;
-function sprite(node, frag, color) {
+function sprite(node, glowing = false) {
   const m = new T.ShaderMaterial({
     vertexShader: spriteVertex,
-    fragmentShader: frag,
-    uniforms: { opacity: { value: 1 }, tint: { value: color } },
-    blending: frag === puff ? T.NormalBlending : T.AdditiveBlending,
+    fragmentShader: spriteFragment,
+    uniforms: { opacity: { value: 1 }, glowing: { value: glowing } },
+    blending: glowing ? T.AdditiveBlending : T.NormalBlending,
     transparent: true,
     depthWrite: false,
   });
@@ -50,8 +50,8 @@ function sprite(node, frag, color) {
   node.add(p);
   return p;
 }
-export function smoke(parent, x, y, z, amount = 1) {
-  const parts = Array.from({ length: 5 }, () => sprite(parent, puff));
+export function smoke(parent, x, y, z, amount) {
+  const parts = Array.from({ length: 5 }, () => sprite(parent));
   return (time) => {
     parts.forEach((p, i) => {
       const f = (time * 0.37 + i / parts.length) % 1;
@@ -69,15 +69,10 @@ export function smoke(parent, x, y, z, amount = 1) {
 
 // A short, low ring of dust kicked up by a landing, in plot-local space.
 export function settle(parent) {
-  const parts = Array.from({ length: 10 }, () => {
-    const p = sprite(parent, puff);
-    p.visible = false;
-    return p;
-  });
-  let running = false;
-  return (elapsed) => {
-    if ((elapsed > 0.69 || elapsed < 0) && !running) return;
-    running = elapsed < 0.69;
+  const cloud = new T.Group();
+  parent.add(cloud);
+  const parts = Array.from({ length: 10 }, () => sprite(cloud));
+  cloud.play = (elapsed) => {
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i],
         u = (elapsed - 0.084 - 0.024 * (i % 4)) / 0.523;
@@ -90,10 +85,26 @@ export function settle(parent) {
       p.material.uniforms.opacity.value = 0.51 * (1 - u) * Math.min(1, 10 * u);
     }
   };
+  return cloud;
 }
-export function glow(parent, x, y, z, size, color = vec(1, 0.49, 0.025)) {
-  const p = sprite(parent, light, color);
+export function glow(parent, x, y, z, size) {
+  const p = sprite(parent, true);
   p.position.set(x, y, z);
   p.scale.setScalar(size);
   return (intensity) => (p.material.uniforms.opacity.value = intensity);
+}
+
+export function flame(parent, x, z, h, side, heat) {
+  const path = [
+    [x, 0, z, 0.046, 0.037],
+    [x - side * 0.012, h * 0.41, z, 0.038, 0.038],
+    [x + side * 0.009, h * 0.793, z - 0.014, 0.017, 0.021],
+    [x - side * 0.018, h, z - 0.032, 0.001, 0.001],
+  ];
+  const fire = sweep(parent, 0xff9224, path, LAMP, { steps: 2, sides: 6 });
+  const { color, position } = fire.userData.shape.attributes;
+  for (let i = 0; i < color.count; i++) {
+    const hot = heat * (1 - smooth(0.31, 1, position.getY(i) / h));
+    color.setXYZ(i, 0.769 + hot * 0.311, 0.237 + 1.06 * hot, 0.386 + 1.53 * hot);
+  }
 }

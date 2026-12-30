@@ -44,7 +44,7 @@ Neighbour perks reach up to five tiles between plot edges. One owner can activat
 
 ## Local saves and replay
 
-Each village has a UUID. IndexedDB stores the current snapshot, summary, Vault records and a [compressed action history](game/journal.js). Recording runs silently. Use the same browser profile, host and port to return to a save. Inactive villages catch up when loaded. Archived villages stay frozen until resumed.
+Each village has a UUID. IndexedDB stores the current snapshot, summary, Vault records and a [compressed action history](game/journal.js). Recording runs silently. Inactive villages catch up when loaded. Archived villages stay frozen until resumed.
 
 Open the browser console and run `lemonDebug.saves.open()` to manage villages, compare local runs and watch replays. These controls are available only through the console.
 
@@ -72,22 +72,33 @@ await s.replay(id)
 | `await s.leaderboard('elapsedMs', { vault: 1, ascending: true, completedOnly: true })` | Compare completed Vault 1 times, fastest first |
 | `s.legacy()` and `s.deleteLegacy(key)` | List incompatible local-storage files and confirm removal of one exact key |
 
-Time filters use elapsed milliseconds. History also accepts `action`, `kind` and `vault`. Replays reconstruct timed actions, rolls and rewards. The game stores currency as decimal strings and loads version 5 saves.
+Time filters use elapsed milliseconds. History also accepts `action`, `kind` and `vault`. Replays reconstruct timed actions, rolls and rewards. Version 6 stores exact BigInt balances in binary. The game saves each decision and any completed history pages or Vault records together. Between snapshots it writes only recent actions and the clock. Loading the active village replays at most 15 actions. Replays decode 512 actions at a time as you watch. Page summaries let you jump to a time, decision or Vault level. For long recordings the game can store one extra snapshot per 8,192 actions when the snapshot is small enough to keep the log compact.
+
+The `historyBytes` field measures the encoded actions and page summaries. A full save also includes its keys, snapshots, Vault records and directory entry. IndexedDB storage on disk includes the browser’s own overhead.
+
+Version 5 saves stay in the browser and appear as incompatible. The game starts a fresh village if it cannot resume a compatible one. You can remove older files individually from the console manager. Keep the same browser profile and origin to return to your villages. Clearing site data removes them.
+
+If IndexedDB fails to open within 30 seconds or a save cannot be read, the game starts a temporary village and logs a warning in the console. Temporary progress lasts only for that tab and never replaces the stored village. Once storage is available, reload to reopen the saved game.
+
+Active time counts up to 60 seconds after opening the village, returning to its tab or interacting with it while visible. The rest of the running clock counts as passive time. Multiple open tabs share progress, so their overlapping activity is an estimate. Use one tab for timing a run.
 
 ## Test and ship
 
 Run `npm test` with Node.js 24 or later. To measure a running village, use `await lemonDebug.start()`, `lemonDebug.snapshot()` and `lemonDebug.stop()` in the console.
 
-For a compressed release, choose a fresh output directory and run these commands from the project root.
+To build a static release, run these commands from the project root. Choose an output directory that does not yet exist.
 
 ```sh
 npm install --prefix ship --no-package-lock --no-fund --no-audit
-node ship/pack.mjs . dist --mangle --tuples --mixed-profiles --shader-pool --webgl-enums
-node dist/play.mjs 4197
+node ship/pack.mjs . dist
 ```
 
-Open the [packaged game](http://127.0.0.1:4197/). The included server handles Brotli and cache validation. Add `--plain` to the pack command for a static host that serves uncompressed files.
+Publish the **contents of `dist/`** together on GitHub Pages. All URLs are relative, including the terrain worker, so a repository subpath works. The game runs entirely in the browser. The build reports raw sizes and gzip and Brotli estimates for the initial load and complete site. The host controls transfer compression.
 
-[Glade](scenery/glade.js) generates the landscape. The [grain kernel](kernels/grain.wat) is embedded in [raster.js](scenery/raster.js) with a [JavaScript fallback](scenery/fallback.js). After editing the kernel, run `node kernels/rebuild.mjs` with WABT 1.0.39 installed. Add `--check` to verify the embedded bytes.
+For a [local preview](http://127.0.0.1:4197/), run `python3 -m http.server 4197 --bind 127.0.0.1 --directory dist`. A change of port gives this preview its own saves.
 
-The release includes the licenses for [Three.js](vendor/three.LICENSE), [Bay Display](vendor/fonts/lilitaone-OFL.txt) and [Nunito](vendor/fonts/nunito-OFL.txt).
+[Glade](scenery/glade.js) generates the landscape. Terrain generation runs locally on the main thread when a worker is unavailable. The [grain kernel](kernels/grain.wat) is embedded in [raster.js](scenery/raster.js) with a [JavaScript fallback](scenery/fallback.js). After editing the kernel, run `node kernels/rebuild.mjs` with WABT 1.0.39 installed. Add `--check` to verify the embedded bytes.
+
+The local Three.js subset supports the three Euler rotation orders used in Glade (XYZ, YXZ and ZXY).
+
+The release includes the licenses for [Three.js](vendor/three.LICENSE), [Bay Display and Nunito](vendor/fonts/OFL.txt).

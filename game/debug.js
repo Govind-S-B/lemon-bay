@@ -1,55 +1,58 @@
-// Loaded on demand by lemonDebug.start() or ?debug. Callback time includes
-// driver waits. WebGL timers measure elapsed work, not device utilization.
+// lemonDebug.start() or ?debug. Driver waits count as callback time.
+// WebGL timers measure elapsed work, not device utilization.
 export function diagnostics(canvas, ready) {
-  const round = (x) => Math.round(x * 100) / 100;
-  const bytes = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
-    .filter((entry) => entry.startTime <= ready)
-    .reduce((sum, entry) => sum + entry.encodedBodySize, 0);
-  let visibleSince = document.hidden ? null : performance.now();
-  let visibleMs = 0, frames = 0, work = 0, elapsed = 0, samples = 0;
-  let driver, gl, ext, query, measuring, sampledFrame;
+  const perf = performance, doc = document;
+  const round = x => Math.round(x * 100) / 100;
+  const average = (sum, n, empty = null) => n ? round(sum / n) : empty;
+  let bytes = 0; // Exclude cache hits and the worker reusing a preload.
+  for (const kind of ['navigation', 'resource'])
+    for (const entry of perf.getEntriesByType(kind))
+      if (entry.startTime <= ready && entry.transferSize !== 0) bytes += entry.encodedBodySize;
+
+  let since = doc.hidden ? null : perf.now(), visibleMs = 0;
+  let frames = 0, work = 0, elapsed = 0, samples = 0, peak = 0;
+  let driver, gl, ext, query, sampled;
   const recent = [];
-  let peak = 0;
   function heap() {
-    const used = performance.memory?.usedJSHeapSize;
+    const used = perf.memory?.usedJSHeapSize;
     if (used == null) return 'Unavailable';
     peak = Math.max(peak, used);
     return round(used / 1048576);
   }
   const initial = heap();
   const timer = setInterval(() => {
-    if (!document.hidden) heap();
+    if (!doc.hidden) heap();
   }, 1000);
 
-  function discardQuery() {
-    if (query && !gl.isContextLost()) gl.deleteQuery(query);
-    query = sampledFrame = null;
-  }
   // Never wait for the GPU. Attribute delayed results to the measured frame.
-  function collect() {
+  const live = () => !driver.lost && !gl.isContextLost();
+  function collect(discard) {
     if (!query) return;
-    if (!gl.isContextLost() && !gl.getParameter(ext.GPU_DISJOINT_EXT)) {
+    if (!discard && live() && !gl.getParameter(ext.GPU_DISJOINT_EXT)) {
       if (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) return;
-      sampledFrame.gpu = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
-      elapsed += sampledFrame.gpu;
+      sampled.gpu = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
+      elapsed += sampled.gpu;
       samples++;
     }
-    discardQuery();
+    if (live()) gl.deleteQuery(query);
+    query = sampled = null;
   }
   function visibility() {
-    const now = performance.now();
-    if (visibleSince !== null) visibleMs += now - visibleSince;
-    visibleSince = document.hidden ? null : now;
+    const now = perf.now();
+    if (since !== null) visibleMs += now - since;
+    since = doc.hidden ? null : now;
     recent.length = 0;
   }
-  document.addEventListener('visibilitychange', visibility);
+  doc.addEventListener('visibilitychange', visibility);
+  // Reuse an expired frame unless it still owns the GPU timer.
   function trim(now) {
-    while (recent.length && recent[0].at <= now - 1000) recent.shift();
+    let spare;
+    while (recent[0]?.at <= now - 1000) spare = recent.shift();
+    if (spare !== sampled) return spare;
   }
   function report(total) {
     collect();
-    const now = performance.now();
-    const active = visibleSince === null ? 0 : now - visibleSince;
+    const now = perf.now(), active = since === null ? 0 : now - since;
     const span = total ? visibleMs + active : Math.min(active, 1000);
     let count = frames, cpu = work, gpu = elapsed, n = samples;
     if (!total) {
@@ -64,21 +67,20 @@ export function diagnostics(canvas, ready) {
         }
       }
     }
-    const current = heap();
     return {
       'Visible time (s)': round(span / 1000),
-      'Game FPS': span ? round((1000 * count) / span) : 0,
-      'CPU callback (ms/frame)': count ? round(cpu / count) : null,
-      'CPU callback (% wall time)': span ? round((100 * cpu) / span) : 0,
-      'GPU (ms/frame)': n ? round(gpu / n) : ext ? null : 'Unavailable',
+      'Game FPS': average(1000 * count, span, 0),
+      'CPU callback (ms/frame)': average(cpu, count),
+      'CPU callback (% wall time)': average(100 * cpu, span, 0),
+      'GPU (ms/frame)': average(gpu, n, ext ? null : 'Unavailable'),
       'GPU samples': n,
-      'JS heap (MiB, approx.)': current,
+      'JS heap (MiB, approx.)': heap(),
       ...(total && typeof initial === 'number' && {
         'Initial heap (MiB)': initial,
         'Sampled peak heap (MiB)': round(peak / 1048576),
       }),
       'Ready (ms)': round(ready),
-      'Startup resources (KiB)': round(bytes / 1024),
+      'Startup transfer (KiB)': round(bytes / 1024),
       'Canvas (px)': canvas.width + ' × ' + canvas.height,
     };
   }
@@ -87,14 +89,14 @@ export function diagnostics(canvas, ready) {
     snapshot: () => report(false),
     stop() {
       clearInterval(timer);
-      document.removeEventListener('visibilitychange', visibility);
+      doc.removeEventListener('visibilitychange', visibility);
       const summary = report(true);
-      discardQuery();
+      collect(true);
       return summary;
     },
     begin(renderer) {
       if (driver !== renderer) {
-        discardQuery();
+        collect(true);
         driver = renderer;
         gl = renderer.getContext();
         ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
@@ -104,20 +106,18 @@ export function diagnostics(canvas, ready) {
       if (query) return;
       gl.getParameter(ext.GPU_DISJOINT_EXT);
       query = gl.createQuery();
-      if (query) {
-        gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
-        measuring = true;
-      }
+      if (query) gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
     },
     end(now) {
-      if (measuring) gl.endQuery(ext.TIME_ELAPSED_EXT);
-      const at = performance.now();
-      const frame = { at, work: at - now };
-      if (measuring) sampledFrame = frame;
-      measuring = false;
+      if (query && !sampled) gl.endQuery(ext.TIME_ELAPSED_EXT);
+      const at = perf.now();
+      const frame = trim(at) || {};
+      frame.at = at;
+      frame.work = at - now;
+      frame.gpu = null;
+      if (query) sampled ??= frame;
       frames++;
       work += frame.work;
-      trim(at);
       recent.push(frame);
     },
   };

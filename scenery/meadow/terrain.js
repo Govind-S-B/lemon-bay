@@ -1,5 +1,6 @@
-import * as T from 'three';
-import { clamp, random } from '../core.js';
+import * as T from '../../vendor/three.module.js';
+import { random, strokes } from '../core.js';
+import { fieldData, finishField, span, side } from './field.js';
 import { raster } from '../raster.js';
 
 // Small painted tufts between the geometry blades. Shadows and the bright
@@ -7,32 +8,45 @@ import { raster } from '../raster.js';
 export function undergrowth(renderer) {
   const dots = [],
     r = random(2194);
+  let count = 0;
   for (let i = 0; i < 2600; i++) {
-    const x = r(0, 512),
-      y = r(0, 512);
+    const x = r(0, 512), y = r(0, 512);
+    const tuft = [x, y];
     for (let j = -1; j <= 1; j++) {
-      const dx = j * r(4, 11) + r(-3, 3),
-        dy = -r(4, 16),
-        w = r(1.4, 3.3),
-        tone = Math.round(r(121, 251));
-      for (let u = x - 512; u <= 527; u += 512)
-        if (u >= -15) for (let v = y; v <= 532; v += 512) dots.push([u, v, dx, dy, w, tone]);
+      tuft.push(j * r(4, 11) + r(3), -r(4, 16), r(1.4, 3.3), Math.round(r(121, 251)));
     }
+    dots.push(tuft);
+    count += 3 * (x <= 15 || x >= 497 ? 2 : 1) * (y <= 20 ? 2 : 1);
   }
+  // All three strokes share the same depth. Sort the tuft only once,
+  // then duplicate the wrapped strokes at the far edges of the tile.
   dots.sort((a, b) => a[1] - b[1]);
-  const { mark, texture } = raster(renderer, 512, dots.length);
-  for (const [x, y, dx, dy, w, tone] of dots) mark(x, y, dx, dy, w, 0, tone, 1);
-  return texture();
+  const { mark, data } = strokes(count);
+  for (const dy of [0, 512])
+    for (const t of dots) {
+      const y = t[1] + dy;
+      if (y > 532) break;
+      for (let j = 2; j < t.length; j += 4)
+        for (let x = t[0] - 512; x <= 527; x += 512)
+          if (x >= -15) mark(x, y, t[j], t[j + 1], t[j + 2], 0, t[j + 3], 1);
+    }
+  return raster(renderer, 512, data);
 }
 
 // The turf inside the original board keeps the village's tile scale,
 // grain and edge shading. The wild grass takes over in a broken fringe.
-function paint(pal, surface) {
+function paint(pal, surface, tiles) {
+  function sheet(data, w = 256, h = data.length / 1024, format) {
+    const value = new T.DataTexture(data, w, h, format);
+    value.needsUpdate = true;
+    return { value };
+  }
+  pal.uniforms.relief = sheet(tiles.elevations, 673, 673, T.RGFormat);
   const material = pal.paint(
     `
   uniform sampler2D blades;
-  varying vec4 habitat;
-  varying float foot;
+  in float growth;
+  in float foot;
   void main(){
     vec2 p=P.xz;
     vec2 q=.70710678*vec2(p.x-p.y,-p.x-p.y);
@@ -43,9 +57,9 @@ function paint(pal, surface) {
     float edge=max(abs(p.x),abs(p.y));
     float jitter=dot(f,vec4(.07,.091,.093,.12))+g.b*.19;
     float d=edge+jitter;
-    float fine=texture2D(grain,p*.12,-2.1).r-.5;
+    float fine=texture(grain,p*.12,-2.1).r-.5;
     vec2 grassUV=q*.213546;
-    float leaves=texture2D(blades,grassUV,-.761).r-.44;
+    float leaves=texture(blades,grassUV,-.761).r-.44;
     float grainy=fine*.179+dot(f,vec4(.26,.19,.11,.065))+dot(g,vec4(.086,.052,.087,.064));
     float mottling=dot(b,vec4(.041,.06,.115,.106));
     float nap=noise4(grassUV*vec2(.41,.15)).r;
@@ -56,10 +70,9 @@ function paint(pal, surface) {
       vec3 lawn=mix(vec3(.707,.781,.314),vec3(.668,.753,.296),check);
       lawn+=grainy*.378+mottling*.27+g.a*.026+nap*.049+vec3(.055,.032,-.018)*b.b;
       color=lawn-vec3(.067,.05,.014)*smoothstep(17.,22.,edge);
-      if(edge<=15.){gl_FragColor=vec4(color,.57);return;}
+      if(edge<=15.){frag=vec4(color,.57);return;}
     }
     vec3 dust=vec3(.87,.698,.393)+grainy*.49+mottling*.78;
-    float gold=habitat.x, growth=habitat.y, wood=habitat.z, height=habitat.w;
     vec3 meadow=C+grainy*.325+mottling*.622+leaves*.229;
     {
       ${surface}
@@ -81,99 +94,98 @@ function paint(pal, surface) {
     color=mix(color,dust*.88,(1.-smoothstep(.015,.12,abs(d-22.04)))*smoothstep(-.2,.45,g.a+f.b));
     vec3 lit=shade(color,n,.3);
     color=mix(color,lit,smoothstep(15.,20.,edge));
-    gl_FragColor=vec4(color*foot,mix(.57,.207,border));
+    frag=vec4(color*foot,mix(.57,.207,border));
   }`,
-    { blades: pal.blades },
-    'U*=1./1024.; habitat=growthMask; foot=contact;',
+    {
+      blades: pal.blades,
+      pigments: sheet(tiles.palette),
+      slopes: sheet(tiles.slopes),
+      lookup: sheet(tiles.lookup, 673, 673),
+      track: sheet(tiles.paths, 256, 192),
+      stains: sheet(tiles.contacts, 256, tiles.contacts.length / 256, T.RedFormat),
+    },
+    `int n=height.y&65535, id=(texelFetch(lookup,at,0).r&65535)|((height.x&32768)<<1);
+     ivec2 q=ivec2(id&255,id>>8);
+     vec4 tone=texelFetch(pigments,q,0);
+     U.x=at.x<256 && at.y>=224 && at.y<416
+       ? float(texelFetch(track,at-ivec2(0,224),0).r)*(1./1024.) : 10.;
+     C=tone.rgb; growth=tone.a; foot=texelFetch(stains,q,0).r;
+     N=normalize(texelFetch(slopes,ivec2(n&255,n>>8),0).rgb*(1./2048.));`,
+    'uniform sampler2D pigments,slopes,stains; uniform highp isampler2D lookup,track; out float growth; out float foot;\n',
     { defines: { SOFT_GROUND: 1 } },
   );
-  material.vertexShader =
-    'attribute vec4 growthMask; attribute float contact; varying vec4 habitat; varying float foot;\n' +
-    material.vertexShader;
-  // Outside the trail use a constant distance instead of a vertex buffer.
-  material.defaultAttributeValues.uv = [10240, 0];
   return material;
 }
 
-// The 12 × 12 patches share their index buffer and sample the same
-// quarter-cell height grid so their edge normals coincide.
-export function terrain(group, pal, land, surface) {
-  const material = paint(pal, surface);
-  const w = 56, h = 56, stride = 673;
-  const axis = Array.from({ length: stride }, (_, i) => i / 4 - 84);
-  const relief = new Float32Array(stride * stride);
-  for (let j = 0; j < stride; j++)
-    for (let i = 0; i < stride; i++) relief[j * stride + i] = land.ground(axis[i], axis[j]);
-
-  const indices = new Uint16Array(6 * w * h);
-  for (let j = 0, k = 0; j < h; j++)
-    for (let i = 0; i < w; i++) {
-      const a = j * (w + 1) + i,
-        b = a + w + 1;
-      indices[k++] = a;
-      indices[k++] = b;
-      indices[k++] = a + 1;
-      indices[k++] = b;
-      indices[k++] = b + 1;
-      indices[k++] = a + 1;
+// Rotated grid in quarter cells. A projected row alternates the two
+// original face windings, with one shared vertex at the diamond boundary.
+export function terrain(group, pal, land, surface, prepared = finishField(fieldData(land))) {
+  const material = paint(pal, surface, prepared);
+  const g = new T.BufferGeometry();
+  const n = span / 2 + 1;
+  const points = new Int16Array(2 * n * (span + 1));
+  const indices = new Uint16Array(3 * span * span);
+  const at = (u, v) => v * n + ((u + (v & 1)) >> 1);
+  for (let v = 0, k = 0; v <= span; v++) {
+    for (let u = -(v & 1); u <= span; u += 2) {
+      const i = 2 * at(u, v);
+      points[i] = (v + u) / 2;
+      points[i + 1] = (v - u) / 2;
     }
-  const grid = new T.BufferAttribute(indices, 1);
-  function patch(i0, j0) {
-    const count = (w + 1) * (h + 1);
-    const x0 = axis[i0],
-      z0 = axis[j0];
-    const pos = new Int16Array(count * 3),
-      normals = new Int8Array(count * 3),
-      colors = new Uint8Array(count * 3),
-      habitat = new Uint8Array(count * 4),
-      contacts = new Uint8Array(count);
-    let paths;
-    for (let j = j0, k = 0; j <= j0 + h; j++) {
-      const a = Math.max(j - 1, 0),
-        b = Math.min(j + 1, stride - 1),
-        z = axis[j];
-      for (let i = i0; i <= i0 + w; i++, k++) {
-        const x = axis[i],
-          y = relief[j * stride + i],
-          l = Math.max(i - 1, 0),
-          r = Math.min(i + 1, stride - 1);
-        const dx = (relief[j * stride + l] - relief[j * stride + r]) / (axis[r] - axis[l]);
-        const dz = (relief[a * stride + i] - relief[b * stride + i]) / (axis[b] - axis[a]);
-        const unit = 127 / Math.sqrt(1 + dx * dx + dz * dz);
-        const track = land.path(x, z);
-        const f = land.field(x, z, track);
-        pos[3 * k] = (x - x0) * 2048;
-        pos[3 * k + 1] = Math.round(y * 2048);
-        pos[3 * k + 2] = (z - z0) * 2048;
-        normals[3 * k] = Math.round(dx * unit);
-        normals[3 * k + 1] = Math.round(unit);
-        normals[3 * k + 2] = Math.round(dz * unit);
-        for (let c = 0; c < 3; c++) colors[3 * k + c] = Math.round(255 * clamp(f.tone[c]));
-        habitat[4 * k] = Math.round(255 * f.gold);
-        habitat[4 * k + 1] = Math.round(255 * f.growth);
-        habitat[4 * k + 2] = Math.round(255 * f.wood);
-        habitat[4 * k + 3] = Math.round(255 * f.height);
-        if (track < 10) {
-          paths ??= new Int16Array(count).fill(10240);
-          paths[k] = Math.round(track * 1024);
-        }
-        contacts[k] = Math.round(land.contact(x, z) * 255);
+    if (v === span) break;
+    for (let u = 0; u < span; u++) {
+      if ((u + v) & 1) {
+        indices[k++] = at(u - 1, v);
+        indices[k++] = at(u, v + 1);
+        indices[k++] = at(u + 1, v);
+      } else {
+        indices[k++] = at(u, v);
+        indices[k++] = at(u - 1, v + 1);
+        indices[k++] = at(u + 1, v + 1);
       }
     }
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.BufferAttribute(pos, 3));
-    g.setAttribute('normal', new T.BufferAttribute(normals, 3, true));
-    g.setAttribute('color', new T.BufferAttribute(colors, 3, true));
-    g.setAttribute('growthMask', new T.BufferAttribute(habitat, 4, true));
-    g.setAttribute('contact', new T.BufferAttribute(contacts, 1, true));
-    if (paths) g.setAttribute('uv', new T.BufferAttribute(paths, 1));
-    g.setIndex(grid);
-    const mesh = new T.Mesh(g, material);
-    mesh.position.set(x0, 0, z0);
-    mesh.scale.setScalar(1 / 2048);
-    mesh.name = 'Pasture • turf and folded hills';
-    group.add(mesh);
   }
-  for (let i = 0; i < stride - 1; i += w)
-    for (let j = 0; j < stride - 1; j += h) patch(i, j);
+  g.setAttribute('position', new T.BufferAttribute(points, 2));
+  g.setIndex(new T.BufferAttribute(indices, 1));
+  g.boundingSphere = new T.Sphere(new T.Vector3(0, 6, 0), 120);
+  // The square field covers half the rotated grid plus its boundary.
+  const offsets = new Int16Array(side * (side + 2));
+  const anchor = new T.BufferAttribute(offsets, 2).setUsage(T.DynamicDrawUsage);
+  g.setAttribute('anchor', anchor);
+  const mesh = new T.Mesh(g, material);
+  mesh.name = 'Pasture • turf and folded hills';
+  mesh.frustumCulled = false;
+  group.add(mesh);
+
+  // The static height maps see all diamonds. Subsequent camera strips
+  // need only those crossing the x-z and projected x+z intervals.
+  const limits = prepared.limits;
+  function crop(l, r, bottom, top) {
+    const start = Math.max(0, Math.floor((l + 672) / span));
+    const end = Math.min(side, Math.ceil((r + 673) / span));
+    let k = 0;
+    for (let j = 0; j < side; j++) {
+      const v = j * span;
+      // Even a full signed-short height projects less than 80 steps.
+      if (v + span + 80 < bottom || v > top + 80) continue;
+      for (let i = start; i < end; i++) {
+        const u = i * span - 672, p = (j * side + i) * 2;
+        const low = limits[p], high = limits[p + 1];
+        if (low > high || v + high / 16 < bottom || v + low / 16 > top) continue;
+        offsets[k++] = (v + u) / 2;
+        offsets[k++] = (v - u) / 2;
+      }
+    }
+    mesh.count = k / 2;
+    mesh.visible = k > 0;
+    if (k) anchor.needsUpdate = true;
+  }
+  crop(-672, 672, -80, 1424);
+  return ({ planes: [right, left, bottom, top] }) =>
+    crop(
+      -4 * left.constant / left.normal.x - 0.01,
+      -4 * right.constant / right.normal.x + 0.01,
+      672 - 4 * top.constant / top.normal.x - 0.01,
+      672 - 4 * bottom.constant / bottom.normal.x + 0.01,
+    );
 }

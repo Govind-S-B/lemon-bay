@@ -1,5 +1,5 @@
 import { icon } from './art.js';
-import { escape, compactCash, rateText } from './format.js';
+import { escape, compactCash, htmlList } from './format.js';
 import {
   catalog,
   buildingPerks,
@@ -7,31 +7,25 @@ import {
   comboPreview,
   investment,
   upgradeQuote,
-  siteProduction,
+  cyclePeriod,
+  baseBatch,
   saleAmount,
   saleStats,
 } from './economy.js';
 import { COMBO_RANGE } from './combos.js';
 import { perks } from './perks.js';
 import { levelPrice } from './progression.js';
-import { clockText, bolt } from './rush-ui.js';
+import { clockText, bolt, pinAt } from './rush-ui.js';
 
-const { corporateSponsorship, lunchRush, industrialSupply } = perks;
+const { corporateSponsorship, lunchRush, industrialSupply, lemonadeRow } = perks;
 const range = COMBO_RANGE + ' tiles';
-const glyphs = {
-  speed: 'clock',
-  sale: 'coin',
-  upgrade: 'up',
-  luck: 'sparkle',
-  multiplier: 'sparkle',
-  sponsorship: 'trend',
-};
 const metrics = {
-  speed: 'speed',
-  sale: 'per sale',
-  upgrade: 'upgrade cost',
-  multiplier: 'sales & capacity',
-  sponsorship: 'per sale',
+  speed: ['clock', 'Speed'],
+  sale: ['coin', 'Per sale'],
+  upgrade: ['up', 'Upgrade cost'],
+  luck: ['sparkle', 'Legendary odds'],
+  multiplier: ['sparkle', 'Sales &amp; capacity'],
+  sponsorship: ['trend', 'Per sale'],
 };
 const sponsorStep = 1 + corporateSponsorship.percent / 100;
 function amount({ effect, percent, factor }, types = 0) {
@@ -40,136 +34,143 @@ function amount({ effect, percent, factor }, types = 0) {
   return factor ? factor + '×' : (effect === 'upgrade' ? '−' : '+') + percent + '%';
 }
 const luckDescription = 'New buildings placed nearby are more likely to be Legendary.';
-const effectText = (recipe, types) => recipe.source ? luckDescription : amount(recipe, types) + ' ' + metrics[recipe.effect];
-export function badge(recipe) {
-  const style = recipe.duration
-    ? 'timed'
-    : recipe === corporateSponsorship
-      ? 'sale perk-sponsorship'
-      : recipe.effect;
-  return `<span aria-hidden="true" class="perk perk-${style}">${recipe.duration ? bolt : icon(glyphs[recipe.effect])}</span>`;
+const effectText = (recipe, types) => recipe.source ? luckDescription
+  : amount(recipe, types) + ' ' + metrics[recipe.effect][1].toLowerCase();
+export function badge({ duration, effect }) {
+  const style = duration ? 'timed' : effect === 'sponsorship' ? 'sale perk-sponsorship' : effect;
+  return `<span aria-hidden="true" class="perk perk-${style}">${duration ? bolt : icon(metrics[effect][0])}</span>`;
 }
-const names = (state, ids) => {
-  const others = ids.slice(0, 2).map((key) => escape(state.sites[key].name));
-  const extra = ids.length - others.length;
-  return others.join(' &amp; ') + (extra ? ' + ' + extra + ' more' : '');
-};
+const names = ({ sites }, ids) =>
+  htmlList(ids.slice(0, 2), (key, i) => (i ? ' &amp; ' : '') + escape(sites[key].name)) +
+  (ids.length > 2 ? ' + ' + (ids.length - 2) + ' more' : '');
 const shops = (n) => n + (n === 1 ? ' shop' : ' shops');
 
-function requirement(kind, group) {
-  const { recipe } = group;
-  if (recipe === industrialSupply)
-    return 'Other builds and upgrades within ' + range + ' cost ' + recipe.percent + '% less';
-  if (recipe === corporateSponsorship) return 'Place different shop types within ' + range;
-  if (recipe.kinds.length === 2) {
-    const partner = recipe.kinds.find((k) => k !== kind);
-    return `Needs a ${catalog[partner].title} within ${range}`;
-  }
-  return `${group.partners.length + 1}/3 stands · Place ${2 - group.partners.length} more within ${range}`;
+function coverage({ sponsorTypes, missing }) {
+  return sponsorTypes + '/' + (sponsorTypes + missing.length) + ' types';
 }
+const row = (key, value) => `<div class="inspect-fact"><span>${key}</span><b>${value}</b></div>`;
+const rule = text => `<p>${text}</p>`;
 
-function coverage(group) {
-  return group.sponsorTypes + '/' + (group.sponsorTypes + group.missing.length) + ' types';
-}
-function caption(state, id, group) {
-  const { recipe, owned, active, partners, providers, serves } = group;
-  if (recipe.source) return luckDescription;
+// Screen readers get the same requirements and sources as the inspector,
+// with a short caption in place of the rule and individual fact rows.
+function describe(state, id, group, inspect = false) {
+  const { recipe, owned, partners, providers, serves, active, outgoingOnly } = group;
+  if (recipe.source) return inspect ? rule(luckDescription) : luckDescription;
   if (recipe === corporateSponsorship) {
-    if (!owned) return 'From ' + names(state, partners) + ' · ' + coverage(group);
-    const missing = group.missing.map((k) => catalog[k].title);
-    return coverage(group) + (missing.length ? ' · Missing ' + missing.join(', ') : ' · All types nearby');
+    const types = coverage(group);
+    const missing = owned && group.missing.map(k => catalog[k].title).join(', ');
+    const from = owned ? '' : names(state, partners);
+    if (!inspect) return owned ? types + (missing ? ' · Missing ' + missing : ' · All types nearby')
+      : 'From ' + from + ' · ' + types;
+    return (owned ? '' : row('From', from)) + row('Shop types', types) + (missing ? row('Missing', missing) : '') +
+      rule(owned ? `Each different shop type multiplies sales by ${sponsorStep}×. Shops use their strongest Tower bonus.`
+        : 'Only the strongest Tower bonus applies.');
   }
   if (recipe === industrialSupply) {
-    if (!owned) return 'From ' + names(state, providers);
+    const from = names(state, providers);
     const help = 'Nearby builds and upgrades cost ' + recipe.percent + '% less';
-    return providers.length ? help + ' · Also from ' + names(state, providers) : help;
+    if (!inspect) return owned ? help + (from ? ' · Also from ' + from : '') : 'From ' + from;
+    return (from ? row('From', from) : '') + (owned ? row('Serving', shops(partners.length)) : '') +
+      rule(help + '. Only one supplier counts.');
   }
-  const help = serves?.length ? 'Boosts ' + shops(serves.length) : '';
-  if (!active || group.outgoingOnly)
-    return [help, requirement(state.sites[id].kind, group)].filter(Boolean).join(' · ');
-  const pairs = serves ? group.near : partners;
-  const sources = owned ? pairs : pairs.filter((key) => state.sites[key].perks[recipe.key]);
-  return (owned ? 'With ' : 'From ') + names(state, sources) + (help ? ' · ' + help : '');
+  if (recipe === lemonadeRow) {
+    const count = partners.length + 1;
+    if (inspect) return (active ? row('In this row', names(state, partners)) : row('Stands in range', count + ' of 3')) +
+      rule(`One stand must be within ${range} of two others. Only one needs the perk. A straight line is optional.`);
+    if (!active) return `${count}/3 stands · Place ${3 - count} more within ${range}`;
+  }
+  const needs = !active || outgoingOnly;
+  let facts;
+  if (needs) {
+    const other = recipe.kinds.find(k => k !== state.sites[id].kind);
+    const partner = catalog[other].title;
+    facts = inspect ? row('Needs', partner) : `Needs a ${partner} within ${range}`;
+  } else {
+    const pairs = serves ? group.near : partners;
+    const sources = names(state, owned ? pairs : pairs.filter(k => state.sites[k].perks[recipe.key]));
+    const label = owned ? 'With' : 'From';
+    facts = inspect ? row(label, sources) : label + ' ' + sources;
+  }
+  if (serves?.length) {
+    if (inspect) facts += row('Boosts', names(state, serves));
+    else {
+      const help = 'Boosts ' + shops(serves.length);
+      return needs ? help + ' · ' + facts : facts + ' · ' + help;
+    }
+  }
+  if (!inspect) return facts;
+  if (recipe === lunchRush) return facts + rule('Pizza and Coffee speed each other up. A shop with this perk also speeds up nearby Factories and Towers.');
+  return facts + rule(recipe === perks.morningEdition
+    ? 'Place a Newspaper Stall near a Tower. Both cost less to upgrade.'
+    : 'Pair a Supermarket with a Factory. Both earn more per sale.');
 }
 
-function result(state, id, group, count) {
-  if (group.outgoingOnly) return 'Nearby only';
-  if (!group.active) return 'Inactive';
-  const site = state.sites[id];
-  const base = siteProduction(site);
-  const actual = saleStats(state, id);
-  const link = combos(state).get(id);
-  switch (group.recipe.effect) {
-    case 'speed':
-      return base.period / 1000 + 's → ' + actual.period / 1000 + 's';
-    case 'sale':
-    case 'sponsorship': {
-      const without =
-        group.recipe === corporateSponsorship ? { sale: link.sale } : { sponsorTypes: link.sponsorTypes };
-      return compactCash(saleAmount(base.batch, without)) + ' → ' + compactCash(actual.batch);
-    }
-    case 'upgrade': {
-      const { cost, levels } = upgradeQuote(state, id, count);
-      if (!levels) return 'Vault limit';
-      const full = investment(site.kind, site.level, levels, link.upgrade - group.recipe.percent).cost;
-      return count ? 'Save ' + compactCash(full - cost) : compactCash(full) + ' → ' + compactCash(cost);
-    }
-    case 'luck':
-      return 'Permanent';
+export const priceChange = (a, b) => compactCash(a) + ' → ' + compactCash(b);
+function result(state, id, { recipe, active, outgoingOnly }, count, quote) {
+  if (outgoingOnly) return 'Nearby only';
+  if (!active) return 'Inactive';
+  if (recipe.source) return 'Permanent';
+  const site = state.sites[id], link = combos(state).get(id);
+  if (recipe.effect === 'upgrade') {
+    const { cost, levels } = quote ?? upgradeQuote(state, id, count);
+    if (!levels) return 'Vault limit';
+    const full = investment(site.kind, site.level, levels, link.upgrade - recipe.percent).cost;
+    return count ? 'Save ' + compactCash(full - cost) : priceChange(full, cost);
   }
+  const actual = saleStats(state, id);
+  if (recipe.effect === 'speed') return cyclePeriod(site) / 1000 + 's → ' + actual.period / 1000 + 's';
+  const without = recipe === corporateSponsorship ? { sale: link.sale } : { sponsorTypes: link.sponsorTypes };
+  return priceChange(saleAmount(baseBatch(site), without), actual.batch);
 }
 
 // One comparison feeds both the map and the expanded receipt. The rate is
 // separate because a full till stops income without cancelling the perk.
-export function impactFacts(site, old, next) {
-  const facts = [];
+const neutral = { speed: 1, sale: 0, sponsorTypes: 0, upgrade: 0 };
+export function impactFacts(site, old = neutral, next, write, showPrice = true) {
   function compare(title, a, b, format, lower = false) {
-    const from = format(a), to = format(b);
     const tone = a === b ? '' : (lower ? b < a : b > a) ? 'gain' : 'loss';
-    facts.push({ title, from, to, tone });
+    write(title, format(a), format(b), tone);
   }
   if (old.speed !== next.speed) {
-    const { period } = siteProduction(site);
+    const period = cyclePeriod(site);
     compare('Time per sale', period / old.speed, period / next.speed, ms => ms / 1000 + 's', true);
   }
   if (old.sale !== next.sale || old.sponsorTypes !== next.sponsorTypes) {
-    const { batch } = siteProduction(site);
+    const batch = baseBatch(site);
     compare('Per sale', saleAmount(batch, old), saleAmount(batch, next), compactCash);
   }
   if (old.upgrade !== next.upgrade) {
     const price = pct => levelPrice(catalog[site.kind], site.level + 1, pct);
     compare('Discount', old.upgrade, next.upgrade, pct => pct + '%');
-    compare('Next upgrade', price(old.upgrade), price(next.upgrade), compactCash, true);
+    if (showPrice) compare('Next upgrade', price(old.upgrade), price(next.upgrade), compactCash, true);
   }
-  return facts;
 }
 
-export function placementLabels(state, preview) {
+export function placementLabels(state, preview, tags = new Map()) {
   const { combo: link, id } = preview;
-  const tags = new Map();
-  function add(key, text, tone = '') {
-    if (!tags.has(key)) tags.set(key, []);
-    tags.get(key).push({ text, tone });
+  function add(key, text, tone = 'gain') {
+    const facts = tags.get(key), fact = { text, tone };
+    if (facts) facts.push(fact);
+    else tags.set(key, [fact]);
   }
   for (const key of new Set([...link.gained, ...link.lost])) {
     const site = state.sites[key], next = link.after.get(key);
     if (!site) {
-      if (next.speed > 1 && key !== 'press') add(key, '+' + Math.round(100 * (next.speed - 1)) + '% speed', 'gain');
-      if (next.sponsorTypes) add(key, amount(corporateSponsorship, next.sponsorTypes) + ' per sale', 'gain');
-      if (next.sale) add(key, '+' + next.sale + '% per sale', 'gain');
-      if (next.upgrade && next.upgrade !== link.construction) add(key, 'Upgrades −' + next.upgrade + '%', 'gain');
+      if (next.speed > 1 && key !== 'press') add(key, '+' + Math.round(100 * (next.speed - 1)) + '% speed');
+      if (next.sponsorTypes) add(key, amount(corporateSponsorship, next.sponsorTypes) + ' per sale');
+      if (next.sale) add(key, '+' + next.sale + '% per sale');
+      if (next.upgrade && next.upgrade !== link.construction) add(key, 'Upgrades −' + next.upgrade + '%');
       continue;
     }
-    for (const { title, from, to, tone } of impactFacts(site, link.before.get(key), next)) {
-      if (title === 'Next upgrade') continue;
-      if (title === 'Discount') add(key, 'Upgrade discount ' + from + ' → ' + to, tone);
-      else if (title === 'Time per sale') add(key, from + ' → ' + to, tone);
-      else add(key, from === to ? 'Same sale price' : 'Per sale ' + from + ' → ' + to, tone);
-    }
+    impactFacts(site, link.before.get(key), next, (title, from, to, tone) => {
+      const change = from + ' → ' + to;
+      if (title === 'Discount') add(key, 'Upgrade discount ' + change, tone);
+      else if (title === 'Time per sale') add(key, change, tone);
+      else add(key, from === to ? 'Same sale price' : 'Per sale ' + change, tone);
+    }, false);
   }
-  if (!link.newBuild) return tags;
-  if (link.construction && link.offer && link.baseOffer.price !== link.offer.price)
-    add(id, 'Build ' + compactCash(link.baseOffer.price) + ' → ' + compactCash(link.offer.price), 'gain');
+  if (link.newBuild && link.construction && link.offer && link.baseOffer.price !== link.offer.price)
+    add(id, 'Build ' + priceChange(link.baseOffer.price, link.offer.price));
   return tags;
 }
 
@@ -177,7 +178,7 @@ export function placementLabels(state, preview) {
 // as production, even when a full till masks the income change.
 export function rowHint(preview) {
   if (preview.kind !== 'press' || !preview.combo || preview.inspect) return '';
-  const change = preview.combo.changes.find((c) => c.recipe === perks.lemonadeRow);
+  const change = preview.combo.changes.find((c) => c.recipe === lemonadeRow);
   if (change?.gained.includes(preview.id)) return `Lemonade Row · ${change.recipe.percent}% faster`;
   if (change?.lost.includes(preview.id)) return 'Lemonade Row lost';
   return '';
@@ -186,7 +187,7 @@ export function rowHint(preview) {
 function perkStatus(group) {
   const { recipe, active, owned, outgoingOnly } = group;
   if (recipe === corporateSponsorship) return coverage(group);
-  if (recipe === perks.lemonadeRow && !active) return `${group.partners.length + 1} of 3 stands`;
+  if (recipe === lemonadeRow && !active) return `${group.partners.length + 1} of 3 stands`;
   if (recipe.source) return 'New paid builds';
   if (outgoingOnly) return 'Helps nearby shops';
   if (!active) return 'Inactive';
@@ -194,138 +195,77 @@ function perkStatus(group) {
   return 'From a nearby shop';
 }
 
-export function perkSection(state, id, count) {
-  const cards = buildingPerks(state, id).map((group) => {
+export function perkSection(state, id, count, quote) {
+  const cards = htmlList(buildingPerks(state, id), group => {
     const { recipe, until, index, sponsorTypes } = group;
     const fixed = !!recipe.factor;
     const tag = fixed ? 'div' : 'button';
     const action = fixed ? '' : `data-do="inspect" data-id="${id}" data-n="${index}"`;
     const status = until ? `<time data-rush-time>${clockText(until - state.time)}</time>`
       : fixed ? 'Permanent' : perkStatus(group);
-    const metric = recipe.effect === 'upgrade' ? 'Upgrade cost'
-      : recipe.effect === 'luck' ? 'Legendary odds'
-      : fixed ? 'Sales &amp; capacity' : recipe.effect === 'speed' ? 'Speed' : 'Per sale';
-    const detail = fixed ? '' : `<span class="sr">Inspect perk. ${caption(state, id, group)}. ${result(state, id, group, count)}</span>`;
+    const detail = fixed ? '' : `<span class="sr">Inspect perk. ${describe(state, id, group)}. ${result(state, id, group, count, quote)}</span>`;
     return `<${tag} class="combo-card${fixed || group.active ? ' linked' : ''}${fixed ? ' multiplier' : ''}${until ? ' timed' : ''}" ${action}>
       ${badge(recipe)}<span><b>${recipe.name}</b><small>${status}</small></span>
-      <span><b>${amount(recipe, sponsorTypes)}</b><small>${metric}</small></span>
+      <span><b>${amount(recipe, sponsorTypes)}</b><small>${metrics[recipe.effect][1]}</small></span>
       ${fixed ? '' : icon('focus')}${detail}</${tag}>`;
   });
   return `<section class="perks" aria-label="Perks"><h3>Perks</h3>
-    ${cards.join('') || '<small>No perks yet.</small>'}</section>`;
-}
-
-function inspectionFacts(state, id, group) {
-  const { recipe, owned, partners, providers, serves, active, outgoingOnly } = group;
-  const kind = state.sites[id].kind;
-  const row = (key, value) => `<div class="inspect-fact"><span>${key}</span><b>${value}</b></div>`;
-  const rule = (text) => `<p>${text}</p>`;
-  if (recipe.source) return rule(luckDescription);
-  if (recipe === corporateSponsorship) {
-    if (!owned)
-      return row('From', names(state, partners)) + row('Shop types', coverage(group)) +
-        rule('Only the strongest Tower bonus applies.');
-    const missing = group.missing.map((key) => catalog[key].title);
-    return row('Shop types', coverage(group)) +
-      (missing.length ? row('Missing', missing.join(', ')) : '') +
-      rule(`Each different shop type multiplies sales by ${sponsorStep}×. Shops use their strongest Tower bonus.`);
-  }
-  if (recipe === industrialSupply) {
-    return (providers.length ? row('From', names(state, providers)) : '') +
-      (owned ? row('Serving', shops(partners.length)) : '') +
-      rule(`Nearby builds and upgrades cost ${recipe.percent}% less. Only one supplier counts.`);
-  }
-  let facts = '';
-  if (!active || outgoingOnly) {
-    if (recipe.kinds.length === 2) facts = row('Needs', catalog[recipe.kinds.find((key) => key !== kind)].title);
-    else facts = row('Stands', (partners.length + 1) + '/3');
-  } else {
-    const sources = serves ? group.near : partners;
-    facts = row(owned ? 'With' : 'From', names(state, owned ? sources : sources.filter((key) => state.sites[key].perks[recipe.key])));
-  }
-  if (recipe === lunchRush) {
-    if (serves?.length) facts += row('Boosts', names(state, serves));
-    return facts + rule('Pizza and Coffee speed each other up. A shop with this perk also speeds up nearby Factories and Towers.');
-  }
-  if (recipe === perks.lemonadeRow) {
-    const status = active ? row('In this row', names(state, partners)) : row('Stands in range', (partners.length + 1) + ' of 3');
-    return status + rule('One stand must be within 5 tiles of two others. Only one needs the perk. A straight line is optional.');
-  }
-  return facts + rule(recipe === perks.morningEdition
-    ? 'Place a Newspaper Stall near a Tower. Both cost less to upgrade.'
-    : 'Pair a Supermarket with a Factory. Both earn more per sale.');
+    ${cards || '<small>No perks yet.</small>'}</section>`;
 }
 
 export function inspectionMarkup(state, preview) {
   const { id, group, combo } = preview;
-  const choices = combo.groups
-    .map((item, i) =>
-      !item.owned && !item.active
-        ? ''
-        : `<button data-do="inspect" data-id="${id}" data-n="${i}" aria-pressed="${item === group}" class="${item.active ? 'linked' : 'inactive'}">${badge(item.recipe)}${item.recipe.name}</button>`,
-    )
-    .join('');
+  const choices = htmlList(combo.groups, (item, i) => !item.owned && !item.active ? ''
+    : `<button data-do="inspect" data-id="${id}" data-n="${i}" aria-pressed="${item === group}" class="${item.active ? 'linked' : 'inactive'}">${badge(item.recipe)}${item.recipe.name}</button>`);
   const { recipe } = group;
   const effect = recipe.source ? '' : `<div class="inspect-effect"><b>${effectText(recipe, group.sponsorTypes)}</b><strong>${result(state, id, group)}</strong></div>`;
   return `<div class="inspect-title"><b>${escape(state.sites[id].name)}</b><span>${range}</span>
     <button class="tool" data-do="cancel" aria-label="Close inspection">${icon('x')}</button></div>
     <div class="inspect-choices">${choices}</div>
     <div role="status">${effect}
-    ${inspectionFacts(state, id, group)}</div>`;
+    ${describe(state, id, group, true)}</div>`;
+}
+
+export function perkNames(state, id, discovery = false) {
+  return buildingPerks(state, id).map(({ recipe, owned, active, sponsorTypes, outgoingOnly }) => {
+    const { name, factor, source } = recipe;
+    if (factor) return name + ' ' + factor + '×';
+    if (discovery && !owned) return name + ' (shared)';
+    if (!active) return name + ' (inactive)';
+    return source || discovery ? name : name + ' ' + amount(recipe, sponsorTypes) + (outgoingOnly ? ' nearby' : '');
+  }).join(' · ');
 }
 
 export function holdingCombo(state, id) {
-  const groups = buildingPerks(state, id);
-  return groups.length
-    ? `<strong class="holding-combo"> · ${groups
-        .map(
-          ({ recipe, active, sponsorTypes, outgoingOnly }) =>
-            recipe.name +
-            (recipe.source ? '' : active ? ' ' + amount(recipe, sponsorTypes) + (outgoingOnly ? ' nearby' : '') : ' (inactive)'),
-        )
-        .join(' · ')}</strong>`
-    : '';
+  const names = perkNames(state, id);
+  return names ? `<strong class="holding-combo"> · ${names}</strong>` : '';
 }
 
 export function comboLoss(state, id) {
   const losses = new Map();
   function warn(recipe, message) {
-    losses.set(recipe, [losses.get(recipe), message].filter(Boolean).join(' '));
+    const prior = losses.get(recipe);
+    losses.set(recipe, prior ? prior + ' ' + message : message);
   }
   for (const { recipe, owned, until } of buildingPerks(state, id)) {
     if (!owned) continue;
     if (recipe.factor) {
-      warn(
-        recipe,
-        until
-          ? 'The remaining ' + amount(recipe) + ' boost will end.'
-          : 'The ' + amount(recipe) + ' legendary bonus will be lost forever.',
-      );
+      warn(recipe, until ? 'The remaining ' + amount(recipe) + ' boost will end.'
+        : 'The ' + amount(recipe) + ' legendary bonus will be lost forever.');
     } else if (recipe === industrialSupply) {
       warn(recipe, 'This shop will stop discounting nearby builds and upgrades.');
-    } else if (recipe.odds) {
-      warn(recipe, 'You’ll lose this shop’s ' + effectText(recipe) + ' perk.');
-    }
-    if (recipe.source)
-      warn(
-        recipe,
-        'New buildings nearby will lose their extra chance of becoming Legendary. Existing shops keep their multipliers.',
-      );
+    } else if (recipe.source) {
+      warn(recipe, 'New buildings nearby will lose their extra chance of becoming Legendary. Existing shops keep their multipliers.');
+    } else if (recipe.odds) warn(recipe, 'You’ll lose this shop’s ' + effectText(recipe) + ' perk.');
   }
   const preview = comboPreview(state, id);
   for (const { recipe, lost } of preview.changes) {
     if (!lost.length) continue;
     if (recipe === corporateSponsorship) {
-      const changes = lost
-        .slice(0, 2)
-        .map(
-          (k) =>
-            escape(state.sites[k].name) +
-            ' ' +
-            amount(recipe, combos(state).get(k).sponsorTypes) +
-            ' → ' +
-            amount(recipe, preview.after.get(k).sponsorTypes),
-        );
+      const changes = lost.slice(0, 2).map(k => {
+        const multiplier = links => amount(recipe, links.get(k).sponsorTypes);
+        return `${escape(state.sites[k].name)} ${multiplier(preview.before)} → ${multiplier(preview.after)}`;
+      });
       if (lost.length > 2) changes.push(shops(lost.length - 2) + ' also earn less');
       warn(recipe, changes.join(' · '));
       continue;
@@ -335,84 +275,38 @@ export function comboLoss(state, id) {
     warn(recipe, `${names(state, lost)} will lose the ${effect}.`);
   }
   if (!losses.size) return '';
-  const lines = Array.from(
-    losses,
-    ([recipe, message]) =>
-      `<p class="combo-loss">${badge(recipe)}<span><b>${recipe.name}</b>${message}</span></p>`,
-  );
-  return `${lines.join('')}<button class="keep-perk" data-do="move" data-id="${id}">${icon('move')}Move instead</button>`;
-}
-
-function villageChange({ rateDelta, newBuild, free }) {
-  if (rateDelta == null) return '';
-  if (!rateDelta) return 'No income change';
-  const absolute = rateDelta < 0 ? -rateDelta : rateDelta;
-  const display = rateText(absolute);
-  const rate = display.length > 25 ? compactCash(absolute) + '/s' : display;
-  return 'Village ' + (rateDelta < 0 ? '−' : '+') + rate + (newBuild && !free ? ' before rolls' : '');
-}
-
-// Count affected shops once, even if moving one building changes several
-// perks. The matching roof pins identify exactly which shops are affected.
-function impact(link, includeSingle = false) {
-  const effects = [];
-  if (link.gained.length > 1 || (includeSingle && link.gained.length))
-    effects.push('Stronger bonuses for ' + shops(link.gained.length));
-  if (link.lost.length) effects.push('Weaker bonuses for ' + shops(link.lost.length));
-  return effects;
-}
-
-export function comboNotice(link) {
-  if (!link) return '';
-  const notices = [];
-  if (!link.newBuild && link.rateDelta) notices.push(villageChange(link));
-  if (link.changes.length > 1) notices.push(...impact(link, true));
-  else if (link.changes.length) {
-    const { recipe, gained, lost } = link.changes[0];
-    notices.push(recipe.name);
-    if (gained.length)
-      notices.push(
-        (recipe === corporateSponsorship ? 'Stronger' : effectText(recipe)) + ' for ' + shops(gained.length),
-      );
-    if (lost.length) notices.push('Reduced for ' + shops(lost.length));
-  }
-  return notices.join(' · ');
+  const lines = htmlList(losses, ([recipe, message]) =>
+    `<p class="combo-loss">${badge(recipe)}<span><b>${recipe.name}</b>${message}</span></p>`);
+  return `${lines}<button class="keep-perk" data-do="move" data-id="${id}">${icon('move')}Move instead</button>`;
 }
 
 // Only the selected perk and its partners appear during inspection.
 export function comboPins(container, state) {
-  const pins = new Map();
+  const pins = [];
   return {
     update({ id: selected, group }) {
-      const next = new Map([[selected, 'inspected']]);
-      for (const id of group.partners) next.set(id, group.active ? 'active' : 'near');
-      for (const [id, pin] of pins) {
-        if (next.has(id)) continue;
-        pin.remove();
-        pins.delete(id);
-      }
-      for (const [id, marker] of next) {
-        let pin = pins.get(id);
-        if (!pin) {
-          pin = document.createElement('button');
-          pin.dataset.id = id;
+      const { recipe, partners, active, sponsorTypes, outgoingOnly } = group;
+      const effect = effectText(recipe, sponsorTypes) + (outgoingOnly ? ' nearby' : '');
+      const glyph = badge(recipe);
+      while (pins.length > partners.length + 1) pins.pop().remove();
+      for (const [i, id] of [selected, ...partners].entries()) {
+        const pin = pins[i] ?? document.createElement('button');
+        pin.dataset.id = id;
+        pin.className = !i ? 'inspected' : active ? 'active' : 'near';
+        pin.setAttribute('aria-label', `Inspect ${state.sites[id].name} · ${recipe.name} ${effect}`);
+        pin.innerHTML = i && !active ? '2/3' : glyph;
+        if (!pins[i]) {
           pin.disabled = true;
-          pins.set(id, pin);
+          pins.push(pin);
           container.append(pin);
         }
-        pin.className = marker;
-        const { recipe, sponsorTypes, outgoingOnly } = group;
-        const effect = effectText(recipe, sponsorTypes) + (outgoingOnly ? ' nearby' : '');
-        pin.setAttribute('aria-label', `Inspect ${state.sites[id].name} · ${recipe.name} ${effect}`);
-        const markup = marker === 'near' ? '2/3' : badge(recipe);
-        if (pin.innerHTML !== markup) pin.innerHTML = markup;
       }
     },
     position(project, zoom) {
-      const scale = Math.min(1, innerHeight / (zoom * 44));
-      for (const [id, pin] of pins) {
-        const [x, y] = project(id);
-        pin.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-100%) scale(${Math.max(scale, 0.55)})`;
+      const scale = Math.max(0.55, Math.min(1, innerHeight / (zoom * 44)));
+      for (const pin of pins) {
+        const [x, y] = project(pin.dataset.id);
+        pinAt(pin, x, y, scale);
       }
     },
   };

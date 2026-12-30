@@ -1,7 +1,9 @@
+import { ground, arrivalPaint } from './field.js';
 import { WebGLRenderer } from './engine.js';
-import * as THREE from 'three';
+import * as T from './vendor/three.module.js';
 import { sceneRenderer } from './scenery/render.js';
 import { buildGlade } from './scenery/glade.js';
+import { pitch } from './scenery/settings.js';
 import { shot, views } from './scenery/meadow/camera.js';
 
 import { portraitCanvas } from './game/portraits.js';
@@ -9,15 +11,13 @@ import { isWalker, localTrips } from './game/residents.js';
 import { buildTown, PREVIEW_LIFT } from './game/town.js';
 import { roofHeight, roofAnchor } from './game/sight.js';
 import { company } from './game/company.js';
-import { developerSaves, libraryDialog, playback } from './game/library.js';
+import { developerSaves } from './game/library.js';
 import { visitWait } from './game/rush.js';
 import {
   catalog,
-  businesses,
   tillFull,
   timeToSale,
   comboPreview,
-  placementQuote,
   combos,
   starterLot,
   townLot,
@@ -32,17 +32,22 @@ import { placementLayer } from './game/placement.js';
 
 const OUTER_SIZE = 160;
 const NEAR_SIZE = 1.28;
-const root = document.querySelector('#scene-root');
-const arrival = document.querySelector('#arrival');
+const [root, hud, arrival] = ['#scene-root', '#hud', '#arrival'].map(s => document.querySelector(s));
 
-// Show the lemon while the forest is generated and both sets of shadows bake.
-await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-const business = await company();
-let state = business.state, film, library;
-function openVillages() {
-  if (film) endFilm();
+const loading = Promise.all([company(), arrivalPaint]);
+const management = () => import('./game/management.js');
+function refreshVillage() {
+  focusView('town');
+  wake();
+}
+function leaveVillage() {
+  endFilm();
   cancel(false);
   ui.close();
+}
+async function openVillages() {
+  const { libraryDialog } = await management();
+  leaveVillage();
   stop();
   library ??= libraryDialog({ ...commands, rows: business.saves.list }, business.canSave());
   return library.show();
@@ -53,46 +58,41 @@ function endFilm() {
   film = null;
   state = business.state;
   business.visibility(!document.hidden);
-  document.querySelector('#hud').hidden = false;
+  hud.hidden = false;
   clearGesture();
-  focusView('town');
-  wake();
+  refreshVillage();
 }
 async function playRecording(id, { vault = 1, index } = {}) {
-  const movie = await business.saves.replay(id);
+  const [movie, { playback }] = await Promise.all([business.saves.replay(id), management()]);
   if (!Number.isSafeInteger(vault) || vault < 1) throw Error('Choose a positive Vault level');
   if (index !== undefined) {
     if (vault > 1) throw Error('Choose an action index or a Vault level');
     movie.step(index);
   } else if (vault > 1) {
-    const gate = movie.events.filter((e) => e.action === 'upgrade-vault')[vault - 2];
+    const gate = movie.gate(vault);
     if (!gate) throw Error('That Vault level has not been reached yet');
     movie.step(gate.index);
   }
-  endFilm();
-  cancel(false);
-  ui.close();
+  leaveVillage();
   library?.close();
   business.visibility(false);
   selectedCell.visible = false;
-  document.querySelector('#hud').hidden = true;
+  hud.hidden = true;
   film = playback(movie, endFilm);
   state = film.state;
-  focusView('town');
-  wake();
+  refreshVillage();
 }
 
 const canvas = portraitCanvas();
+const onCanvas = canvas.addEventListener.bind(canvas);
+const onWindow = window.addEventListener.bind(window);
 function graphics() {
-  const driver = new WebGLRenderer({
+  return new WebGLRenderer({
     canvas,
-    antialias: false,
     depth: false,
     alpha: true,
     powerPreference: 'high-performance',
   });
-  driver.recover = recover;
-  return driver;
 }
 let renderer;
 try {
@@ -103,107 +103,91 @@ try {
   throw error;
 }
 root.appendChild(canvas);
+const [business] = await loading;
+let state = business.state, film, library;
 
-const pitch = THREE.MathUtils.degToRad(48.6);
-const yaw = THREE.MathUtils.degToRad(45);
-const scaleY = Math.sin(pitch) * Math.SQRT1_2;
+const yaw = Math.PI / 4;
+const sine = Math.sin(pitch), cosine = Math.cos(pitch);
+const scaleY = sine * Math.SQRT1_2;
 const safeHalfPlane = OUTER_SIZE / 2 - 0.25;
 const cameraDistance = 130;
-let orthoSize = 31.35;
-const camera = new THREE.OrthographicCamera(-32, 32, 24, -24, 0.1, 260);
-const horizontalDistance = cameraDistance * Math.cos(pitch);
-camera.position.set(
-  horizontalDistance * Math.cos(yaw),
-  cameraDistance * Math.sin(pitch),
-  horizontalDistance * Math.sin(yaw),
-);
+let halfHeight = 31.35;
+const camera = new T.OrthographicCamera(-32, 32, 24, -24, 0.1, 260);
+const horizontal = cameraDistance * cosine;
+camera.position.set(horizontal * Math.cos(yaw), cameraDistance * sine, horizontal * Math.sin(yaw));
 
-const target = new THREE.Vector3();
-const cameraTargetOffset = camera.position.clone().sub(target);
+const target = new T.Vector3();
+const cameraTargetOffset = camera.position.clone();
 
-let viewVersion = 0;
-function syncCameraToTarget() {
+// Panning and zooming preserve the camera orientation.
+camera.lookAt(target);
+let viewVersion = 0, viewWidth, viewHeight;
+function syncCamera() {
   viewVersion++;
-  camera.position.copy(target).add(cameraTargetOffset);
-  camera.lookAt(target);
+  camera.position.addVectors(target, cameraTargetOffset);
   camera.updateMatrixWorld();
 }
-syncCameraToTarget();
+syncCamera();
 
 let scene, scenery, world, highlight, town, hoverCell, selectedCell;
-const staff = new Map();
 function subject(view) {
   if (view === 'coach') return town.coach?.root.visible ? town.coach : undefined;
   if (!view?.startsWith('crew/')) return isWalker(view) ? town.residents[view] : undefined;
   const id = view.slice(5);
   if (state.sites[id]?.manager) return town.models[id]?.employee;
 }
-function focusPoint(person) {
-  return person?.focus ? person.focus() : person?.root;
-}
-function eyeInset(actor) {
+const focusPoint = person => person?.focus ? person.focus() : person?.root;
+function eyeInset({ scale, home, position: { y } }) {
   // The factory employee stands on an elevated landing.
-  return 0.346 * actor.scale.x + (actor.home || actor.position.y > 0.3 ? (actor.position.y * Math.SQRT1_2) / Math.tan(pitch) : 0);
+  return 0.346 * scale.x + (home || y > 0.3 ? y * Math.SQRT1_2 / Math.tan(pitch) : 0);
 }
-function assemble(first) {
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x122117);
-  scenery = buildGlade(scene, renderer);
-  world = new THREE.Group();
+async function assemble() {
+  scene = new T.Scene();
+  scene.background = new T.Color(0x122117);
+  // Draw the shop portraits while the grass is planted. Their palette
+  // and road are ready before the terrain finishes assembling.
+  let prepared, portraits;
+  function prepare(light, road) {
+    prepared = buildTown(light, renderer, road);
+    renderer.seal(prepared.scene);
+    // The UI already owns the finished portrait atlas on restoration.
+    if (!town) portraits = prepared.portraits(renderer);
+  }
+  scenery = await buildGlade(scene, renderer, ground, prepare);
+  world = new T.Group();
   world.name = '44x44-world-grid';
-  renderer.warm(scene);
-  town = buildTown(scenery.light, renderer, scenery.road);
-  // The UI already owns the finished portrait atlas on restoration.
-  const portraits = first ? town.portraits(renderer) : null;
-  renderer.seal(scene, scenery.air, town.scene);
-  highlight = placementLayer(world);
-  hoverCell = marker(0xe8fa98, 0.38, 0.14);
-  selectedCell = marker(0x9ff16b, 0.39, 0.135);
-  // Queue hover, selection and placement programs before the first pointer draw.
-  renderer.warm(world);
-  // The original three strollers are present before the first layout.
-  for (const id of localTrips) {
-    const resident = town.residents[id];
-    if (!resident) continue;
-    const name = resident.root.name.toLowerCase();
-    const prior = staff.get(name);
-    if (prior) {
+  if (!prepared) prepare(scenery.light, scenery.road);
+  // Carry only the visit timers forward. A closure over the original
+  // residents would keep the previous scene and its buffers alive.
+  if (town) for (const id of localTrips) {
+    const resident = prepared.residents[id], prior = town.residents[id];
+    if (resident && prior) {
       resident.delay = prior.delay;
       resident.hello = prior.hello;
     }
-    staff.set(name, resident);
   }
-  return portraits;
+  town = prepared;
+  renderer.seal(scene, scenery.air);
+  highlight = placementLayer(world);
+  hoverCell = highlight.marker(0xe8fa98, 0.38, 0.14);
+  selectedCell = highlight.marker(0x9ff16b, 0.39, 0.135);
+  // Queue hover, selection and placement programs before the first pointer draw.
+  renderer.warm(world);
+  // Let PNG encoding overlap the first game draw.
+  return { portraits };
 }
-const sheet = assemble(true);
-const clock = new THREE.Clock();
+const { portraits: sheet } = await assemble();
+// Leave initial context loss to the renderer until a town exists.
+renderer.recover = recover;
+const clock = new T.Clock();
 
-function marker(color, opacity, y) {
-  const surface = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.94, 0.94),
-    new THREE.MeshBasicMaterial({
-      color: new THREE.Color(color).convertLinearToSRGB(),
-      transparent: true,
-      opacity,
-      depthWrite: false,
-    }),
-  );
-  surface.rotation.x = -Math.PI / 2;
-  surface.position.y = y;
-  surface.visible = false;
-  world.add(surface);
-  return surface;
-}
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
-const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const groundHit = new THREE.Vector3();
-const panWorldPerPixelX = new THREE.Vector3();
-const panWorldPerPixelY = new THREE.Vector3();
-const panVelocity = new THREE.Vector3();
+const raycaster = new T.Raycaster();
+const pointer = new T.Vector2();
+const { ray } = raycaster;
+const groundHit = new T.Vector3();
+const panVelocity = new T.Vector3();
 const PAN_FRICTION = 10.5;
-// Integrate the exponential decay so subdividing a frame cannot add travel.
-// Normalize to keep the existing distance at 60 Hz.
+// Integrate decay across frames and match the original travel at 60 Hz.
 const PAN_TRAVEL = 1 / (60 * (1 - Math.exp(-PAN_FRICTION / 60)));
 const PAN_MAX_SPEED = 72;
 const PAN_RELEASE_SCALE = 0.78;
@@ -214,71 +198,52 @@ let gesture = null,
   panEnabled = true,
   flight = null;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function cursor(shape) {
+  canvas.style.cursor = shape || (panEnabled ? 'grab' : 'default');
+}
+const moving = () => preview?.inspect ? null : preview;
 function stop() {
   flight = null;
   panVelocity.set(0, 0, 0);
   hoverCell.visible = false;
 }
-function updatePointer(event) {
-  const bounds = renderer.domElement.getBoundingClientRect();
-  pointer.x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
-  pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
-}
-
-function pickPanPoint(event) {
-  updatePointer(event);
+// The canvas fills the fixed viewport. Read its dimensions only on resize.
+function pickPanPoint({ clientX, clientY }) {
+  pointer.set(2 * clientX / viewWidth - 1, 1 - 2 * clientY / viewHeight);
   raycaster.setFromCamera(pointer, camera);
-  if (!raycaster.ray.intersectPlane(groundPlane, groundHit)) return null;
-  return groundHit.clone();
+  // A captured touch may move behind the camera on resize.
+  return ray.at(-ray.origin.y / ray.direction.y, groundHit);
 }
 
-// At fixed 45° yaw, a screen-right move has opposite x and z components.
-// A screen-down move increases both, with pitch foreshortening undone.
-function updatePanWorldScale() {
-  const { width, height } = renderer.domElement.getBoundingClientRect();
-  const dx = ((camera.right - camera.left) * Math.SQRT1_2) / Math.max(width, 1);
-  const dy = orthoSize / (scaleY * Math.max(height, 1));
-  panWorldPerPixelX.set(dx, 0, -dx);
-  panWorldPerPixelY.set(dy, 0, dy);
-}
-
-// The two ground axes have equal half-extents per unit of camera size.
-// Add the projections of the screen's horizontal and vertical half-spans.
-function groundExtent() {
-  return camera.aspect * Math.SQRT1_2 + 0.5 / scaleY;
-}
-
-function maxOrthoSizeForAspect() {
-  return Math.min(62, safeHalfPlane / groundExtent());
-}
-
-function containViewportInsideOuterPlane() {
-  const limit = Math.max(0, safeHalfPlane - orthoSize * groundExtent());
-  target.x = THREE.MathUtils.clamp(target.x, -limit, limit);
-  target.z = THREE.MathUtils.clamp(target.z, -limit, limit);
-  syncCameraToTarget();
+let groundExtent, maxSpan;
+function boundCamera() {
+  const limit = Math.max(0, safeHalfPlane - halfHeight * groundExtent);
+  target.x = T.clamp(target.x, -limit, limit);
+  target.z = T.clamp(target.z, -limit, limit);
+  syncCamera();
 }
 
 function changeZoom(multiplier, event) {
   stop();
-  const tracking = subject(currentView) && orthoSize * multiplier <= 4.7;
+  const size = halfHeight * multiplier;
+  const tracking = subject(currentView) && size <= 4.7;
   if (!tracking) currentView = null;
-  const next = THREE.MathUtils.clamp(orthoSize * multiplier, NEAR_SIZE, maxOrthoSizeForAspect());
-  if (next === orthoSize) return;
-  const anchor = !tracking && event && pickPanPoint(event);
-  orthoSize = next;
-  updateProjection();
-  if (anchor) target.add(anchor.sub(pickPanPoint(event)));
-  containViewportInsideOuterPlane();
+  const next = T.clamp(size, NEAR_SIZE, maxSpan);
+  if (next === halfHeight) return;
+  const anchor = !tracking && event && pickPanPoint(event).clone();
+  updateProjection(next);
+  anchorCamera(anchor, event);
 }
-
-function updateProjection() {
+function anchorCamera(anchor, event) {
+  if (anchor) target.add(anchor.sub(pickPanPoint(event)));
+  boundCamera();
+}
+function updateProjection(size) {
   viewVersion++;
-  const aspect = camera.aspect;
-  camera.top = orthoSize;
-  camera.bottom = -orthoSize;
-  camera.left = -orthoSize * aspect;
-  camera.right = orthoSize * aspect;
+  camera.top = halfHeight = size;
+  camera.bottom = -size;
+  camera.right = size * camera.aspect;
+  camera.left = -camera.right;
   camera.updateProjectionMatrix();
 }
 
@@ -286,27 +251,46 @@ const currentHash = () => location.hash.slice(1);
 const namedSites = { stand: 'press', newspaper: 'news', supermarket: 'market', hall: 'vault' };
 let currentView = currentHash() || 'town';
 
-// Frame only placed buildings, reserving space for the opening sign and
-// the coin indicators above roofs. Include the actual height of the tower.
-function townView() {
-  let left = Infinity,
-    right = -Infinity,
-    top = Infinity,
-    bottom = -Infinity;
-  const include = ([x, z], kind) => {
-    const u = (x - z) * Math.SQRT1_2,
-      v = (x + z) * scaleY;
-    const size = catalog[kind].size;
-    const half = size * 0.67;
-    const rise = roofHeight(town.templates[kind].root) * Math.cos(pitch);
+// Project plot edges and roofs onto the isometric axes. The town view
+// reserves headroom for coin pins. The inspector fits the full perk ring.
+const range = kind => COMBO_RANGE + catalog[kind].size * Math.SQRT1_2;
+const roofRise = kind => roofHeight(town.templates[kind].root) * cosine;
+function fitVillage(inspection) {
+  if (inspection) rememberView();
+  const reach = inspection ? range(inspection.kind) : -Infinity;
+  const [cx, cz] = inspection?.plot ?? [0, 0];
+  let left = -reach, right = reach, top = -reach * sine, bottom = -top;
+  function include({ plot, kind }) {
+    const x = plot[0] - cx, z = plot[1] - cz;
+    const u = (x - z) * Math.SQRT1_2, v = (x + z) * scaleY;
+    const size = catalog[kind].size, half = size * (inspection ? 0.7 : 0.67);
+    const rise = roofRise(kind);
     left = Math.min(left, u - half);
     right = Math.max(right, u + half);
-    top = Math.min(top, v - rise - (kind === 'vault' ? 0 : 0.95));
+    top = Math.min(top, v - rise - (!inspection && kind !== 'vault' ? 0.95 : 0));
     bottom = Math.max(bottom, v + size * scaleY);
-  };
-  for (const site of Object.values(state.sites)) include(site.plot, site.kind);
-  const lot = starterLot(state);
-  if (lot) include(lot, 'press');
+  }
+  if (inspection) {
+    include(state.sites[inspection.id]);
+    for (const id of inspection.group.partners) include(state.sites[id]);
+    // A short landscape screen docks the inspector to the side.
+    const panel = ui.rangeBounds();
+    const side = panel.left > innerWidth / 2;
+    const width = side ? panel.left : innerWidth;
+    const height = side ? innerHeight : panel.top;
+    // Leave a little more room above the tallest roof for its marker.
+    const unit = Math.max(
+      (right - left) / Math.max(width - 32, 1),
+      (bottom - top) / Math.max(height - 64, 1),
+      (reach * 2.3) / innerHeight,
+    );
+    const dx = (right + left + (innerWidth - width) * unit) * 0.5 * Math.SQRT1_2;
+    const dz = (bottom + top + (innerHeight - height - 32) * unit) / (4 * scaleY);
+    return frame(cx + dx + dz, cz - dx + dz, (unit * innerHeight) / 2);
+  }
+  for (const id in state.sites) include(state.sites[id]);
+  const plot = starterLot(state);
+  if (plot) include({ plot, kind: 'press' });
   const dx = (left + right) * 0.5 * Math.SQRT1_2;
   const dz = ((bottom + top) * 0.5) / (2 * scaleY);
   let size = Math.max(7.25, ((right - left + 1.7) * 0.5) / camera.aspect, (bottom - top) * 0.69);
@@ -314,25 +298,27 @@ function townView() {
     const height = Math.max(innerHeight * 0.42, innerHeight - 263);
     size = Math.max(size, (bottom - top + 2) * innerHeight / (2 * height));
     const lift = (size * 72) / (2 * scaleY * innerHeight);
-    return [dx + dz + lift, dz - dx + lift, size];
+    return frame(dx + dz + lift, dz - dx + lift, size);
   }
-  return [dx + dz, dz - dx, size];
+  frame(dx + dz, dz - dx, size);
 }
 function frame(x, z, size) {
   stop();
   target.set(x, 0, z);
-  orthoSize = THREE.MathUtils.clamp(size, NEAR_SIZE, maxOrthoSizeForAspect());
-  updateProjection();
-  containViewportInsideOuterPlane();
+  updateProjection(T.clamp(size, NEAR_SIZE, maxSpan));
+  boundCamera();
+}
+function updateTown(time) {
+  town.update(time, state, moving(), true);
 }
 function refreshResidents() {
   if (!film) business.tick();
-  town.update(clock.getElapsedTime(), state, preview?.inspect ? null : preview, true);
+  updateTown(clock.getElapsedTime());
 }
 function focusView(name) {
   currentView = name;
   const key = Object.hasOwn(namedSites, name) ? namedSites[name] : name;
-  const site = state.sites[key] || Object.values(state.sites).find((s) => s.kind === key);
+  const site = state.sites[key] || (catalog[key] && Object.values(state.sites).find(s => s.kind === key));
   // A visit can follow a hire or a storage event before the next frame.
   if (name.startsWith('crew/') || ((isWalker(name) || name === 'coach') && lastFrameTime == null)) refreshResidents();
   const person = subject(name);
@@ -343,36 +329,32 @@ function focusView(name) {
     const span = name === 'coach' ? Math.max(2.96, 2.75 / camera.aspect) : Math.max(1.719, 0.851 / camera.aspect);
     frame(actor.position.x - inset, actor.position.z - inset, span);
   } else if (site?.plot) {
-    const spec = catalog[site.kind];
-    const height = roofHeight(town.templates[site.kind].root) * Math.cos(pitch);
-    const inset = (height + 0.75 - spec.size * scaleY) / (4 * scaleY);
-    frame(
-      site.plot[0] - inset,
-      site.plot[1] - inset,
-      Math.max(3.5, (height + 0.95 + spec.size * scaleY) * 0.67, (spec.size * 0.72 + 0.35) / camera.aspect),
-    );
+    const { size } = catalog[site.kind];
+    const height = roofRise(site.kind);
+    const inset = (height + 0.75 - size * scaleY) / (4 * scaleY);
+    const span = Math.max(3.5, (height + 0.95 + size * scaleY) * 0.67, (size * 0.72 + 0.35) / camera.aspect);
+    frame(site.plot[0] - inset, site.plot[1] - inset, span);
   } else if (Object.hasOwn(views, name)) {
     frame(...shot(name, camera.aspect));
   } else {
     currentView = 'town';
-    frame(...townView());
+    fitVillage();
   }
 }
 
-// The destination comes from the same bounded camera solve as a direct visit.
-// Interpolating magnification in log space keeps long zooms from lurching.
+// Animate toward the same bounded view, interpolating zoom in log space.
 function visit(name) {
   const from = target.clone(),
-    span = orthoSize;
+    span = halfHeight;
   focusView(name);
   if (reducedMotion.matches) return;
   const distance = from.distanceTo(target);
-  if (distance < 0.01 && Math.abs(span - orthoSize) < 0.01) return;
+  if (distance < 0.01 && Math.abs(span - halfHeight) < 0.01) return;
   flight = {
     from,
     span,
     to: target.clone(),
-    size: orthoSize,
+    size: halfHeight,
     at: performance.now(),
     duration: 325 + Math.min(210, distance * 9),
   };
@@ -384,16 +366,19 @@ function travel(now) {
   const u = Math.min(1, (now - at) / duration);
   const ease = u * u * (3 - 2 * u);
   target.lerpVectors(from, to, ease);
-  orthoSize = u === 1 ? size : span * Math.pow(size / span, ease);
-  syncCameraToTarget();
-  updateProjection();
+  syncCamera();
+  updateProjection(u === 1 ? size : span * Math.pow(size / span, ease));
   if (u === 1) flight = null;
 }
 
-const projected = new THREE.Vector3();
 function screen([x, z], height) {
-  projected.set(x, height, z).project(camera);
-  return [(1 + projected.x) * 0.5 * root.clientWidth, (1 - projected.y) * 0.5 * root.clientHeight];
+  const scale = viewHeight / (2 * halfHeight);
+  x -= target.x;
+  z -= target.z;
+  return [
+    viewWidth / 2 + (x - z) * Math.SQRT1_2 * scale,
+    viewHeight / 2 + ((x + z) * scaleY - height * cosine) * scale,
+  ];
 }
 function bubblePosition(id, ghost) {
   if (id === 'lot') {
@@ -410,7 +395,7 @@ function bubblePosition(id, ghost) {
 }
 function onscreen(plot) {
   const [x, y] = screen(plot, 1.2);
-  const margin = Math.min(innerWidth * 0.3, innerHeight * 0.22, (1.35 * innerHeight) / orthoSize);
+  const margin = Math.min(innerWidth * 0.3, innerHeight * 0.22, (1.35 * innerHeight) / halfHeight);
   return x > margin && x < innerWidth - margin && y > margin && y < innerHeight - margin - 138;
 }
 
@@ -421,97 +406,65 @@ function pointTo(x, z) {
   preview.plot = next;
   showPreview();
 }
-function showPreview() {
-  const moving = preview && !preview.inspect;
-  const error = moving ? obstruction(state, preview.id, preview.plot) : '';
-  if (moving) preview.combo = error ? null : comboPreview(state, preview.id, preview.plot, business);
+function showPreview(next = preview) {
+  preview = next;
+  const move = moving();
+  const error = move ? obstruction(state, move.id, move.plot) : '';
+  if (move) {
+    move.blocked = !!error;
+    move.combo = error ? null : comboPreview(state, move.id, move.plot, business);
+  }
   highlight(preview, error);
   ui.placement(preview, error, preview?.direct);
-  canvas.style.cursor = moving ? 'move' : panEnabled ? 'grab' : 'default';
+  cursor(move && 'move');
 }
-// Fit the true plot boundary, partner roofs and pins in the part of the
-// screen left by the inspector. Short landscape screens dock it to the side.
-function frameRange() {
-  const { id, kind, plot, group } = preview;
-  preview.camera ??= { view: currentView, point: [target.x, target.z, orthoSize] };
+function rememberView() {
+  preview.camera ??= { view: currentView, point: [target.x, target.z, halfHeight] };
   currentView = null;
-  const reach = COMBO_RANGE + catalog[kind].size * Math.SQRT1_2;
-  let left = -reach, right = reach, top = -reach * Math.sin(pitch), bottom = -top;
-  function include(site) {
-    const x = site.plot[0] - plot[0], z = site.plot[1] - plot[1];
-    const u = (x - z) * Math.SQRT1_2, v = (x + z) * scaleY;
-    const size = catalog[site.kind].size;
-    left = Math.min(left, u - size * 0.7);
-    right = Math.max(right, u + size * 0.7);
-    top = Math.min(top, v - roofHeight(town.templates[site.kind].root) * Math.cos(pitch));
-    bottom = Math.max(bottom, v + size * scaleY);
-  }
-  include(state.sites[id]);
-  for (const other of group.partners) include(state.sites[other]);
-
-  const panel = ui.rangeBounds();
-  const side = panel.left > innerWidth / 2;
-  const width = side ? panel.left : innerWidth;
-  const height = side ? innerHeight : panel.top;
-  // Leave a little more room above the tallest roof for its marker.
-  const unit = Math.max(
-    (right - left) / Math.max(width - 32, 1),
-    (bottom - top) / Math.max(height - 64, 1),
-    (reach * 2.3) / innerHeight,
-  );
-  const dx = (right + left + (innerWidth - width) * unit) * 0.5 * Math.SQRT1_2;
-  const dz = (bottom + top + (innerHeight - height - 32) * unit) / (4 * scaleY);
-  frame(plot[0] + dx + dz, plot[1] - dx + dz, (unit * innerHeight) / 2);
 }
 function inspect(id, index) {
   const combo = combos(state).get(id);
-  if (!combo || (preview && !preview.inspect)) return;
+  if (!combo || moving()) return;
   const group = combo.groups[index] || combo.groups.find((g) => g.active) || combo.groups[0];
   if (!group) return;
   // A row can extend beyond the end stand. Show the middle stand's
   // reach when it is the one that connects the other two.
   const { kind, plot } = state.sites[group.anchor || id];
   hoverCell.visible = selectedCell.visible = false;
-  preview = { inspect: true, id, kind, plot, combo, group, camera: preview?.camera };
-  showPreview();
-  frameRange();
+  showPreview({ inspect: true, id, kind, plot, combo, group, camera: preview?.camera });
+  fitVillage(preview);
 }
 function start(id, direct = false, suggested = null) {
-  document.getElementById('hud').hidden = false;
+  hud.hidden = false;
   stop();
   selectedCell.visible = false;
   const site = state.sites[id],
     kind = site?.kind ?? id;
-  const clamp = (v) => THREE.MathUtils.clamp(v, -LIMIT + 3, LIMIT - 3);
+  const inside = (v) => T.clamp(v, -LIMIT + 3, LIMIT - 3);
   const home = !site && (currentView === 'town' || currentView === 'map' || !!suggested);
   const location =
     site?.plot ||
     suggested ||
-    (home ? townLot(state, kind) : freePlot(state, kind, [clamp(target.x), clamp(target.z)]));
+    (home ? townLot(state, kind) : freePlot(state, kind, [inside(target.x), inside(target.z)]));
   if (!location) return ui.notify('No free plot for this building');
-  preview = { id, kind, plot: [...location], direct, home };
-  showPreview();
+  showPreview({ id, kind, plot: [...location], direct, home });
   // Preserve the drag anchor when moving a building directly.
-  const reach = kind === 'vault' ? 4.35 : COMBO_RANGE + catalog[kind].size * Math.SQRT1_2 + 0.5;
-  const fit = Math.max(reach / camera.aspect, reach * Math.sin(pitch) + 1.5);
-  if (
-    !direct &&
-    (!onscreen(location) || orthoSize > 16 || orthoSize < fit)
-  ) {
-    preview.camera = { view: currentView, point: [target.x, target.z, orthoSize] };
-    currentView = null;
+  const reach = kind === 'vault' ? 4.35 : range(kind) + 0.5;
+  const fit = Math.max(reach / camera.aspect, reach * sine + 1.5);
+  if (!direct && (!onscreen(location) || halfHeight > 16 || halfHeight < fit)) {
+    rememberView();
     frame(location[0] + 0.5, location[1] + 0.5, Math.max(6.5, fit));
   }
 }
-// Forget the drag anchor as well as its ghost. A storage event, Escape, or a
-// lost window can invalidate the plot before its last pointer event arrives.
+function uncapture(id) {
+  if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+}
+// A storage update, Escape or window blur can invalidate a held drag.
 function clearGesture() {
   gesture = pinch = null;
-  for (const id of pointers.keys()) {
-    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
-  }
+  for (const id of pointers.keys()) uncapture(id);
   pointers.clear();
-  canvas.style.cursor = panEnabled ? 'grab' : 'default';
+  cursor();
 }
 function cancel(restoreView = true) {
   clearGesture();
@@ -521,14 +474,13 @@ function cancel(restoreView = true) {
     if (view) focusView(view);
     else frame(...point);
   }
-  preview = null;
-  showPreview();
+  showPreview(null);
 }
 function land(id) {
   town.land(id, clock.elapsedTime);
 }
 function confirm() {
-  if (!preview || preview.inspect) return;
+  if (!moving()) return;
   const { id, plot, direct, home, combo } = preview;
   const error = obstruction(state, id, plot);
   if (error) {
@@ -536,8 +488,7 @@ function confirm() {
     return ui.notify(error);
   }
   const from = state.sites[id]?.plot;
-  if (!from && placementQuote(state, id, 1, combo).price > state.coins)
-    return ui.notify('Choose a cheaper plot or earn more money');
+  if (combo?.offer?.price > state.coins) return ui.notify('Choose a cheaper plot or earn more money');
   cancel(false);
   if (from && from.every((n, i) => n === plot[i])) return;
   const result = business.purchase(from ? 'place' : 'build', id, plot);
@@ -545,7 +496,6 @@ function confirm() {
   if (!result) return ui.notify('Check the price and plot');
   currentView = null;
   const placed = from ? id : result;
-  const site = state.sites[placed];
   land(placed);
   if (from) {
     ui.moveNotice(id, combo, () => {
@@ -554,7 +504,7 @@ function confirm() {
     });
   } else {
     if (home) visit('town');
-    if (businesses(state).length === 1 && site.kind === 'press')
+    if (id === 'press' && combos(state).size === 1)
       ui.notify('When the coin appears, tap the stand to collect.', null, 5500);
     else ui.buildNotice(placed, combo);
   }
@@ -569,22 +519,12 @@ const ui = villageUI(business, sheet, {
   land,
   deposit: () => screen(state.sites.vault.plot, 1.3),
   removed(id) {
-    if (
-      currentView === id ||
-      currentView === 'crew/' + id ||
-      currentView === 'town' ||
-      !businesses(state).length
-    )
+    if (currentView === id || currentView === 'crew/' + id || currentView === 'town' || !combos(state).size)
       visit('town');
   },
   updated(reason) {
-    if (film) endFilm();
-    clearGesture();
-    if (reason === 'switched') {
-      focusView('town');
-      wake();
-      return;
-    }
+    endFilm();
+    if (reason === 'switched') return refreshVillage();
     if (currentView?.startsWith('crew/')) focusView(currentView);
     else if (currentView === 'town' || (currentView?.includes('-') && !state.sites[currentView]))
       focusView('town');
@@ -598,33 +538,32 @@ const ui = villageUI(business, sheet, {
     panEnabled = !panEnabled;
     stop();
     ui.panState(panEnabled);
-    canvas.style.cursor = panEnabled ? 'grab' : 'default';
+    cursor();
   },
 });
-canvas.style.cursor = 'grab';
+cursor();
 
-function overPlot(point) {
-  if (town.lot.visible && Math.hypot(point.x - town.lot.position.x, point.z - town.lot.position.z) < 1.25)
-    return 'lot';
-  if (
-    preview &&
-    Math.max(Math.abs(point.x - preview.plot[0]), Math.abs(point.z - preview.plot[1])) <
-      catalog[preview.kind].size / 2
-  )
-    return preview.id;
-  for (const id in state.sites) {
-    if (preview?.id === id) continue;
-    const { plot, kind } = state.sites[id];
-    if (plot && Math.max(Math.abs(point.x - plot[0]), Math.abs(point.z - plot[1])) < catalog[kind].size / 2)
-      return id;
-  }
+function covers({ plot, kind }, { x, z }) {
+  return plot && Math.max(Math.abs(x - plot[0]), Math.abs(z - plot[1])) < catalog[kind].size / 2;
 }
-function pointCell(point, marker) {
-  const inside = Math.max(Math.abs(point.x), Math.abs(point.z)) < LIMIT;
-  marker.visible = inside && !overPlot(point);
-  if (!marker.visible) return;
-  marker.position.x = Math.floor(point.x) + 0.5;
-  marker.position.z = Math.floor(point.z) + 0.5;
+function overPlot(point) {
+  const { position } = town.lot;
+  if (town.lot.visible && Math.hypot(point.x - position.x, point.z - position.z) < 1.25) return 'lot';
+  if (preview && covers(preview, point)) return preview.id;
+  for (const id in state.sites)
+    if (preview?.id !== id && covers(state.sites[id], point)) return id;
+}
+const walker = () => halfHeight < 20 && town.personAt(raycaster);
+function pointCell(event, cell) {
+  const point = pickPanPoint(event), hover = cell === hoverCell;
+  const hit = overPlot(point) || (hover && walker());
+  const { x, z } = point;
+  cell.visible = !hit && Math.max(Math.abs(x), Math.abs(z)) < LIMIT;
+  if (cell.visible) {
+    cell.position.x = Math.floor(x) + 0.5;
+    cell.position.z = Math.floor(z) + 0.5;
+  }
+  if (hover) cursor(hit && 'pointer');
 }
 
 function pinchData() {
@@ -635,120 +574,102 @@ function pinchData() {
     clientY: (a.clientY + b.clientY) / 2,
   };
 }
-// The canvas handles the tap on pointerup. Suppress the follow-on touch
-// click, which can otherwise hit a newly opened Move or Demolish button.
-canvas.addEventListener('touchend', (event) => event.preventDefault(), { passive: false });
-canvas.addEventListener('pointerdown', (event) => {
+// A tap handled on pointerup must not click a newly opened panel button.
+onCanvas('touchend', (event) => event.preventDefault(), { passive: false });
+onCanvas('pointerdown', (event) => {
   if (event.button !== 0 || ui.busy() || library?.open) return;
+  const { pointerId, clientX: x, clientY: y } = event;
   if (subject(currentView)) currentView = null;
   stop();
-  pointers.set(event.pointerId, event);
-  canvas.setPointerCapture(event.pointerId);
+  pointers.set(pointerId, event);
+  canvas.setPointerCapture(pointerId);
   if (pointers.size > 1) {
     // Switching from a direct drag to a pinch keeps both touch points live.
-    if (preview?.direct) {
-      preview = null;
-      showPreview();
-    }
+    if (preview?.direct) showPreview(null);
     gesture = null;
     pinch = pinchData();
     return;
   }
   const hit = pickPanPoint(event);
-  // The marker is transparent to pan and zoom. Tapping its tip must
-  // never collect or open a different roof visible underneath.
-  const marker = !film && !preview && ui.overCoin(event.clientX, event.clientY);
-  const resident = !film && !marker && !preview && orthoSize < 20 && town.personAt(raycaster);
+  // Allow camera gestures on a coin, but block taps on the roof behind it.
+  const playing = !film && !preview;
+  const marker = playing && ui.overCoin(x, y);
+  const resident = playing && !marker && walker();
   const found = film || marker || resident ? undefined : town.hit(raycaster) || overPlot(hit);
-  const id = preview ? (!preview.inspect && found === preview.id ? found : null) : found === 'lot' ? null : found;
-  const { clientX: x, clientY: y } = event;
-  updatePanWorldScale();
+  // A cancelled preview can still be picked until the next frame.
+  const plot = preview?.plot || state.sites[found]?.plot;
+  const id = plot && (!preview || (found === preview.id && !preview.inspect)) ? found : null;
   gesture = {
-    pointer: event.pointerId,
-    resident,
-    marker,
-    id,
-    sign: found === 'lot',
-    plot: preview?.plot || state.sites[id]?.plot,
-    x,
-    y,
-    hit,
-    lastX: x,
-    lastY: y,
+    pointerId, resident, marker, id, plot, x, y,
+    sign: found === 'lot', moved: false,
+    hit: id && hit.clone(),
     when: event.timeStamp,
-    moved: false,
   };
-  canvas.style.cursor = id ? 'move' : panEnabled ? 'grabbing' : 'default';
+  cursor(id ? 'move' : panEnabled && 'grabbing');
   if (panEnabled && !id && !preview) draw.prime();
 });
 
 function dragBuilding(event) {
-  const point = pickPanPoint(event);
-  pointTo(gesture.plot[0] + point.x - gesture.hit.x, gesture.plot[1] + point.z - gesture.hit.z);
+  const { x, z } = pickPanPoint(event);
+  const { plot, hit } = gesture;
+  if (hit) pointTo(plot[0] + x - hit.x, plot[1] + z - hit.z);
+  else pointTo(x, z);
 }
 
 function panBy(dx, dy) {
-  target.addScaledVector(panWorldPerPixelX, -dx);
-  target.addScaledVector(panWorldPerPixelY, -dy);
-  containViewportInsideOuterPlane();
+  // Fixed 45° yaw gives opposite horizontal and equal vertical offsets.
+  const scale = halfHeight / viewHeight;
+  const across = dx * scale * Math.SQRT2, along = dy * scale / scaleY;
+  target.x -= across + along;
+  target.z += across - along;
+  boundCamera();
 }
-canvas.addEventListener('pointermove', (event) => {
-  if (pointers.has(event.pointerId)) pointers.set(event.pointerId, event);
-  const { clientX: x, clientY: y } = event;
+onCanvas('pointermove', (event) => {
+  const { pointerId, clientX: x, clientY: y } = event;
+  if (pointers.has(pointerId)) pointers.set(pointerId, event);
   if (pointers.size > 1) {
     const pair = pinchData();
-    const before = pickPanPoint(pinch);
+    const before = panEnabled && pickPanPoint(pinch).clone();
     changeZoom(pinch.distance / pair.distance, pair);
-    if (panEnabled) {
-      target.add(before.sub(pickPanPoint(pair)));
-      containViewportInsideOuterPlane();
-    }
+    if (before) anchorCamera(before, pair);
     pinch = pair;
     return;
   }
+  const touch = event.pointerType === 'touch';
   if (!gesture) {
-    if (!film && !preview && event.pointerType !== 'touch' && !pointers.size) {
-      const pt = pickPanPoint(event);
-      pointCell(pt, hoverCell);
-      if (ui.overCoin(x, y)) {
-        hoverCell.visible = false;
-        canvas.style.cursor = panEnabled ? 'grab' : 'default';
-        return;
-      }
-      const walking = orthoSize < 20 && town.personAt(raycaster);
-      if (walking) hoverCell.visible = false;
-      canvas.style.cursor = walking || overPlot(pt) ? 'pointer' : panEnabled ? 'grab' : 'default';
-    }
-    return;
+    if (film || preview || touch || pointers.size) return;
+    if (!ui.overCoin(x, y)) return pointCell(event, hoverCell);
+    hoverCell.visible = false;
+    return cursor();
   }
-  if (gesture.pointer !== event.pointerId) return;
-  if (!gesture.moved && Math.hypot(x - gesture.x, y - gesture.y) < (event.pointerType === 'touch' ? 9 : 5))
-    return;
+  if (gesture.pointerId !== pointerId) return;
+  const dx = x - gesture.x, dy = y - gesture.y;
+  if (!gesture.moved && Math.hypot(dx, dy) < (touch ? 9 : 5)) return;
   gesture.moved = true;
   currentView = null;
   if (gesture.id) {
     if (!preview) start(gesture.id, true);
     dragBuilding(event);
   } else if (panEnabled) {
-    const prevX = target.x,
-      prevZ = target.z;
-    panBy(x - gesture.lastX, y - gesture.lastY);
+    const { x: prevX, z: prevZ } = target;
+    panBy(dx, dy);
     const now = event.timeStamp;
     const dt = Math.max((now - gesture.when) * 0.001, 0.008);
     panVelocity.set((target.x - prevX) / dt, 0, (target.z - prevZ) / dt).clampLength(0, PAN_MAX_SPEED);
-    gesture.lastX = x;
-    gesture.lastY = y;
+    gesture.x = x;
+    gesture.y = y;
     gesture.when = now;
   }
 });
 
 function release(event) {
-  if (!pointers.delete(event.pointerId)) return;
-  if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+  const { pointerId } = event;
+  if (!pointers.delete(pointerId)) return;
+  uncapture(pointerId);
   if (pointers.size < 2) pinch = null;
-  canvas.style.cursor = preview && !preview.inspect ? 'move' : panEnabled ? 'grab' : 'default';
-  if (!gesture || event.pointerId !== gesture.pointer) return;
-  const { moved, id, when } = gesture;
+  cursor(moving() && 'move');
+  if (!gesture || pointerId !== gesture.pointerId) return;
+  const { moved, id, when, resident, sign, marker } = gesture;
   if (event.type !== 'pointerup') {
     if (preview?.direct) cancel();
     stop();
@@ -760,34 +681,34 @@ function release(event) {
   } else if (preview?.inspect) {
     cancel();
   } else if (preview) {
-    if (!id) {
-      const point = pickPanPoint(event);
-      pointTo(point.x, point.z);
-    }
-  } else if (gesture.resident) {
+    if (!id) dragBuilding(event);
+  } else if (resident) {
     selectedCell.visible = false;
-    visit(gesture.resident);
-  } else if (gesture.sign) {
+    visit(resident);
+  } else if (sign) {
     start('press', false, starterLot(state));
   } else if (id) ui.tapBuilding(id, event);
-  else if (!film && !gesture.marker) pointCell(pickPanPoint(event), selectedCell);
+  else if (!film && !marker) pointCell(event, selectedCell);
   gesture = null;
 }
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
-  canvas.addEventListener(type, release);
-canvas.addEventListener('pointerleave', () => (hoverCell.visible = false));
-function scrollCamera(e) {
+  onCanvas(type, release);
+onCanvas('pointerleave', () => {
+  if (!hoverCell.visible) return;
+  hoverCell.visible = false;
+  wake();
+});
+onCanvas('wheel', e => {
   e.preventDefault();
   if (!gesture) changeZoom(Math.exp(e.deltaY * 0.001), e);
-}
-canvas.addEventListener('wheel', scrollCamera, { passive: false });
+}, { passive: false });
 
 function edgePan(dt) {
   if (!gesture?.id || !gesture.moved || !preview || !panEnabled) return;
-  const e = pointers.get(gesture.pointer);
+  const e = pointers.get(gesture.pointerId);
   if (!e) return;
   const push = (n, length) =>
-    THREE.MathUtils.clamp((32 - n) / 32, 0, 1) - THREE.MathUtils.clamp((32 - length + n) / 32, 0, 1);
+    T.clamp((32 - n) / 32, 0, 1) - T.clamp((32 - length + n) / 32, 0, 1);
   const x = push(e.clientX, innerWidth),
     y = push(e.clientY, innerHeight);
   if (!x && !y) return;
@@ -795,13 +716,15 @@ function edgePan(dt) {
   dragBuilding(e);
 }
 
-window.addEventListener('keydown', (e) => {
+const nudges = { ArrowUp: [-1, -1], ArrowDown: [1, 1], ArrowLeft: [-1, 1], ArrowRight: [1, -1] };
+onWindow('keydown', (e) => {
+  const { key, repeat } = e;
   if (film) {
-    if (e.key === 'Escape') endFilm();
+    if (key === 'Escape') endFilm();
     return;
   }
   if (library?.open || ui.busy() || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === 'Escape') {
+  if (key === 'Escape') {
     cancel();
     stop();
     selectedCell.visible = false;
@@ -810,40 +733,38 @@ window.addEventListener('keydown', (e) => {
   }
   if (gesture || preview?.inspect) return;
   if (preview) {
-    const direction = { ArrowUp: [-1, -1], ArrowDown: [1, 1], ArrowLeft: [-1, 1], ArrowRight: [1, -1] }[
-      e.key
-    ];
+    const direction = nudges[key];
     if (direction) {
       e.preventDefault();
       pointTo(preview.plot[0] + direction[0], preview.plot[1] + direction[1]);
       if (!onscreen(preview.plot)) {
-        preview.camera ??= { view: currentView, point: [target.x, target.z, orthoSize] };
-        currentView = null;
-        frame(...preview.plot, orthoSize);
+        rememberView();
+        frame(...preview.plot, halfHeight);
       }
-    } else if (e.key === 'Enter' && !e.repeat && document.activeElement?.tagName !== 'BUTTON') confirm();
+    } else if (key === 'Enter' && !repeat && document.activeElement?.tagName !== 'BUTTON') confirm();
     return;
   }
-  const name = ['map', 'ridge', 'trail', 'field', 'forest', 'town'][Number(e.key) - 1];
-  if (!e.repeat && e.key.toLowerCase() === 'i') document.querySelector('#hud').toggleAttribute('hidden');
+  const name = ['map', 'ridge', 'trail', 'field', 'forest', 'town'][Number(key) - 1];
+  if (!repeat && key.toLowerCase() === 'i') hud.toggleAttribute('hidden');
   if (name) focusView(name);
-  if (e.key.toLowerCase() === 'h') visit('town');
-  if (e.key === '-' || e.key === '=') changeZoom(e.key === '-' ? 1.21 : 1 / 1.21);
+  if (key.toLowerCase() === 'h') visit('town');
+  if (key === '-' || key === '=') changeZoom(key === '-' ? 1.21 : 1 / 1.21);
 });
-window.addEventListener('hashchange', () => {
+onWindow('hashchange', () => {
   cancel();
   ui.close();
   focusView(currentHash());
 });
-window.addEventListener('blur', () => {
+onWindow('blur', () => {
   if (preview?.direct) cancel();
   else clearGesture();
   stop();
 });
 
 function fitBuffer(width, height) {
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(width, height);
+  viewWidth = width;
+  viewHeight = height;
+  renderer.setSize(width, height, Math.min(window.devicePixelRatio, 2));
 }
 function resize() {
   panVelocity.set(0, 0, 0);
@@ -852,60 +773,57 @@ function resize() {
   if (!width || !height) return;
   fitBuffer(width, height);
   camera.aspect = width / height;
-
-  if (preview?.inspect) return frameRange();
+  // The two ground axes have equal half-extents for a fixed aspect.
+  groundExtent = camera.aspect * Math.SQRT1_2 + 0.5 / scaleY;
+  maxSpan = Math.min(62, safeHalfPlane / groundExtent);
+  if (preview?.inspect) return fitVillage(preview);
   if (currentView) return focusView(currentView);
-  orthoSize = Math.min(orthoSize, maxOrthoSizeForAspect());
-  updateProjection();
-  containViewportInsideOuterPlane();
+  updateProjection(Math.min(halfHeight, maxSpan));
+  boundCamera();
 }
 let lastFrameTime = performance.now(),
   frameSpan = 1 / 60;
-window.addEventListener('resize', resize);
+onWindow('resize', resize);
 town.update(0, state, null);
 resize();
 
-let draw = sceneRenderer(renderer, scene, camera, scenery, world, town);
+const painter = () => sceneRenderer(renderer, scene, camera, scenery, world, town);
+const nextFrame = () => requestAnimationFrame(animate);
+let draw = painter();
 let interrupted = false;
 // Keep the company, HUD, camera and pending placement alive, including
 // in a session with no browser storage. Only GPU-backed objects change.
-function recover() {
+async function recover() {
   renderer = graphics();
+  renderer.recover = recover;
   renderer.canvasCleared = true;
-  assemble(false);
+  await assemble();
   if (preview) showPreview();
   fitBuffer(root.clientWidth, root.clientHeight);
-  draw = sceneRenderer(renderer, scene, camera, scenery, world, town);
+  draw = painter();
   if (interrupted) {
     interrupted = false;
-    requestAnimationFrame(animate);
+    nextFrame();
   } else wake();
 }
 
-function applyPanMomentum(deltaSeconds, waking) {
-  if (gesture || panVelocity.lengthSq() < 0.0001) return;
-
-  const previousTargetX = target.x;
-  const previousTargetZ = target.z;
-  const damping = Math.exp(-PAN_FRICTION * deltaSeconds);
-  const step = waking ? deltaSeconds : (1 - damping) * PAN_TRAVEL;
-  const desiredShiftX = panVelocity.x * step;
-  const desiredShiftZ = panVelocity.z * step;
-  target.x += desiredShiftX;
-  target.z += desiredShiftZ;
-  containViewportInsideOuterPlane();
-
-  const actualShiftX = target.x - previousTargetX;
-  const actualShiftZ = target.z - previousTargetZ;
-  // A smaller-than-requested movement means that axis reached the boundary.
-  if (Math.abs(actualShiftX - desiredShiftX) > 0.01) panVelocity.x = 0;
-  if (Math.abs(actualShiftZ - desiredShiftZ) > 0.01) panVelocity.z = 0;
-
+const atRest = () => panVelocity.lengthSq() < 0.0001;
+function applyPanMomentum(dt, waking) {
+  if (gesture || atRest()) return;
+  const { x, z } = target;
+  const damping = Math.exp(-PAN_FRICTION * dt);
+  const step = waking ? dt : (1 - damping) * PAN_TRAVEL;
+  const dx = panVelocity.x * step, dz = panVelocity.z * step;
+  target.x += dx;
+  target.z += dz;
+  boundCamera();
+  // Stop flinging along an axis that reached the boundary.
+  if (Math.abs(target.x - x - dx) > 0.01) panVelocity.x = 0;
+  if (Math.abs(target.z - z - dz) > 0.01) panVelocity.z = 0;
   panVelocity.multiplyScalar(damping);
 }
 
-// Still scenery can remain in the compositor until input or a payout.
-// Every moving view and active interaction still runs every frame.
+// Still views sleep until input or a payout. Moving views draw every frame.
 let dormant;
 function wake(event) {
   // Finish visible recovery before the browser suspends animation frames.
@@ -916,12 +834,13 @@ function wake(event) {
   if (dormant == null) return;
   clearTimeout(dormant);
   dormant = null;
-  requestAnimationFrame(animate);
+  nextFrame();
 }
-for (const event of 'pointerdown pointermove pointerup pointercancel wheel click keydown resize hashchange storage pageshow visibilitychange'.split(
-  ' ',
-))
-  window.addEventListener(event, wake, { capture: true, passive: true });
+function observe(events, listener) {
+  for (const event of events.split(' '))
+    onWindow(event, listener, { capture: true, passive: true });
+}
+observe('pointerdown pointermove pointerup pointercancel wheel click keydown resize hashchange storage pageshow visibilitychange', wake);
 
 let monitor;
 function animate() {
@@ -934,11 +853,11 @@ function animate() {
   }
   // A final frame can arrive after visibilitychange. Keep the suspended
   // resident clock separate from a visible, sleeping camera.
-  if (document.hidden) return requestAnimationFrame(animate);
+  if (document.hidden) return nextFrame();
   const waking = lastFrameTime == null;
   const now = performance.now();
   monitor?.begin(renderer);
-  const deltaSeconds = waking ? frameSpan : Math.min((now - lastFrameTime) / 1000, 0.05);
+  const dt = waking ? frameSpan : Math.min((now - lastFrameTime) / 1000, 0.05);
   lastFrameTime = now;
   const t = clock.getElapsedTime();
   if (film) {
@@ -949,72 +868,57 @@ function animate() {
       if (!gesture && currentView === 'town') focusView('town');
     }
   } else business.tick();
-  // The modal owns the frame. Keep the last village image behind the
-  // glass, repainting only when a resize cleared it. Earnings, the Rush
-  // deadline and controls still run, even while WebGL is recovering.
-  if (ui.inRush() && (lost || !renderer.canvasCleared)) {
-    ui.sync(t, bubblePosition, orthoSize, true, viewVersion, currentView);
-    monitor?.end(now);
-    return requestAnimationFrame(animate);
+  // Rush Hour keeps earning and accepting input through WebGL recovery.
+  // Repaint the village behind the glass only after a resize cleared it.
+  const rush = ui.inRush() && (lost || !renderer.canvasCleared);
+  let quiet, worker;
+  if (!rush) {
+    travel(now);
+    edgePan(dt);
+    applyPanMomentum(dt, waking);
+    scenery.update(t, halfHeight);
+    updateTown(t);
+    ui.fillPortraits(town.fillPortraits);
+    // Keep following brief indoor visits. Release retired routes so the
+    // player can see building controls and full tills again.
+    if (!preview && ((isWalker(currentView) && !town.residents[currentView]?.onRoute) ||
+        (currentView === 'coach' && !subject('coach')))) visit('town');
+    worker = focusPoint(subject(currentView));
+    if (worker?.visible && !gesture && !preview && !ui.busy() && !reducedMotion.matches) {
+      const inset = eyeInset(worker);
+      const aim = flight ? flight.to : target;
+      const ease = 1 - Math.exp(-9.8 * dt);
+      aim.x += (worker.position.x - inset - aim.x) * ease;
+      aim.z += (worker.position.z - inset - aim.z) * ease;
+      if (!flight) syncCamera();
+    }
+    const panning = panEnabled && gesture?.moved && !gesture.id && !preview && now - gesture.when < 45;
+    quiet = draw(!preview && worker, panning, !!pinch);
   }
-  travel(now);
-  edgePan(deltaSeconds);
-  applyPanMomentum(deltaSeconds, waking);
-  scenery.update(t, orthoSize);
-  town.update(t, state, preview?.inspect ? null : preview, true);
-  ui.fillPortraits(town.fillPortraits);
-  // A smaller village may retire the route we were following. Keep
-  // the camera for brief visits inside the hall, but release a removed
-  // route so regular building controls and full tills are visible again.
-  if (!preview && ((isWalker(currentView) && !town.residents[currentView]?.onRoute) ||
-      (currentView === 'coach' && !subject('coach')))) visit('town');
-  const worker = focusPoint(subject(currentView));
-  if (worker?.visible && !gesture && !preview && !ui.busy() && !reducedMotion.matches) {
-    const inset = eyeInset(worker);
-    const aim = flight ? flight.to : target;
-    const ease = 1 - Math.exp(-9.8 * deltaSeconds);
-    aim.x += (worker.position.x - inset - aim.x) * ease;
-    aim.z += (worker.position.z - inset - aim.z) * ease;
-    if (!flight) syncCameraToTarget();
-  }
-  const quiet = draw(
-    !preview && worker,
-    panEnabled && gesture?.moved && !gesture.id && !preview && now - gesture.when < 45,
-    !!pinch,
-  );
-  if (film) film.locate(bubblePosition, screen);
-  else ui.sync(t, bubblePosition, orthoSize, !!preview || !!worker, viewVersion, currentView);
+  if (film && !rush) film.locate(bubblePosition, screen);
+  else ui.sync(t, bubblePosition, halfHeight, rush || !!preview || !!worker, viewVersion, currentView);
   monitor?.end(now);
-  if (
-    quiet &&
-    !film &&
-    !preview &&
-    !gesture &&
-    !flight &&
-    panVelocity.lengthSq() < 0.0001 &&
-    ui.quiet() &&
-    town.sleep()
-  ) {
+  if (quiet && !film && !preview && !gesture && !flight && atRest() && ui.quiet() && town.sleep()) {
     let next = Math.min(15000, visitWait(state));
-    for (const id of businesses(state)) {
-      const site = state.sites[id];
-      if (!tillFull(site)) next = Math.min(next, Math.ceil(timeToSale(state, id)));
+    for (const id in state.sites) {
+      if (id !== 'vault' && !tillFull(state.sites[id])) next = Math.min(next, Math.ceil(timeToSale(state, id)));
     }
     // A flick can begin and end before the first frame back. Integrate
     // inertia for one frame, never for the entire sleeping interval.
-    if (deltaSeconds > 0 && deltaSeconds < 0.05) frameSpan = deltaSeconds;
+    if (dt > 0 && dt < 0.05) frameSpan = dt;
     lastFrameTime = null;
     draw.park();
     dormant = setTimeout(wake, next);
     return;
   }
-  requestAnimationFrame(animate);
+  nextFrame();
 }
 animate();
 await ui.ready;
 arrival.classList.add('ready');
 arrival.addEventListener('transitionend', () => arrival.remove(), { once: true });
 const readyAt = performance.now();
+const commands = developerSaves(business, openVillages, playRecording);
 let pendingMonitor;
 window.lemonDebug = {
   start() {
@@ -1036,17 +940,18 @@ window.lemonDebug = {
     return summary;
   },
   snapshot: () => monitor?.snapshot() ?? 'Monitor off or starting. Use await lemonDebug.start().',
+  saves: commands,
 };
-const commands = developerSaves(business, openVillages, playRecording);
-window.lemonDebug.saves = commands;
-for (const event of ['pointerdown', 'keydown', 'wheel'])
-  window.addEventListener(event, () => { if (!film) business.input(); }, { capture: true, passive: true });
-function visibility(visible) {
+observe('pointerdown keydown wheel', () => {
+  if (!film) business.input();
+});
+function visibility(event) {
+  const visible = event.type !== 'pagehide' && !document.hidden;
   business.visibility(visible && !film);
-  if (visible) business.refresh().catch(() => ui.checkSave());
+  if (visible) business.refresh().catch(ui.checkSave);
 }
-document.addEventListener('visibilitychange', () => visibility(!document.hidden));
-window.addEventListener('pagehide', () => visibility(false));
-window.addEventListener('pageshow', () => visibility(!document.hidden));
-if (commands.legacy().length) console.info('Incompatible old save retained. Manage it with lemonDebug.saves.open().');
+document.addEventListener('visibilitychange', visibility);
+onWindow('pagehide', visibility);
+onWindow('pageshow', visibility);
+if (business.hasOlderSaves || commands.legacy().length) console.info('Incompatible old save retained. Manage it with lemonDebug.saves.open().');
 if (new URLSearchParams(location.search).has('debug')) window.lemonDebug.start();

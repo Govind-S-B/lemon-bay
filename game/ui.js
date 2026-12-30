@@ -1,81 +1,66 @@
-import { moneyParts, compactCash, escape } from './format.js';
-import { catalog, ids, buildingPerks, siteProduction, saleStats, timeToSale, tillFull, totals, projectedIncome, placementQuote, vaultInfo } from './economy.js';
-import { impactFacts, placementLabels, rowHint, comboPins, inspectionMarkup } from './combo-ui.js';
-import { icon } from './art.js';
-import { rushPins, clockText } from './rush-ui.js';
+import { moneyParts, fullCash, cash, rateText, signedRate, compactCash, escape, htmlList, write } from './format.js';
+import { catalog, combos, revision, cyclePeriod, saleStats, timeToSale, tillFull, totals, villageRate, projectedIncome, placementQuote, vaultInfo } from './economy.js';
+import { impactFacts, placementLabels, rowHint, comboPins, inspectionMarkup, priceChange, perkNames } from './combo-ui.js';
+import { icon, spriteSheet } from './art.js';
+import { rushPins, clockText, show } from './rush-ui.js';
 import { abandonRush, offer as rushOffer } from './rush.js';
-import { interfaceMarkup, panelMarkup, cash, rateText } from './panels.js';
+import { interfaceMarkup, panelMarkup, employee } from './panels.js';
 
-function signedRate(delta) {
-  const amount = delta < 0 ? -delta : delta;
-  return (delta < 0 ? '−' : '+') + (amount >= 1e6 ? compactCash(amount) + '/s' : rateText(amount));
-}
-function percentChange(link) {
-  if (!link.tenths) return '';
-  const n = link.tenths < 0n ? -link.tenths : link.tenths;
+const magnitude = n => n < 0 ? -n : n;
+const tone = n => n < 0 ? 'loss' : n ? 'gain' : '';
+const focus = el => el?.focus({ preventScroll: true });
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function percentChange({ tenths, rateDelta }) {
+  if (!tenths) return '';
+  const n = magnitude(tenths);
   const value = n > 999999n ? '99,999+' : Number(n) / 10;
-  return (link.rateDelta < 0 ? '−' : '+') + value + '%';
+  return (rateDelta < 0 ? '−' : '+') + value + '%';
 }
-function write(el, value) {
-  if (el.textContent !== value) el.textContent = value;
+const create = tag => document.createElement(tag);
+function appendText(parent, text, tag = 'span') {
+  const el = create(tag);
+  el.textContent = text;
+  parent.append(el);
+  return el;
 }
-const fraction = (f) => `scaleX(${f.toFixed(4)})`;
-function label(el, text) {
-  el.setAttribute('aria-label', text);
-}
-
-// A single outline with its pointer resting on the roof. The canvas owns every tap.
-function pin(id) {
-  const el = document.createElement('span');
-  el.className = 'bubble';
-  el.dataset.id = id;
-  el.hidden = true;
-  el.innerHTML = `<svg viewBox="0 0 80 88">
-    <path fill="#fffef1" fill-opacity=".9" stroke="#201910" stroke-width="3.2" stroke-linejoin="round"
-      d="M19 2H61Q78 2 78 19V55Q78 72 61 72H54L40 86 26 72H19Q2 72 2 55V19Q2 2 19 2Z"/>
-  </svg>${icon('coin')}`;
-  return { id, el };
+function label(el, text, key = 'aria-label') {
+  if (el.getAttribute?.(key) === text) return false;
+  if (text === null) el.removeAttribute(key);
+  else el.setAttribute(key, text);
+  return true;
 }
 
 export function villageUI(company, sheet, actions) {
   const { state } = company;
-  const getDoc = (sel) => document.querySelector(sel),
-    create = (tag) => document.createElement(tag);
-  const hud = getDoc('#hud'),
-    panel = getDoc('#panel'),
-    toast = getDoc('#notice');
+  const select = root => selector => root.querySelector(selector);
+  const [hud, panel, toast] = ['#hud', '#panel', '#notice'].map(select(document));
   hud.innerHTML = interfaceMarkup();
   const rush = rushPins(hud, panel, state);
   let round, opening;
   // Dialog focus and Escape restore focus automatically. Only mark Tab navigation.
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Tab') document.body.classList.add('tabbing');
-    if (event.key === 'Escape') document.body.classList.remove('tabbing');
+  document.addEventListener('keydown', ({ key }) => {
+    if (key === 'Tab' || key === 'Escape') document.body.classList.toggle('tabbing', key === 'Tab');
   }, true);
   document.addEventListener('pointerdown', () => document.body.classList.remove('tabbing'), true);
-  const ready = sheet.then((url) => {
-    const style = create('style');
-    style.textContent = `.sprite{background-image:url(${url});background-size:${100 * ids.length}% 200%}`;
-    document.head.append(style);
-  });
-  const get = (selector) => hud.querySelector(selector);
-  const find = (selector) => panel.querySelector(selector);
-  const [wallet, money, rate, crew, pins, first, guide, hint] = [
-    '.wallet',
-    '.wallet .money',
-    '#rate',
-    '#crew',
-    '#bubbles',
-    '#first-stand',
-    '#placement',
-    '.hint',
+  const ready = sheet.then(url => { appendText(document.head, spriteSheet(url), 'style'); });
+  const get = select(hud), find = select(panel);
+  const all = selector => panel.querySelectorAll(selector);
+  const field = selector => fields[selector] ??= find(selector);
+  const control = action => `[data-do="${action}"]`;
+  const [
+    wallet, money, unit, limit, rate, crew, pins,
+    first, guide, hint, markerLayer, inspector, rowTag, changes,
+    tip, instructions, placementName, identity,
+  ] = [
+    '.wallet', '.wallet .money', '.wallet .unit', '.wallet .limit', '#rate', '#crew', '#bubbles',
+    '#first-stand', '#placement', '.hint', '#combo-pins', '#combo-inspection', '#row-hint', '#income-changes',
+    '.plot-tip', '.instructions', '#placement b', '.identity',
   ].map(get);
-  const [pan, map, confirm, cancel] = ['pan', 'map', 'confirm', 'cancel'].map((id) =>
-    get(`[data-do="${id}"]`),
-  );
+  const [pan, map, confirm, cancel] = ['pan', 'map', 'confirm', 'cancel'].map(id => get(control(id)));
+  label(cancel, 'Cancel placement');
   const bubbles = new Map();
   let page = null,
-    back = null,
+    vaultScroll,
     count = 1,
     removing = false,
     noticeTimer,
@@ -85,24 +70,16 @@ export function villageUI(company, sheet, actions) {
   let best = moneyParts(company.peakBalance ?? state.coins).index;
   let oldBalance = state.coins,
     numbersDue = true;
-  let lastView,
-    fill,
-    seconds,
-    held,
-    take,
-    undo = null;
-  function notify(message, reverse, duration = reverse ? 4500 : 2300) {
+  let lastView, lastRevision, sites, hasShops, total;
+  let fields, portraits, undo;
+  function notify(message, reverse, duration = reverse ? 4500 : 2300, summary = false) {
     clearTimeout(noticeTimer);
     undo = reverse;
     (panel.open ? panel : document.body).append(toast);
-    toast.classList.toggle('discovery', false);
-    toast.classList.toggle('move-summary', false);
-    toast.textContent = message;
-    if (reverse) {
-      const b = create('button');
-      b.dataset.do = 'undo';
-      b.textContent = 'Undo';
-      toast.append(b);
+    write(toast, summary ? 'move-summary' : '', 'className');
+    if (!summary) {
+      toast.textContent = message;
+      if (reverse) appendText(toast, 'Undo', 'button').dataset.do = 'undo';
     }
     toast.hidden = false;
     toast.animate({ opacity: [0, 1], transform: ['translate(-50%, 5px)', 'translate(-50%, 0)'] }, 170);
@@ -111,121 +88,107 @@ export function villageUI(company, sheet, actions) {
   function moveNotice(siteId, link, reverse) {
     const site = state.sites[siteId];
     const title = reverse ? 'Moved ' + site.name : site.name + ' is open!';
-    notify(title, reverse, 5500);
-    if (!link || (!link.siteDeltas.size && !link.changes.length)) return;
-    const built = link.newBuild ? siteId : null;
-    if (built) link = { ...link, ...projectedIncome(state, site.kind, link, site) };
-    const siteFor = id => state.sites[id] ?? site;
-    toast.classList.add('move-summary');
-    const effects = new Map();
-    for (const [id, delta] of link.siteDeltas) effects.set(id, { delta, perks: [] });
-    const reasons = new Set();
+    if (!link || (!link.siteDeltas.size && !link.changes.length)) return notify(title, reverse, 5500);
+    notify(title, reverse, 5500, true);
+    const { newBuild: built, construction } = link;
+    const income = built ? projectedIncome(state, site.kind, link, site) : link;
+    const effects = new Map(), reasons = new Set();
+    function add(id, delta = 0) {
+      const item = { id, delta, size: magnitude(delta), perks: [] };
+      effects.set(id, item);
+      return item;
+    }
+    for (const [id, delta] of income.siteDeltas) add(id, delta);
     for (const { recipe, gained, lost } of link.changes) {
+      const sponsored = recipe.effect === 'sponsorship';
       for (const ids of [gained, lost]) {
-        const verb = recipe.effect === 'sponsorship'
-          ? (ids === gained ? 'Stronger' : 'Weaker')
-          : (ids === gained ? 'Gained' : 'Lost');
+        if (!ids.length) continue;
+        const verb = ids === gained ? (sponsored ? 'Stronger' : 'Gained') : (sponsored ? 'Weaker' : 'Lost');
         const reason = verb + ' ' + recipe.name;
-        for (const id of ids) {
-          if (!effects.has(id)) effects.set(id, { delta: 0, perks: [] });
-          effects.get(id).perks.push(reason);
-          reasons.add(reason);
-        }
+        reasons.add(reason);
+        for (const id of ids) (effects.get(id) ?? add(id)).perks.push(reason);
       }
     }
-    const magnitude = (n) => n < 0 ? -n : n;
-    const ordered = [...effects].sort(([, a], [, b]) => {
-      const x = magnitude(a.delta), y = magnitude(b.delta);
-      return x === y ? 0 : x > y ? -1 : 1;
-    });
+    const legendary = built && site.perks.legendary;
+    const prize = legendary && 'Legendary ' + legendary + '×';
+    const extras = built && effects.get(site.kind)?.perks;
+    if (extras) {
+      if (link.luck) extras.push('Lucky Lemon');
+      if (prize) extras.unshift(prize);
+      if (construction && !extras.some(name => name.includes('Industrial Supply'))) extras.push('Industrial Supply');
+    }
+    const ordered = [...effects.values()].sort((a, b) => a.size === b.size ? 0 : a.size > b.size ? -1 : 1);
     let cheaper = false, pricier = false;
-    function explain(id) {
-      const site = siteFor(id), old = link.before.get(id), next = link.after.get(id);
-      const lines = [];
+    const rows = htmlList(ordered, ({ id, delta, perks }) => {
+      const target = state.sites[id] ?? site;
+      const old = link.before.get(id), next = link.after.get(id);
+      let lines = '';
       if (!old) {
-        if (link.construction) lines.push(`<small>Build cost <b>${compactCash(link.baseOffer.price)} → ${compactCash(link.offer.price)}</b></small>`);
+        if (construction) lines += `<small>Build cost <b>${priceChange(link.baseOffer.price, link.offer.price)}</b></small>`;
         if (next.speed === 1 && !next.sale && !next.sponsorTypes) {
-          const stats = saleStats(state, built);
-          lines.push(`<small>Sales <b>${compactCash(stats.batch)} every ${stats.period / 1000}s</b></small>`);
+          const stats = saleStats(state, siteId);
+          lines += `<small>Sales <b>${compactCash(stats.batch)} every ${stats.period / 1000}s</b></small>`;
         }
       }
-      const facts = impactFacts(site, old ?? {speed: 1, sale: 0, sponsorTypes: 0, upgrade: 0}, next);
-      for (const { title, from, to, tone } of facts) {
+      const start = lines.length;
+      impactFacts(target, old, next, (title, from, to, tone) => {
         if (title === 'Next upgrade') {
           cheaper ||= tone === 'gain';
           pricier ||= tone === 'loss';
         }
         const text = from === to ? from + ' (unchanged)' : from + ' → ' + to;
-        lines.push(`<small>${title} <b class="${tone}">${text}</b></small>`);
-      }
-      if (facts.length && tillFull(site)) lines.push('<small>Till full. Collect to resume sales.</small>');
-      return lines.join('');
-    }
-    if (built) {
-      const entry = effects.get(state.sites[built].kind);
-      if (entry && link.luck) entry.perks.push('Lucky Lemon');
-      if (entry && state.sites[built].perks.legendary) entry.perks.unshift('Legendary ' + state.sites[built].perks.legendary + '×');
-      if (entry && link.construction && !entry.perks.some(name => name.includes('Industrial Supply'))) entry.perks.push('Industrial Supply');
-    }
-    const rows = ordered.map(([id, { delta, perks }]) =>
-      `<li><div><span>${escape(siteFor(id).name)}</span>
-        ${delta ? `<b class="${delta < 0 ? 'loss' : 'gain'}">${signedRate(delta)}</b>` : ''}</div>
-        ${perks.length ? `<small class="move-perks">${perks.map((perk) => `<span>${perk}</span>`).join('')}</small>` : ''}
-        ${explain(id)}</li>`
-    ).join('');
-    const change = link.rateDelta ? signedRate(link.rateDelta) : '';
-    const reason = reasons.size === 1 ? [...reasons][0] : effects.size + (effects.size === 1 ? ' shop affected' : ' shops affected');
-    const costs = cheaper && pricier ? 'Upgrade costs changed' : cheaper ? 'Lower upgrade cost' : pricier ? 'Higher upgrade cost' : reason;
-    const legendary = built && state.sites[built].perks.legendary;
-    const summary = legendary ? 'Legendary ' + legendary + '×' : percentChange(link) || change || costs;
-    const direction = link.rateDelta || Number(cheaper) - Number(pricier);
+        lines += `<small>${title} <b class="${tone}">${text}</b></small>`;
+      });
+      if (lines.length > start && tillFull(target)) lines += '<small>Till full. Collect to resume sales.</small>';
+      return `<li><div><span>${escape(target.name)}</span>
+        ${delta ? `<b class="${tone(delta)}">${signedRate(delta)}</b>` : ''}</div>
+        ${perks.length ? `<small class="move-perks">${htmlList(perks, perk => `<span>${perk}</span>`)}</small>` : ''}
+        ${lines}</li>`;
+    });
+    const { rateDelta } = income;
+    const change = rateDelta ? signedRate(rateDelta) : '';
+    const reason = reasons.size === 1 ? [...reasons][0] : `${effects.size} shop${effects.size === 1 ? '' : 's'} affected`;
+    const summary = prize || percentChange(income) || change ||
+      (cheaper && pricier ? 'Upgrade costs changed' : cheaper ? 'Lower upgrade cost' : pricier ? 'Higher upgrade cost' : reason);
+    const direction = rateDelta || Number(cheaper) - Number(pricier);
     toast.innerHTML = `<div class="move-actions">
       <div class="move-caption">${reverse ? `<strong>${escape(title)}</strong>` : ''}
-      <b class="${direction < 0 ? 'loss' : direction ? 'gain' : ''}">${reverse && change ? 'Village income ' : ''}${escape(summary)}</b></div>
+      <b class="${tone(direction)}">${reverse && change ? 'Village income ' : ''}${escape(summary)}</b></div>
       <button data-do="move-details" aria-expanded="false" aria-controls="move-effects">Show more</button>
       ${reverse ? '<button data-do="undo">Undo</button>' : '<button data-do="dismiss-notice" aria-label="Dismiss">×</button>'}</div>
       <div id="move-effects" hidden>${change ? `<div>Village <b>${change}</b></div>` : ''}<ul>${rows}</ul></div>`;
   }
   function buildNotice(id, link) {
-    const site = state.sites[id];
-    if (link && (site.perks.legendary || link.luck || link.construction || link.changes.length))
+    const { perks, name } = state.sites[id];
+    if (link && (perks.legendary || link.luck || link.construction || link.changes.length))
       return moveNotice(id, link);
-    if (!Object.keys(site.perks).length) return notify(`${site.name} is open!`);
+    if (!Object.keys(perks).length) return notify(`${name} is open!`);
     const sale = cash(saleStats(state, id).batch);
-    notify(`${site.name} · ${sale} per sale`, null, 5500);
-    toast.classList.add('discovery');
-    const combo = buildingPerks(state, id)
-      .map(({ recipe, owned, active }) => {
-        if (recipe.factor) return recipe.name + ' ' + recipe.factor + '×';
-        return recipe.name + (!owned ? ' (shared)' : active ? '' : ' (inactive)');
-      })
-      .join(' · ');
-    if (combo) {
-      const detail = create('span');
-      detail.textContent = combo;
-      toast.append(detail);
-    }
+    notify(`${name} · ${sale} per sale`, null, 5500);
+    toast.className = 'discovery';
+    const combo = perkNames(state, id, true);
+    if (combo) appendText(toast, combo);
   }
   function hideToast() {
     toast.hidden = true;
     undo = null;
   }
 
-  // Deposit immediately. Only the coins travel to Town Hall (or the
-  // balance when the hall is off screen). They never capture the next tap.
+  // Deposits are immediate. Only the coins travel to the Vault or wallet.
   function center(element) {
     const r = element.getBoundingClientRect();
     return [r.left + r.width / 2, r.top + r.height / 2];
   }
   function fly(source, amount) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (reducedMotion()) return;
     const [x, y] = page ? center(source) : [source.clientX, source.clientY];
     const hall = !page && actions.deposit();
     const [tx, ty] =
       hall && hall[0] > 20 && hall[0] < innerWidth - 20 && hall[1] > 15 && hall[1] < innerHeight - 15
         ? hall
-        : center(page ? find('.budget') : wallet);
+        : center(page ? field('.budget') : wallet);
     const parent = page ? panel : hud;
+    const dx = tx - x, dy = ty - y;
     for (let i = 0; i < 4 && i < amount; i++) {
       const coin = create('span');
       coin.className = 'coin flying';
@@ -233,8 +196,6 @@ export function villageUI(company, sheet, actions) {
       coin.style.left = x + 'px';
       coin.style.top = y + 'px';
       parent.append(coin);
-      const dx = tx - x,
-        dy = ty - y;
       coin.animate(
         {
           offset: [0, 0.42, 1],
@@ -250,8 +211,7 @@ export function villageUI(company, sheet, actions) {
     }
   }
 
-  // Sample the clock on release as well as on frames. This also covers
-  // a payout due between pointer-down and pointer-up on a sleeping view.
+  // A payout can fall between pointer-down and release in a sleeping view.
   function tapBuilding(id, event) {
     company.tick();
     const site = state.sites[id];
@@ -260,25 +220,50 @@ export function villageUI(company, sheet, actions) {
     else open(id);
   }
 
-  let portraits;
-  function refreshPanel() {
+  // Detach cached portraits so they cannot retain the previous roster.
+  function detachPortraits() {
+    for (const slot of fields?.portraits || []) slot.firstChild?.remove();
+  }
+  function refreshRoster() {
+    if (page === 'crew') portraits = fields?.portraits;
+  }
+  panel.addEventListener('scroll', refreshRoster, true);
+  window.addEventListener('resize', refreshRoster);
+  function refreshPanel(button) {
     if (!page) return;
-    const scroll = find('.pages')?.scrollTop || 0;
-    const focus = document.activeElement?.dataset;
-    find('.board')?.remove();
-    panel.insertAdjacentHTML('afterbegin', panelMarkup(state, page, back, count, removing, company));
-    portraits = panel.querySelectorAll('canvas[data-employee]');
-    find('.pages').scrollTop = scroll;
-    fill = find('.progress i');
-    seconds = find('.time-left');
-    held = find('#held');
-    take = find('[data-do="collect"]');
-    if (focus?.do) {
-      const matching = [...panel.querySelectorAll('button')].find(
-        ({ dataset: d }) => d.do === focus.do && d.id === focus.id && d.n === focus.n,
-      );
-      matching?.focus({ preventScroll: true });
+    const scroll = fields?.pages.scrollTop || 0;
+    const active = document.activeElement?.dataset;
+    let scope = panel;
+    // A shift change leaves the rest of a long roster in place. Keep
+    // the original refresh for price styling or ongoing transitions.
+    const row = page === 'crew' && button?.dataset.do === 'toggle' && button.parentElement;
+    if (row && fields.portraits.length > 12 &&
+        fields.prices.every(([, price]) => price <= oldBalance && price <= state.coins) &&
+        panel.getAnimations?.({ subtree: true }).every(a => a.playState === 'finished' || row.contains(a.effect?.target))) {
+      fields.board.classList.remove('enter');
+      // Keep this portrait's slot in the ordered list.
+      const slot = row.firstElementChild, { id } = button.dataset;
+      slot.firstChild?.remove();
+      row.replaceChildren(slot);
+      row.insertAdjacentHTML('beforeend', employee(state, id, false, true));
+      if (active?.id === id) scope = row;
+    } else {
+      detachPortraits();
+      fields?.board.remove();
+      panel.insertAdjacentHTML('afterbegin', panelMarkup(state, page, vaultScroll != null, count, removing, company));
+      // Keep only this board's counters and prices across ticks and shift changes.
+      fields = {
+        pages: find('.pages'), board: find('.board'), portraits: all('[data-employee]'),
+        prices: Array.from(all('[data-price]'), el => [el, BigInt(el.dataset.price)]),
+      };
+      if (page === 'vault') fields.holdings = all('[data-ready]');
+      else if (!removing && state.sites[page]) fields.seconds = find('.time-left');
     }
+    portraits = fields.portraits;
+    fields.pages.scrollTop = scroll;
+    if (active?.do) focus([...scope.querySelectorAll('button')].find(
+      ({ dataset: d }) => d.do === active.do && d.id === active.id && d.n === active.n,
+    ));
     updateNumbers();
   }
   function close() {
@@ -292,26 +277,27 @@ export function villageUI(company, sheet, actions) {
     }
     panel.close();
     document.body.append(toast);
+    detachPortraits();
     panel.replaceChildren();
-    page = fill = seconds = held = take = null;
+    page = fields = portraits = null;
     removing = false;
     lastSync = -1;
   }
-  function open(id, from = null) {
+  function open(id) {
     if (round) return;
     actions.stop();
+    vaultScroll = page === 'vault' && state.sites[id] ? fields.pages.scrollTop : null;
     page = state.sites[id] || id === 'crew' ? id : 'shop';
-    back = from;
     removing = false;
     count = 1;
     hideToast();
     refreshPanel();
     if (!panel.open) {
-      find('.board').classList.add('enter');
+      fields.board.classList.add('enter');
       panel.showModal();
     }
-    find('.pages').scrollTop = 0;
-    find('[data-do="close"]').focus({ preventScroll: true });
+    fields.pages.scrollTop = 0;
+    focus(find(control('close')));
   }
   async function play(id) {
     if (round || opening || placing) return;
@@ -332,7 +318,6 @@ export function villageUI(company, sheet, actions) {
     if (!ok) return notify('That rush has ended');
     close();
     actions.stop();
-    hideToast();
     round = arcade.play(panel, state.sites[id], Date.now(), (score) => {
       if (!score) return abandonRush(state);
       const saved = company.purchase('rush-win', id, score);
@@ -342,91 +327,98 @@ export function villageUI(company, sheet, actions) {
       return saved;
     });
   }
-  let previewRate;
+  let previewRate, shownRate;
   function showRate(value) {
-    write(rate, value >= 1e6 ? compactCash(value) + '/s' : rateText(value));
-    label(rate, rateText(value));
+    if (value === shownRate) return;
+    shownRate = value;
+    const text = rateText(value);
+    write(rate, value >= 1e6 ? compactCash(value) + '/s' : text);
+    label(rate, text);
   }
-  function updateNumbers(changed = true) {
+  function fill(ratio) {
+    const value = ratio.toFixed(4);
+    if (write(fields, value, 'fraction')) field('.progress i').style.transform = `scaleX(${value})`;
+  }
+  function updateNumbers(force = true) {
     const site = state.sites[page];
-    if (site?.perks?.rushHour) {
-      const timer = find('[data-rush-time]');
-      if (timer) write(timer, clockText(site.perks.rushHour.until - state.time));
-    }
-    if (seconds) {
-      const { period } = siteProduction(site);
+    if (fields?.seconds) {
+      const until = site.perks.rushHour?.until;
+      if (until) write(field('[data-rush-time]'), clockText(until - state.time));
       const full = tillFull(site);
-      fill.style.transform = fraction(full ? 1 : site.elapsed / period);
-      write(seconds, full ? 'Full' : (Math.ceil(timeToSale(state, page) / 100) / 10).toFixed(1) + 's');
+      fill(full ? 1 : site.elapsed / cyclePeriod(site));
+      write(fields.seconds, full ? 'Full' : (Math.ceil(timeToSale(state, page) / 100) / 10).toFixed(1) + 's');
     }
-    if (!changed) return;
+    if (!force && !numbersDue) return;
     numbersDue = false;
-    const total = totals(state), balance = cash(state.coins);
-    const parts = moneyParts(state.coins), capacity = vaultInfo(state).capacity;
-    const full = state.coins >= capacity;
-    const unit = get('.wallet .unit');
-    unit.hidden = !parts.name;
-    write(unit, parts.name);
+    // Automatic deposits affect spendable cash, not rates or manual tills.
+    const refresh = force || !total;
+    if (refresh) total = totals(state);
+    const { coins } = state;
+    const parts = moneyParts(coins), capacity = vaultInfo(state).capacity;
+    const balance = fullCash(parts);
+    const full = coins >= capacity;
+    const suffix = full ? ' · Full' : '';
+    if (write(unit, parts.name)) unit.hidden = !parts.name;
     write(money, parts.value);
-    write(get('.wallet .limit'), 'Vault ' + state.sites.vault.level + (full ? ' · Full' : ''));
-    wallet.classList.toggle('full', full);
-    label(wallet, 'Open vault · ' + balance + (full ? ' · Full' : ''));
+    if (write(limit, 'Vault ' + state.sites.vault.level + suffix)) wallet.classList.toggle('full', full);
+    label(wallet, 'Open vault · ' + balance + suffix);
     if (parts.index > best) {
       best = parts.index;
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!reducedMotion()) {
         wallet.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.09)', filter: 'brightness(1.5)' },
           { transform: 'scale(1)' }], 620);
       }
     }
     showRate(previewRate ?? total.rate);
-    crew.hidden = !bubbles.size;
-    oldBalance = state.coins;
+    const previous = oldBalance;
+    oldBalance = coins;
     if (!page || removing) return;
-    if (page !== 'vault') {
-      write(find('.money'), compactCash(state.coins));
-      label(find('.money'), balance);
+    const { holdings, prices } = fields;
+    if (!holdings) {
+      const budget = field('.money');
+      write(budget, compactCash(coins));
+      label(budget, balance);
     }
-    for (const el of panel.querySelectorAll('[data-price]')) {
-      const short = BigInt(el.dataset.price) - state.coins;
-      el.classList.toggle('short', short > 0);
-      if (short > 0) el.setAttribute('aria-description', `Need ${cash(short)} more`);
-      else el.removeAttribute('aria-description');
+    for (const [el, price] of prices) {
+      if (price <= previous && price <= coins) continue;
+      const short = price - coins;
+      const need = short > 0 ? `Need ${cash(short)} more` : null;
+      if (label(el, need, 'aria-description')) el.classList.toggle('short', !!need);
     }
-    if (page === 'vault') {
-      write(find('#stored'), balance);
-      const room = capacity - state.coins;
+    if (holdings) {
+      write(field('#stored'), balance);
+      const room = capacity - coins;
       const auto = total.bankedRate;
-      write(find('#automated'), rateText(auto));
-      find('#vault-fill').style.transform = fraction(Number(10000n * state.coins / capacity) / 10000);
+      fill(Number(10000n * coins / capacity) / 10000);
       let status = 'No automatic deposits';
       if (full) status = 'Full · Crew deposits paused';
       else if (auto) {
-        const minutes = typeof auto === 'bigint' ? Number(room / auto) / 60 : Number(room) / auto / 60;
+        const minutes = (typeof auto === 'bigint' ? Number(room / auto) : Number(room) / auto) / 60;
         status = 'Full in ' + (minutes < 1 ? '<1 min' : minutes < 120 ? Math.ceil(minutes) + ' min' :
           minutes < 2880 ? Math.ceil(minutes / 60) + ' hr' : minutes < 1440000 ? Math.ceil(minutes / 1440) + ' days' : '1,000+ days');
       }
-      write(find('#full-in'), status);
-      write(find('#pending'), cash(total.ready));
-      for (const el of panel.querySelectorAll('[data-ready]')) {
-        const s = state.sites[el.dataset.ready];
-        el.classList.toggle('ready', s.till > 0);
-        write(el, s.auto ? 'Auto' : compactCash(s.till));
+      write(field('#full-in'), status);
+      if (!refresh) return;
+      write(field('#automated'), rateText(auto));
+      write(field('#pending'), cash(total.ready));
+      for (const el of holdings) {
+        const { till, auto } = state.sites[el.shop ??= el.dataset.ready];
+        if (write(el, !!till, 'ready')) el.classList.toggle('ready', !!till);
+        if (write(el, auto ? null : till, 'held')) write(el, auto ? 'Auto' : compactCash(till));
       }
-    } else if (take) {
-      write(held, compactCash(site.till));
+    } else if (site && !site.auto) {
+      const take = field(control('collect'));
+      write(field('#held'), compactCash(site.till));
       write(take, full ? 'Vault full' : 'Collect');
-      take.setAttribute('aria-label', site.till ? 'Collect ' + cash(site.till) : 'Collect');
+      label(take, site.till ? 'Collect ' + cash(site.till) : 'Collect');
       take.disabled = !site.till || full;
     }
   }
   function checkSave() {
     if (company.canSave()) return;
     const message = 'Progress is temporary in this browser';
-    if (toast.hidden || !(toast.classList.contains('discovery') || toast.classList.contains('move-summary')))
-      return notify(message);
-    const warning = create('span');
-    warning.textContent = message;
-    toast.append(warning);
+    if (toast.hidden || !toast.className) return notify(message);
+    appendText(toast, message);
   }
   function change(action, id, data, source) {
     const site = state.sites[id];
@@ -443,15 +435,17 @@ export function villageUI(company, sheet, actions) {
     } else if (action === 'collect') {
       if (!undo) hideToast();
       const b = bubbles.get(id);
-      if (b) b.el.hidden = true;
+      if (b?.visible) {
+        b.el.hidden = true;
+        b.visible = false;
+      }
       fly(source, result);
       updateNumbers();
     } else {
       if (action === 'invest' || action === 'upgrade-vault') actions.land(id);
-      if (action === 'upgrade-vault') removing = false;
       // The level, portrait or collection state changes in place.
       hideToast();
-      refreshPanel();
+      refreshPanel(source);
     }
     checkSave();
   }
@@ -467,125 +461,112 @@ export function villageUI(company, sheet, actions) {
   company.onUpdate(otherWindow);
   company.onError?.(checkSave);
 
-  function interact(event) {
+  function removal(confirm, resetScroll = true) {
+    removing = confirm;
+    if (resetScroll) hideToast();
+    refreshPanel();
+    if (resetScroll) fields.pages.scrollTop = 0;
+    focus(find(control(removing ? 'keep' : 'remove')));
+  }
+  function start(id) {
+    close();
+    actions.start(id);
+  }
+  function locate(id) {
+    close();
+    actions.view(id);
+  }
+  const commands = {
+    rush: play,
+    'rush-locate': id => actions.view(id),
+    tab: open,
+    open,
+    close,
+    back() {
+      const scroll = vaultScroll, building = page;
+      open('vault');
+      fields.pages.scrollTop = scroll;
+      focus(find(`.holding[data-id="${building}"]`));
+    },
+    count(id, n) {
+      hideToast();
+      count = Number(n);
+      refreshPanel();
+    },
+    remove: () => removal(true),
+    keep: () => removal(false),
+    inspect(id, n) {
+      close();
+      actions.inspect(id, n === undefined ? undefined : Number(n));
+    },
+    move: start,
+    build: start,
+    'visit-employee'(id) {
+      if (state.sites[id]?.manager) locate('crew/' + id);
+    },
+    locate,
+    'dismiss-notice': hideToast,
+    'move-details'(id, n, button) {
+      const details = toast.querySelector('#move-effects');
+      details.hidden = !details.hidden;
+      button.setAttribute('aria-expanded', String(!details.hidden));
+      write(button, details.hidden ? 'Show more' : 'Show less');
+      clearTimeout(noticeTimer);
+      if (details.hidden) noticeTimer = setTimeout(hideToast, 4500);
+    },
+    undo() {
+      const reverse = undo;
+      hideToast();
+      reverse?.();
+    },
+  };
+  const purchases = ['upgrade-vault', 'invest', 'collect', 'hire', 'toggle', 'demolish'];
+  document.addEventListener('click', ({ target }) => {
     // A stray touch just beyond the board shouldn't spend the visit.
-    if (event.target === panel && round && !find('.rush-result')) return;
-    if (event.target === panel) return close();
-    if (event.target.closest('.rolls')) return;
-    const button =
-      event.target.closest('button[data-do]') || event.target.closest('.product')?.querySelector('button');
+    if (target === panel) {
+      if (!round || find('.rush-result')) close();
+      return;
+    }
+    if (target.closest('.rolls')) return;
+    const button = target.closest('button[data-do]') || target.closest('.product')?.querySelector('button');
     if (!button || button.disabled) return;
     const { do: cmd, id, n, price } = button.dataset;
-    if (price && BigInt(price) > state.coins) return notify(`You need ${cash(BigInt(price) - state.coins)} more`);
-    switch (cmd) {
-      case 'rush':
-        return play(id);
-      case 'rush-locate':
-        return actions.view(id);
-      case 'tab':
-        return open(id);
-      case 'open':
-        return open(
-          id,
-          page === 'vault' && state.sites[id] ? { page, scroll: find('.pages').scrollTop } : null,
-        );
-      case 'close':
-        return close();
-      case 'back': {
-        const { page: previous, scroll } = back;
-        const building = page;
-        open(previous);
-        find('.pages').scrollTop = scroll;
-        find(`.holding[data-id="${building}"]`)?.focus({ preventScroll: true });
-        return;
-      }
-      case 'count':
-        hideToast();
-        count = Number(n);
-        return refreshPanel();
-      case 'remove':
-      case 'keep':
-        removing = cmd === 'remove';
-        hideToast();
-        refreshPanel();
-        find('.pages').scrollTop = 0;
-        find(removing ? '[data-do="keep"]' : '[data-do="remove"]').focus({ preventScroll: true });
-        return;
-      case 'upgrade-vault':
-      case 'invest':
-      case 'collect':
-      case 'hire':
-      case 'toggle':
-      case 'demolish':
-        return change(cmd, id, cmd === 'invest' ? count : null, button);
-      case 'inspect':
-        close();
-        hideToast();
-        return actions.inspect(id, n === undefined ? undefined : Number(n));
-      case 'move':
-      case 'build':
-        close();
-        return actions.start(id);
-      case 'visit-employee':
-        if (!state.sites[id]?.manager) return;
-        close();
-        return actions.view('crew/' + id);
-      case 'locate':
-        close();
-        return actions.view(id);
-      case 'dismiss-notice':
-        return hideToast();
-      case 'move-details': {
-        const details = toast.querySelector('#move-effects');
-        details.hidden = !details.hidden;
-        button.setAttribute('aria-expanded', String(!details.hidden));
-        write(button, details.hidden ? 'Show more' : 'Show less');
-        clearTimeout(noticeTimer);
-        if (details.hidden) noticeTimer = setTimeout(hideToast, 4500);
-        return;
-      }
-      case 'undo': {
-        const reverse = undo;
-        hideToast();
-        return reverse?.();
-      }
-      default:
-        actions[cmd]?.();
+    if (price) {
+      const short = BigInt(price) - state.coins;
+      if (short > 0) return notify(`You need ${cash(short)} more`);
     }
-  }
-  document.addEventListener('click', interact);
+    if (purchases.includes(cmd)) return change(cmd, id, cmd === 'invest' ? count : null, button);
+    if (commands[cmd]) return commands[cmd](id, n, button);
+    actions[cmd]?.();
+  });
   panel.addEventListener('cancel', (e) => {
     e.preventDefault();
-    if (removing) {
-      removing = false;
-      refreshPanel();
-      return find('[data-do="remove"]').focus({ preventScroll: true });
-    }
-    close();
+    if (removing) removal(false, false);
+    else close();
   });
-  const markerLayer = get('#combo-pins');
+  markerLayer.hidden = true;
   const markers = comboPins(markerLayer, state);
-  const inspector = get('#combo-inspection');
-  const rowTag = get('#row-hint');
-  const changes = get('#income-changes');
   const labels = new Map();
   function updateDeltas(link, preview) {
     if (link || previewRate !== undefined) {
       previewRate = link?.rate;
-      showRate(previewRate ?? totals(state).rate);
+      showRate(previewRate ?? villageRate(state));
     }
-    const rates = link?.siteDeltas;
-    const impacts = link ? placementLabels(state, preview) : new Map();
-    changes.hidden = !link;
+    const impacts = link && new Map();
+    if (link) {
+      // Income changes take priority when affected buildings overlap.
+      for (const id of link.siteDeltas.keys()) impacts.set(id, []);
+      placementLabels(state, preview, impacts);
+    }
+    show(changes, link);
     for (const [id, tag] of labels) {
-      if (rates?.has(id) || impacts.has(id)) continue;
+      if (impacts?.has(id)) continue;
       tag.remove();
       labels.delete(id);
     }
-    if (!rates) return;
-    for (const id of new Set([...rates.keys(), ...impacts.keys()])) {
-      const delta = rates.get(id);
-      const facts = impacts.get(id) ?? [];
+    if (!impacts) return;
+    for (const [id, facts] of impacts) {
+      const delta = link.siteDeltas.get(id);
       let tag = labels.get(id);
       if (!tag) {
         tag = create('span');
@@ -594,126 +575,171 @@ export function villageUI(company, sheet, actions) {
         labels.set(id, tag);
         changes.append(tag);
       }
-      tag.className = delta < 0 ? 'loss' : delta ? 'gain' : 'neutral';
       const lucky = link.newBuild && id === preview.id && !!link.luck;
       const value = delta ? signedRate(delta) : '';
-      const text = [value, ...facts.map(fact => fact.text)].filter(Boolean);
-      tag.lines = text.length;
-      tag.half = Math.max(...text.map(line => line.length), 1) * 3.75 + 8;
-      if (lucky) tag.half += 9;
-      const key = text.join('\n') + facts.map(fact => fact.tone).join() + lucky;
-      if (tag.contentKey === key) continue;
-      tag.contentKey = key;
+      let key = value + lucky, width = value.length;
+      for (const { tone, text } of facts) {
+        key += '\n' + tone + text;
+        width = Math.max(width, text.length);
+      }
+      if (!write(tag, key, 'contentKey')) continue;
+      tag.className = tone(delta);
+      tag.lines = facts.length + (value ? 1 : 0);
+      tag.half = Math.max(width, 1) * 3.75 + (lucky ? 17 : 8);
       tag.textContent = value;
       if (lucky) tag.insertAdjacentHTML('beforeend', '<i role="img" aria-label="Lucky Lemon">' + icon('sparkle') + '</i>');
-      for (const fact of facts) {
-        const child = create('small');
-        child.className = fact.tone;
-        child.textContent = fact.text;
-        tag.append(child);
-      }
+      for (const { tone, text } of facts) appendText(tag, text, 'small').className = tone;
     }
   }
   function placement(preview, issue, direct) {
-    if (preview && (undo || toast.classList.contains('move-summary'))) hideToast();
-    get('.identity').inert = !!preview;
-    const valid = preview?.combo && !preview.inspect && !issue;
-    updateDeltas(valid ? preview.combo : null, preview);
-    const rowText = valid ? rowHint(preview) : '';
-    rowTag.hidden = !rowText;
-    write(rowTag, rowText);
-    rowTag.classList.toggle('active', !!rowText && preview.combo.speed > 1);
-    lastView = undefined;
-    if (preview?.inspect) markers.update(preview);
-    hud.classList.toggle('placing', !!preview);
-    wallet.inert = !!preview;
-    guide.hidden = !preview || !!preview.inspect || !!direct;
-    inspector.hidden = !preview?.inspect;
-    markerLayer.setAttribute('aria-hidden', String(!!preview));
-    if (preview?.inspect) {
-      placing = preview;
-      inspector.innerHTML = inspectionMarkup(state, preview);
-      inspector.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
-      return;
+    if (preview && !toast.hidden && (undo || toast.className === 'move-summary')) hideToast();
+    const moving = preview && !preview.inspect;
+    const showGuide = moving && !direct;
+    const link = moving && !issue ? preview.combo : null;
+    updateDeltas(link, preview);
+    const rowText = link ? rowHint(preview) : '';
+    if (write(rowTag, rowText)) {
+      rowTag.hidden = !rowText;
+      rowTag.classList.toggle('active', !!rowText && link.speed > 1);
     }
-    if (inspector.firstChild) inspector.replaceChildren();
+    lastView = undefined;
     if (placing !== preview) {
       placing = preview;
-      if (preview) {
-        const { id, kind } = preview,
-          site = state.sites[id],
-          spec = catalog[kind];
-
-        guide.classList.toggle('direct', direct);
-        write(guide.querySelector('b'), site?.name ?? spec.title);
+      identity.inert = wallet.inert = !!preview;
+      hud.classList.toggle('placing', !!preview);
+      guide.hidden = !showGuide;
+      inspector.hidden = markerLayer.hidden = !preview?.inspect;
+      if (preview?.inspect) {
+        markers.update(preview);
+        inspector.innerHTML = inspectionMarkup(state, preview);
+        focus(inspector.querySelector('[aria-pressed=true]'));
+      } else if (inspector.firstChild) inspector.replaceChildren();
+      if (showGuide) {
+        const site = state.sites[preview.id], spec = catalog[preview.kind];
+        write(placementName, site?.name ?? spec.title);
         write(hint, `${spec.size} × ${spec.size} tiles`);
-        if (site) confirm.innerHTML = `${icon('check')} Place`;
+        if (site) {
+          confirm.innerHTML = `${icon('check')} Place`;
+          delete confirm.dataset.price;
+        }
       }
     }
-    if (!preview) return;
+    if (!showGuide) return;
     const { combo, kind } = preview;
     if (!state.sites[preview.id]) {
-      const { price } = placementQuote(state, kind, 1, combo);
-      write(confirm, price ? 'Build ' + compactCash(price) : 'Place free');
-      confirm.dataset.price = String(price);
-    } else delete confirm.dataset.price;
-    guide.classList.toggle('blocked', !!issue);
-    const tip = guide.querySelector('.plot-tip');
-    tip.hidden = !issue;
+      const { price } = combo?.offer ?? placementQuote(state, kind);
+      if (write(confirm.dataset, String(price), 'price'))
+        write(confirm, price ? 'Build ' + compactCash(price) : 'Place free');
+    }
+    show(tip, issue);
+    show(instructions, issue);
     write(tip, issue || '');
-    guide.querySelector('.instructions').hidden = !issue;
-    confirm.disabled = !!issue;
+    write(confirm, !!issue, 'disabled');
   }
-  cancel.setAttribute('aria-label', 'Cancel placement');
 
+  // Place the moving label first and avoid DOM reads for collision checks.
+  function positionLabels(project, w, h, narrow) {
+    const occupied = [];
+    const edge = narrow ? 76 : 96;
+    const controls = h <= 480 && w >= 560 ? 95 : 145;
+    const active = labels.get(placing.id);
+    if (active || !rowTag.hidden) position(placing.id, active, true);
+    for (const [id, tag] of labels) if (id !== placing.id) position(id, tag, false);
+    function position(id, tag, moving) {
+      const [x, roof] = project(id, moving ? placing : undefined);
+      if (tag) {
+        show(tag, moving || (x >= 0 && x <= w && roof >= 0 && roof <= h));
+        if (tag.hidden) return;
+      }
+      const hasRow = moving && !rowTag.hidden;
+      const half = Math.min(w / 2, Math.max(tag?.half || 0, hasRow ? rowTag.textContent.length * 3.5 + 12 : 0));
+      const height = (tag ? tag.lines * 15 + 4 : 0) + (hasRow ? 24 : 0);
+      const cx = Math.max(half, Math.min(w - half, x));
+      const limit = h - height - (placing.direct ? 10 : controls);
+      const base = Math.max(edge, Math.min(limit, roof - height - 7));
+      // Fit against the actual edges of nearby labels, including multi-line ones.
+      const nearby = occupied.filter(box => Math.abs(cx - box.x) < half + box.half + 4);
+      let top = base, distance = Infinity;
+      function tryTop(y) {
+        const gap = Math.abs(y - base);
+        if (gap >= distance || y < edge || y > limit) return;
+        if (nearby.some(box => y < box.bottom + 5 && y + height > box.top - 5)) return;
+        distance = gap;
+        top = y;
+      }
+      tryTop(base);
+      if (distance) for (const box of nearby) {
+        tryTop(box.top - height - 5);
+        tryTop(box.bottom + 5);
+      }
+      occupied.push({ x: cx, top, bottom: top + height, half });
+      const place = (el, y) => write(el.style, `translate(${Math.round(cx)}px, ${Math.round(y)}px) translateX(-50%)`, 'transform');
+      if (hasRow) place(rowTag, top);
+      if (tag) place(tag, top + (hasRow ? 24 : 0));
+    }
+  }
+
+  // A restore replaces sites. Actions, manual sales and perk changes
+  // invalidate their display revision.
+  function refreshTills() {
+    const version = revision(state);
+    if (sites === state.sites && lastRevision === version) return false;
+    sites = state.sites;
+    lastRevision = version;
+    total = null;
+    const shops = combos(state);
+    if (hasShops !== !!shops.size) {
+      hasShops = !!shops.size;
+      crew.hidden = !hasShops;
+      first.hidden = true;
+    }
+    for (const [id, b] of bubbles) {
+      if (shops.has(id) && tillFull(sites[id])) continue;
+      b.el?.remove();
+      bubbles.delete(id);
+    }
+    for (const id of shops.keys()) {
+      if (!bubbles.has(id) && tillFull(sites[id])) bubbles.set(id, { id, visible: false });
+    }
+    return true;
+  }
+
+  // Parse the outline once, when a full till first comes into view.
+  let coin;
+  function pin(id) {
+    if (!coin) {
+      coin = create('span');
+      coin.className = 'bubble';
+      coin.innerHTML = '<svg viewBox="0 0 80 88"><path d="M19 2H61Q78 2 78 19V55Q78 72 61 72H54L40 86 26 72H19Q2 72 2 55V19Q2 2 19 2Z"/></svg>';
+    }
+    const el = coin.cloneNode(true);
+    el.dataset.id = id;
+    // Stack overlapping coins by build order, even if one entered view later.
+    el.style.zIndex = id.split('-')[1];
+    pins.append(el);
+    return el;
+  }
+
+  let anchor, scale, panX = 0, panY = 0;
   function sync(t, project, zoom, hideBubbles, view = t, cameraView) {
     round?.update(Date.now());
     const hidden = hideBubbles || panel.open;
-    let boostChanged = false;
-    let changed = oldBalance !== state.coins;
-    for (const id in state.sites) {
-      if (id === 'vault' || bubbles.has(id)) continue;
-      const b = pin(id);
-      bubbles.set(id, b);
-      pins.append(b.el);
-      changed = true;
-    }
-    for (const [id, b] of bubbles) {
-      const site = state.sites[id];
-      if (!site) {
-        b.el.remove();
-        bubbles.delete(id);
-        changed = true;
-        continue;
-      }
-      if (b.boost !== site.perks.rushHour) {
-        b.boost = site.perks.rushHour;
-        boostChanged = true;
-        changed = true;
-      }
-      if (b.plot !== site.plot || b.till !== site.till || b.level !== site.level || b.auto !== site.auto) {
-        b.plot = site.plot;
-        b.till = site.till;
-        b.level = site.level;
-        b.auto = site.auto;
-        changed = true;
-      }
-    }
+    const dirty = refreshTills();
     // One tile occupies h / (2 * zoom) CSS pixels. Use the same projected
     // coin size for the hit area and the clock alongside it.
-    const scale = Math.min(0.8, (1.12 * innerHeight) / (2 * zoom * 80));
-    const rushChanged = rush.sync(project, !!placing, hideBubbles, view, zoom, changed, scale) || boostChanged;
-    if (rushChanged && page && page !== 'shop' && page !== 'crew') refreshPanel();
-    if (rushChanged && placing?.inspect && placing.group.recipe.effect === 'sale')
+    scale = bubbles.size ? Math.min(0.8, (1.12 * innerHeight) / (2 * zoom * 80)) : 0;
+    const rushChanged = rush.sync(project, !!placing, hideBubbles, view, zoom, dirty, scale);
+    const changed = dirty || rushChanged;
+    if (changed || state.coins !== oldBalance) numbersDue = true;
+    if (rushChanged && state.sites[page]) refreshPanel();
+    if (rushChanged && placing?.inspect && ['sale', 'sponsorship'].includes(placing.group.recipe.effect))
       inspector.innerHTML = inspectionMarkup(state, placing);
-    changed ||= rushChanged;
     if (changed && previewRate !== undefined && placing?.combo) {
       Object.assign(placing.combo, projectedIncome(state, placing.id, placing.combo));
       updateDeltas(placing.combo, placing);
     }
-    if (changed) numbersDue = true;
-    if (t - lastSync > 0.078) {
-      updateNumbers(numbersDue);
+    if ((numbersDue || fields?.seconds) && t - lastSync > 0.078) {
+      updateNumbers(false);
       lastSync = t;
     }
     const overview = cameraView === 'map' || (!cameraView && zoom >= 23);
@@ -723,89 +749,79 @@ export function villageUI(company, sheet, actions) {
       label(map, zoomedOut ? 'Center on village (H)' : 'Map overview (1)');
     }
     if (hidden && !placing) view = null;
-    if (!changed && view === lastView) return;
+    const stationary = view === lastView;
+    if (!changed && stationary) return;
     lastView = view;
-    markerLayer.hidden = !placing?.inspect;
-    if (!markerLayer.hidden) markers.position(project, zoom);
+    if (!placing && hasShops && !bubbles.size) return;
+    if (placing?.inspect) markers.position(project, zoom);
     const w = innerWidth,
       h = innerHeight,
       narrow = w <= 620 || h <= 540;
-    if (placing && !changes.hidden && (labels.size || !rowTag.hidden)) {
-      // Keep numbers apart without measuring DOM nodes during a drag.
-      const occupied = [];
-      const active = labels.get(placing.id);
-      const ordered = active ? [[placing.id, active], ...[...labels].filter(([id]) => id !== placing.id)] : [...labels];
-      if (!active && !rowTag.hidden) ordered.unshift([placing.id, null]);
-      for (const [id, tag] of ordered) {
-        const moving = id === placing.id;
-        const [x, roof] = project(id, moving ? placing : undefined);
-        if (tag) {
-          tag.hidden = !moving && (x < 0 || x > w || roof < 0 || roof > h);
-          if (tag.hidden) continue;
-        }
-        const hasRow = moving && !rowTag.hidden;
-        const half = Math.min(w / 2, Math.max(tag?.half || 0, hasRow ? rowTag.textContent.length * 3.5 + 12 : 0));
-        const height = (tag ? tag.lines * 15 + 4 : 0) + (hasRow ? 24 : 0);
-        const cx = Math.max(half, Math.min(w - half, x));
-        const edge = narrow ? 76 : 96;
-        const controls = h <= 480 && w >= 560 ? 95 : 145;
-        const limit = h - height - (placing.direct ? 10 : controls);
-        const base = Math.max(edge, Math.min(limit, roof - height - 7));
-        // Fit against the actual edges of nearby labels, including multi-line ones.
-        const nearby = occupied.filter(box => Math.abs(cx - box.x) < half + box.half + 4);
-        const free = y => y >= edge && y <= limit && !nearby.some(box =>
-          y < box.bottom + 5 && y + height > box.top - 5);
-        let top = base;
-        if (!free(base)) {
-          let distance = Infinity;
-          for (const box of nearby) {
-            for (const y of [box.top - height - 5, box.bottom + 5]) {
-              if (Math.abs(y - base) >= distance || !free(y)) continue;
-              distance = Math.abs(y - base);
-              top = y;
-            }
-          }
-        }
-        occupied.push({ x: cx, top, bottom: top + height, half });
-        const at = y => `translate(${Math.round(cx)}px, ${Math.round(y)}px) translateX(-50%)`;
-        if (hasRow) rowTag.style.transform = at(top);
-        if (tag) tag.style.transform = at(top + (hasRow ? 24 : 0));
-      }
-    }
-    first.hidden = true;
-    if (!hidden && !bubbles.size) {
-      const [x, y] = project('lot');
-      if (x > 0 && x < w && y > (narrow ? 125 : 144) && y < h - 56) {
+    if (placing && (labels.size || !rowTag.hidden)) positionLabels(project, w, h, narrow);
+    if (!hasShops) {
+      const [x, y] = hidden ? [0, 0] : project('lot');
+      const visible = x > 0 && x < w && y > (narrow ? 125 : 144) && y < h - 56;
+      show(first, visible);
+      if (visible) {
         const edge = narrow ? 95 : 110;
         first.style.left = Math.min(w - edge, Math.max(edge, x)) + 'px';
         first.style.top = y + 'px';
-        first.hidden = false;
       }
+      return;
+    }
+    if (!bubbles.size) return;
+    show(pins, !hidden);
+    if (hidden) {
+      anchor = null;
+      return;
+    }
+
+    // Every roof in the orthographic view moves by the same amount on a
+    // pan. Reproject one anchor and adjust only clocks and clipped coins.
+    const pan = !changed && anchor?.zoom === zoom && anchor.height === h;
+    const fixed = stationary && !panX && !panY;
+    if (pan) {
+      const [x, y] = project(anchor.id);
+      panX = x - anchor.x;
+      panY = y - anchor.y;
+      pins.style.transform = `translate(${panX}px,${panY}px)`;
+    } else {
+      anchor = null;
+      if (panX || panY) pins.style.transform = '';
+      panX = panY = 0;
     }
     for (const b of bubbles.values()) {
-      let show = !hidden && tillFull(state.sites[b.id]);
-      if (show) {
-        const [x, y] = rush.anchor(project, b.id);
-        show = x >= 0 && x <= w && y >= 0 && y <= h;
-        if (show) {
-          b.x = x;
-          b.y = y;
-          b.scale = scale;
-          b.el.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
-        }
+      // Sales elsewhere leave this roof in place.
+      const moved = !pan && (!fixed || b.plot !== sites[b.id].plot);
+      if (moved) {
+        [b.x, b.y] = project(b.id);
+        b.plot = sites[b.id].plot;
       }
-      b.el.hidden = !show;
+      if (bubbles.size > 1) anchor ??= { id: b.id, x: b.x, y: b.y, zoom, height: h };
+      const shift = rush.shift(b.id);
+      const x = b.x + panX + shift, y = b.y + panY;
+      const visible = x >= 0 && x <= w && y >= 0 && y <= h;
+      if (visible && (moved || !b.visible || b.shift !== shift)) {
+        b.el ??= pin(b.id);
+        b.shift = shift;
+        b.el.style.transform = `translate3d(${b.x + shift}px,${b.y}px,0) scale(${scale})`;
+      }
+      if (b.visible !== visible) {
+        b.visible = visible;
+        b.el.hidden = !visible;
+      }
     }
   }
   // Ignore release on the white body and pointer, even over a neighbouring
   // shop. This is a canvas exclusion, so no marker can ever take focus.
   function overCoin(x, y) {
-    if (hud.hidden) return false;
+    if (hud.hidden || pins.hidden) return false;
+    x -= panX;
+    y -= panY;
     for (const b of bubbles.values()) {
-      if (b.el.hidden) continue;
-      const dx = Math.abs(x - b.x) / b.scale,
-        dy = (y - b.y) / b.scale;
-      if (dy >= -74 && dy <= 14 && dx <= (dy < 0 ? 40 : 14 - dy)) return true;
+      if (!b.visible) continue;
+      const dy = (y - b.y) / scale;
+      if (dy >= -74 && dy <= 14 && Math.abs(x - b.x - b.shift) / scale <= (dy < 0 ? 40 : 14 - dy)) return true;
     }
     return false;
   }
@@ -814,13 +830,8 @@ export function villageUI(company, sheet, actions) {
   }
   panState(true);
   checkSave();
-  function quiet() {
-    return !numbersDue && !panel.open;
-  }
   return {
     ready,
-    open,
-    play,
     close,
     overCoin,
     tapBuilding,
@@ -833,9 +844,9 @@ export function villageUI(company, sheet, actions) {
     placement,
     rangeBounds: () => inspector.getBoundingClientRect(),
     panState,
-    quiet,
+    quiet: () => !numbersDue && !panel.open,
     fillPortraits(draw) {
-      if (portraits?.length && panel.open) draw(portraits);
+      if (portraits?.length && panel.open) draw(portraits, page === 'crew');
       portraits = null;
     },
     busy: () => panel.open,

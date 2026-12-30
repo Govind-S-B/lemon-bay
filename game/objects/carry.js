@@ -1,4 +1,4 @@
-import { Quaternion } from 'three';
+import { Matrix4, Quaternion } from '../../vendor/three.module.js';
 import { vec, smooth, mix } from '../../scenery/core.js';
 
 // A shoulder, an elbow and a palm form a two-link chain in bodice space.
@@ -39,16 +39,29 @@ export function grip({ arm, elbow, s, wrist: handJoint, hand }, x, y, z, amount)
   handJoint.quaternion.slerp(neutral, amount);
 }
 
-export function holdAt(body, arm, target, x, y, z, amount) {
+// Both hands share the same chest and prop transforms. A side of zero
+// mirrors the horizontal grip about the prop's centre.
+const toChest = new Matrix4();
+export function grasp(limbs, side, target, amount, x = 0, y = 0, z = 0) {
   if (amount <= 0) return;
-  const point = target.localToWorld(vec(x, y, z));
-  body.worldToLocal(point);
-  // Lift next to the ribs first, then reach over the lip of the worktop.
-  // A single blend from a hanging arm cuts straight through the table.
+  const body = limbs[0].arm.parent;
+  target.updateWorldMatrix(true, false);
+  body.updateWorldMatrix(true, false);
+  toChest.copy(body.matrixWorld).invert();
+  // Raise the forearm beside the ribs before reaching over the counter.
   const reach = smooth(0.33, 1, amount);
-  const at = arm.arm.position;
-  point.x = mix(at.x + arm.s * 0.077, point.x, reach);
-  point.y = mix(at.y + 0.018, point.y, reach) + 0.029 * Math.sin(Math.PI * reach);
-  point.z = mix(0.051, point.z, reach);
-  grip(arm, point.x, point.y, point.z, smooth(0, 0.512, amount));
+  const lift = 0.029 * Math.sin(Math.PI * reach);
+  const hold = smooth(0, 0.512, amount);
+  for (const limb of limbs) {
+    if (side && side !== limb.s) continue;
+    wrist.set(side ? x : limb.s * x, y, z).applyMatrix4(target.matrixWorld).applyMatrix4(toChest);
+    const at = limb.arm.position;
+    grip(
+      limb,
+      mix(at.x + limb.s * 0.077, wrist.x, reach),
+      mix(at.y + 0.018, wrist.y, reach) + lift,
+      mix(0.051, wrist.z, reach),
+      hold,
+    );
+  }
 }

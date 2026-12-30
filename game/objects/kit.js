@@ -1,7 +1,8 @@
-import * as T from 'three';
+import * as T from '../../vendor/three.module.js';
+import { pitch } from '../../scenery/settings.js';
 import { LIT, FLUME } from './timberline.js';
 import { finishGeometry, pigment, weldCorners } from '../pack.js';
-import { TAU, vec } from '../../scenery/core.js';
+import { TAU, vec, rgb } from '../../scenery/core.js';
 
 // The static meadow has a single resolved depth per pixel, while the
 // town is multisampled. Bias its ground decals by less than a pixel of
@@ -36,17 +37,18 @@ export const ink = 0x414257,
   pine = 0xe39b55,
   cream = 0xffedc0;
 
-export function group(parent, x = 0, y = 0, z = 0, turn = 0) {
+// Specify turn (Y), tilt (X) and bank (Z). The Euler order stays XYZ.
+export function group(parent, x = 0, y = 0, z = 0, turn = 0, tilt = 0, bank = 0) {
   const node = new T.Group();
   node.position.set(x, y, z);
-  node.rotation.y = turn;
+  node.rotation.set(tilt, turn, bank);
   parent.add(node);
   return node;
 }
 
 // Keep only kinematic joints separate at draw time.
-export function joint(parent, x = 0, y = 0, z = 0, turn = 0) {
-  const node = group(parent, x, y, z, turn);
+export function joint(parent, ...pose) {
+  const node = group(parent, ...pose);
   node.userData.joint = true;
   return node;
 }
@@ -59,12 +61,34 @@ export function piece(parent, shape, color, x, y, z, finish = 0, axis = 1) {
   return node;
 }
 
+// Repeated boards, fruit and fittings differ in placement or paint.
+// Build their unpainted, immutable geometry just once per model.
+const forms = new Map();
+export function form(key, make) {
+  let g = forms.get(key);
+  if (!g) forms.set(key, (g = make()));
+  return g;
+}
+
+export function stamp(p, c, x, y, z, finish, key, make, axis) {
+  return piece(p, key ? form(key, make) : make(), c, x, y, z, finish, axis);
+}
+
+function primitive(pos, normal, index) {
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  if (normal) g.setAttribute('normal', normal);
+  if (index) g.setIndex(index);
+  return g;
+}
+
 // The same 26 flat faces, bevels and corners fit every cut block. Entries
 // of magnitude two land on the outer plane, the others on its inset.
 const cuts = [],
   normals = [],
-  triangles = [],
-  sides = [-1, 1];
+  triangles = [];
+export const both = [-1, 1];
+const axes = [(x, y, z) => [x, y, z], (x, y, z) => [z, x, y], (x, y, z) => [y, z, x]];
 function face([x, y, z], winding, ...corners) {
   const start = cuts.length / 3,
     n = Math.hypot(x, y, z);
@@ -75,61 +99,43 @@ function face([x, y, z], winding, ...corners) {
   for (let i = start + 2; i < start + corners.length; i++)
     triangles.push(start, winding > 0 ? i - 1 : i, winding > 0 ? i : i - 1);
 }
-for (let i = 0; i < 3; i++) {
-  const q = (x, y, z) => (i === 0 ? [x, y, z] : i === 1 ? [z, x, y] : [y, z, x]);
-  for (const x of sides) {
+for (const q of axes) {
+  for (const x of both) {
     const a = 2 * x;
     face(q(x, 0, 0), -x, q(a, 1, 1), q(a, 1, -1), q(a, -1, -1), q(a, -1, 1));
-    for (const y of sides) face(q(x, y, 0), x * y, q(a, y, -1), q(x, 2 * y, -1), q(x, 2 * y, 1), q(a, y, 1));
+    for (const y of both) face(q(x, y, 0), x * y, q(a, y, -1), q(x, 2 * y, -1), q(x, 2 * y, 1), q(a, y, 1));
   }
 }
-for (const x of sides)
-  for (const y of sides)
-    for (const z of sides) face([x, y, z], x * y * z, [2 * x, y, z], [x, 2 * y, z], [x, y, 2 * z]);
+for (const x of both)
+  for (const y of both)
+    for (const z of both) face([x, y, z], x * y * z, [2 * x, y, z], [x, 2 * y, z], [x, y, 2 * z]);
 const cutNormals = new T.Float32BufferAttribute(normals, 3);
 const cutIndex = new T.BufferAttribute(new Uint16Array(triangles), 1);
-function chamfer(w, h, d, edge) {
+export function chamfer(w, h, d, edge) {
   const half = [w / 2, h / 2, d / 2];
   const r = Math.min(edge * 0.823, Math.min(...half) * 0.692);
-  if (r < 0.001) return new T.BoxGeometry(w, h, d);
   const pos = new Float32Array(cuts.length);
   for (let i = 0; i < pos.length; i++) {
     const a = cuts[i];
     pos[i] = Math.sign(a) * (half[i % 3] - (Math.abs(a) === 1 ? r : 0));
   }
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.BufferAttribute(pos, 3));
-  g.setAttribute('normal', cutNormals);
-  g.setIndex(cutIndex);
-  return g;
+  return primitive(pos, cutNormals, cutIndex);
 }
 
-export function box(parent, c, x, y, z, w, h, d, edge = 0.04, finish = 0) {
+export function box(parent, c, x, y, z, w, h, d, edge, finish = 0) {
   const axis = h >= Math.max(w, d) ? 1 : w >= d ? 0 : 2;
-  return piece(parent, chamfer(w, h, d, edge), c, x, y, z, finish, axis);
+  return stamp(parent, c, x, y, z, finish, 'b' + [w, h, d, edge], () => chamfer(w, h, d, edge), axis);
 }
-export function timber(parent, c, x, y, z, w, h, d, edge = 0.048) {
-  return box(parent, c, x, y, z, w, h, d, edge, WOOD);
-}
+
 // The two geodesic meshes and their facet normals are independent of the
 // final radii. Split at edge midpoints before projecting onto the sphere.
 const balls = [];
 function sphere(detail) {
   const t = (1 + Math.sqrt(5)) / 2;
-  const corners = [
-    vec(-1, t, 0),
-    vec(1, t, 0),
-    vec(-1, -t, 0),
-    vec(1, -t, 0),
-    vec(0, -1, t),
-    vec(0, 1, t),
-    vec(0, -1, -t),
-    vec(0, 1, -t),
-    vec(t, 0, -1),
-    vec(t, 0, 1),
-    vec(-t, 0, -1),
-    vec(-t, 0, 1),
-  ];
+  const corners = [];
+  for (const q of axes)
+    for (const y of [t, -t])
+      for (const x of both) corners.push(vec(...q(x, y, 0)));
   // prettier-ignore
   const faces = [
     0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11,
@@ -164,55 +170,42 @@ function sphere(detail) {
       .cross(n.fromArray(pos, i + 6).sub(a))
       .normalize();
     for (let j = i; j < i + 9; j += 3)
-      n.fromArray(pos, j)
-        .normalize()
-        .lerp(f, 0.796)
-        .normalize()
-        .toArray(norm, j);
+      n.fromArray(pos, j).normalize().lerp(f, 0.796).normalize().toArray(norm, j);
   }
   return [pos, norm];
 }
-export function ball(parent, c, x, y, z, rx, ry = rx, rz = rx, finish = 0, detail = 1) {
-  const [pos, norm] = (balls[detail ? 1 : 0] ??= sphere(detail));
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3));
-  g.scale(rx, ry, rz);
-  return piece(parent, g, c, x, y, z, finish);
+export function ball(parent, c, x, y, z, rx, ry, rz, finish = 0, detail = 1) {
+  return stamp(parent, c, x, y, z, finish, 's' + [rx, ry, rz, detail], () => {
+    const [pos, norm] = (balls[detail ? 1 : 0] ??= sphere(detail));
+    const shape = primitive(pos.slice(), new T.Float32BufferAttribute(norm, 3));
+    return shape.scale(rx, ry, rz);
+  });
 }
 
 // Flat primitives share the two corners along each quad's diagonal only
 // when both facets have exactly the same normal. Keep all sharp edges.
 function planar(g) {
-  const p = g.attributes.position.array,
-    n = g.attributes.normal.array;
+  const same = (a, i, j) => a[i] === a[j] && a[i + 1] === a[j + 1] && a[i + 2] === a[j + 2];
+  const { position, normal } = g.attributes;
+  const p = position.array, n = normal.array;
   const index = new Uint16Array(p.length / 3);
   let end = 0;
-  for (let i = 0; i < p.length; i += 3) {
-    let j = end;
+  corner: for (let i = 0; i < p.length; i += 3) {
     for (let k = end - 3; k >= 0 && k >= end - 18; k -= 3) {
-      if (
-        p[k] === p[i] &&
-        p[k + 1] === p[i + 1] &&
-        p[k + 2] === p[i + 2] &&
-        n[k] === n[i] &&
-        n[k + 1] === n[i + 1] &&
-        n[k + 2] === n[i + 2]
-      ) {
-        j = k;
-        break;
+      if (same(p, k, i) && same(n, k, i)) {
+        index[i / 3] = k / 3;
+        continue corner;
       }
     }
-    if (j === end) {
-      for (let k = 0; k < 3; k++) {
-        p[end] = p[i + k];
-        n[end++] = n[i + k];
-      }
+    index[i / 3] = end / 3;
+    for (let k = 0; k < 3; k++) {
+      p[end] = p[i + k];
+      n[end++] = n[i + k];
     }
-    index[i / 3] = j / 3;
   }
-  g.setAttribute('position', new T.BufferAttribute(p.subarray(0, end), 3));
-  g.setAttribute('normal', new T.BufferAttribute(n.subarray(0, end), 3));
+  position.array = p.subarray(0, end);
+  normal.array = n.subarray(0, end);
+  position.count = normal.count = end / 3;
   g.setIndex(new T.BufferAttribute(index, 1));
   return g;
 }
@@ -220,223 +213,227 @@ function planar(g) {
 // Emit only the flat faces used by the paint pass. At a pole the other
 // half of the quad collapses to a line, so it never needs vertices.
 function turn(profile, n, ring = false) {
-  const rows = Array.from({ length: n + 1 }, (_, i) => {
-    const a = (ring ? i / n : i * (1 / n)) * TAU,
-      s = Math.sin(a),
-      c = Math.cos(a);
-    return profile.map(([r, h]) => (ring ? [r * c, r * s, h] : [r * s, h, r * c]));
-  });
-  const pos = [];
+  const angles = form('a' + [n, ring], () => Array.from({ length: n + 1 }, (_, i) => {
+    const a = (ring ? i / n : i * (1 / n)) * TAU;
+    return [Math.sin(a), Math.cos(a)];
+  }));
+  let triangles = 0;
+  for (let j = 1; j < profile.length; j++) {
+    if (ring || profile[j - 1][0]) triangles++;
+    if (ring || profile[j][0]) triangles++;
+  }
+  const pos = new Float32Array(9 * n * triangles);
+  let end = 0;
+  function point(i, j) {
+    const knot = profile[j], ray = angles[i], r = knot[0];
+    pos[end++] = r * ray[ring ? 1 : 0];
+    pos[end++] = ring ? r * ray[0] : knot[1];
+    pos[end++] = ring ? knot[1] : r * ray[1];
+  }
   if (ring) {
     for (let j = 1; j < profile.length; j++)
       for (let i = 1; i <= n; i++) {
-        const a = rows[i - 1],
-          b = rows[i];
-        pos.push(...a[j], ...a[j - 1], ...b[j], ...a[j - 1], ...b[j - 1], ...b[j]);
+        point(i - 1, j);
+        point(i - 1, j - 1);
+        point(i, j);
+        point(i - 1, j - 1);
+        point(i, j - 1);
+        point(i, j);
       }
   } else {
     for (let i = 1; i <= n; i++)
       for (let j = 1; j < profile.length; j++) {
-        const a = rows[i - 1],
-          b = rows[i];
-        if (profile[j - 1][0]) pos.push(...a[j - 1], ...b[j - 1], ...a[j]);
-        if (profile[j][0]) pos.push(...b[j], ...a[j], ...b[j - 1]);
+        if (profile[j - 1][0]) {
+          point(i - 1, j - 1);
+          point(i, j - 1);
+          point(i - 1, j);
+        }
+        if (profile[j][0]) {
+          point(i, j);
+          point(i - 1, j);
+          point(i, j - 1);
+        }
       }
   }
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  const g = primitive(pos);
   g.computeVertexNormals();
   if (ring) g.rotateX(Math.PI * 0.5);
   return planar(g);
 }
-export function lathe(parent, c, x, y, z, profile, finish = METAL, n = 20) {
-  return piece(parent, turn(profile, Math.min(n, 14)), c, x, y, z, finish);
+export function lathe(parent, c, x, y, z, profile, finish, n) {
+  n = Math.min(n, 14);
+  return stamp(parent, c, x, y, z, finish, 't' + [n, profile], () => turn(profile, n));
 }
-export function drum(parent, c, x, y, z, rb, h, rt = rb, finish = METAL, n = 20, e = 0.026) {
+export function drum(parent, c, x, y, z, rb, h, rt, finish, n = 14, e = 0.026) {
   const r = Math.min(rb * 0.36, rt * 0.36, h * 0.31, e),
     b = h * 0.5;
-  const profile = [
+  n = Math.min(n, 14);
+  return stamp(parent, c, x, y, z, finish, 'd' + [n, rb, h, rt, r], () => turn([
     [0, -b],
     [rb - r, -b],
     [rb, -b + r],
     [rt, b - r],
     [rt - r, b],
     [0, b],
-  ];
-  return lathe(parent, c, x, y, z, profile, finish, n);
+  ], n));
 }
-export function ring(parent, c, x, y, z, r, t, finish = METAL, n = 28) {
-  const profile = Array.from({ length: 7 }, (_, j) => {
-    const a = (j / 6) * TAU;
-    return [r + t * Math.cos(a), t * Math.sin(a)];
+export function ring(parent, c, y, r, t, finish) {
+  return stamp(parent, c, 0, y, 0, finish, 'r' + [r, t], () => {
+    const profile = Array.from({ length: 7 }, (_, j) => {
+      const a = (j / 6) * TAU;
+      return [r + t * Math.cos(a), t * Math.sin(a)];
+    });
+    return turn(profile, 16, true);
   });
-  return piece(parent, turn(profile, Math.min(n, 16), true), c, x, y, z, finish);
 }
-export function band(parent, c, x, y, z, r, h, thickness, finish = METAL, n = 16) {
+export function band(parent, c, x, y, z, r, h, thickness, finish, n = 14) {
   const a = h / 2,
     b = r - thickness,
     e = Math.min(0.03, a * 0.6, thickness * 0.35);
-  return lathe(
-    parent,
-    c,
-    x,
-    y,
-    z,
-    [
-      [b, -a],
-      [r - e, -a],
-      [r, -a + e],
-      [r, a - e],
-      [r - e, a],
-      [b + e, a],
-      [b, a - e],
-      [b, -a],
-    ],
-    finish,
-    n,
-  );
+  const profile = [
+    [b, -a],
+    [r - e, -a],
+    [r, -a + e],
+    [r, a - e],
+    [r - e, a],
+    [b + e, a],
+    [b, a - e],
+    [b, -a],
+  ];
+  return lathe(parent, c, x, y, z, profile, finish, n);
 }
-const yAxis = vec(0, 1, 0);
-function join(shape, a, b) {
-  const v = vec(...a),
-    w = vec(...b);
-  const d = w.clone().sub(v);
-  shape.position.copy(v.add(w).multiplyScalar(0.5));
-  shape.quaternion.setFromUnitVectors(yAxis, d.normalize());
+const yAxis = vec(0, 1, 0), axis = vec();
+function join([x, y, z], [u, v, w], make) {
+  axis.set(u - x, v - y, w - z);
+  const shape = make(axis.length());
+  shape.position.set((x + u) / 2, (y + v) / 2, (z + w) / 2);
+  shape.quaternion.setFromUnitVectors(yAxis, axis.normalize());
   return shape;
 }
-export function rod(parent, c, a, b, r, finish = METAL, end = r, segments = 12) {
-  const len = vec(...a).distanceTo(vec(...b));
-  return join(drum(parent, c, 0, 0, 0, r, len, end, finish, segments, r * 0.18), a, b);
+export function rod(parent, c, a, b, r, finish = METAL, segments = 12, tip = r) {
+  return join(a, b, (h) => drum(parent, c, 0, 0, 0, r, h, tip, finish, segments, r * 0.18));
 }
-export function beam(parent, c, a, b, w, d = w, finish = WOOD, edge = 0.033) {
-  const len = vec(...a).distanceTo(vec(...b));
-  return join(box(parent, c, 0, 0, 0, w, len, d, edge, finish), a, b);
+export function beam(parent, c, a, b, w, d, finish = WOOD, edge = 0.033) {
+  return join(a, b, (h) => box(parent, c, 0, 0, 0, w, h, d, edge, finish));
 }
-export function pipe(parent, c, pts, r, finish = METAL, n = 24) {
+export function pipe(parent, c, pts, r, finish, n) {
   const curve = new T.CatmullRomCurve3(pts.map((p) => vec(...p)));
-  return piece(parent, new T.TubeGeometry(curve, n, r, 10, false), c, 0, 0, 0, finish);
+  return piece(parent, new T.TubeGeometry(curve, n, r, 10), c, 0, 0, 0, finish);
 }
-export function relief(parent, c, x, y, z, pts, d, bevel = 0.02, finish = 0) {
-  const path = new T.Shape(pts.map(([u, v]) => new T.Vector2(u, v)));
-  path.closePath();
-  const g = new T.ExtrudeGeometry(path, {
-    depth: d,
-    bevelEnabled: bevel > 0,
-    bevelSize: bevel,
-    bevelThickness: bevel,
-    bevelSegments: 1,
-    steps: 1,
-  });
-  g.translate(0, 0, -d / 2);
-  return piece(parent, planar(g), c, x, y, z, finish, 0);
-}
-
-// The horizon silhouette uses the same vertices. Keep the full folds
-// close to the camera and when casting into the static light map.
-function vergeView(renderer, scene, camera, g) {
-  const [a, b, n, m] = g.userData.vergeRange;
-  if (!scene.overrideMaterial && camera.top >= 9) g.setDrawRange(b, m);
-  else g.setDrawRange(a, n);
+export function relief(parent, c, x, y, z, pts, d, bevel, finish = 0) {
+  return stamp(parent, c, x, y, z, finish, 'e' + [d, bevel, pts], () => {
+    const path = new T.Shape(pts.map(([u, v]) => new T.Vector2(u, v)));
+    path.closePath();
+    const cut = new T.ExtrudeGeometry(path, { depth: d, bevelEnabled: bevel > 0, bevelSize: bevel });
+    return planar(cut.translate(0, 0, -d / 2));
+  }, 0);
 }
 
 // Rigid pieces have affine transforms. Their position uses the full
 // 3x4 matrix and the normal uses its inverse transpose, including scale.
-const normalMatrix = new T.Matrix3();
+const normalMatrix = new T.Matrix3(), identity = new T.Matrix4();
+const quantize = (v, scale) => Math.floor(Math.fround(v) * scale + 0.5);
+const shortGrain = (v) => quantize(v, 4096), wideGrain = (v) => v * 4096;
+
+function dot(m, row, stride, p, i) {
+  return m[row] * p[i] + m[row + stride] * p[i + 1] + m[row + 2 * stride] * p[i + 2];
+}
 
 function writePart(shape, color, axis, finish, transform, pos, norm, colors, fiber, base) {
   const { position, normal, color: shade } = shape.attributes;
-  normalMatrix.getNormalMatrix(transform);
-  const r = (color >> 16) / 255,
-    g = ((color >> 8) & 255) / 255,
-    b = (color & 255) / 255;
-  const offset =
-    0.41 * transform.elements[12] + 0.89 * transform.elements[13] + 1.07 * transform.elements[14];
+  const a = transform.elements, m = normalMatrix.getNormalMatrix(transform).elements;
+  const [r, g, b] = rgb(color);
+  const red = pigment(r), green = pigment(g), blue = pigment(b);
+  const offset = 0.41 * a[12] + 0.89 * a[13] + 1.07 * a[14];
   const unit = norm.BYTES_PER_ELEMENT === 1 ? 127 : 32767;
+  const grain = fiber.BYTES_PER_ELEMENT === 2 ? shortGrain : wideGrain;
   const points = position.array,
     shades = shade?.array;
   const u = (axis + 1) % 3,
     w = (axis + 2) % 3;
-  const a = transform.elements,
-    m = normalMatrix.elements,
-    ns = normal.array;
+  const ns = normal.array;
   for (let i = 0, j = base * 3, k = base * 4; i < points.length; i += 3, j += 3, k += 4) {
-    const x = points[i],
-      y = points[i + 1],
-      z = points[i + 2];
-    pos[j] = a[0] * x + a[4] * y + a[8] * z + a[12];
-    pos[j + 1] = a[1] * x + a[5] * y + a[9] * z + a[13];
-    pos[j + 2] = a[2] * x + a[6] * y + a[10] * z + a[14];
-    const X = ns[i],
-      Y = ns[i + 1],
-      Z = ns[i + 2];
-    const nx = m[0] * X + m[3] * Y + m[6] * Z;
-    const ny = m[1] * X + m[4] * Y + m[7] * Z;
-    const nz = m[2] * X + m[5] * Y + m[8] * Z;
+    pos[j] = dot(a, 0, 4, points, i) + a[12];
+    pos[j + 1] = dot(a, 1, 4, points, i) + a[13];
+    pos[j + 2] = dot(a, 2, 4, points, i) + a[14];
+    const nx = dot(m, 0, 3, ns, i),
+      ny = dot(m, 1, 3, ns, i),
+      nz = dot(m, 2, 3, ns, i);
     const length = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
-    norm[j] = Math.floor(Math.fround(nx * length) * unit + 0.5);
-    norm[j + 1] = Math.floor(Math.fround(ny * length) * unit + 0.5);
-    norm[j + 2] = Math.floor(Math.fround(nz * length) * unit + 0.5);
-    colors[k] = pigment(shades ? r * shades[i] : r);
-    colors[k + 1] = pigment(shades ? g * shades[i + 1] : g);
-    colors[k + 2] = pigment(shades ? b * shades[i + 2] : b);
+    norm[j] = quantize(nx * length, unit);
+    norm[j + 1] = quantize(ny * length, unit);
+    norm[j + 2] = quantize(nz * length, unit);
+    colors[k] = shades ? pigment(r * shades[i]) : red;
+    colors[k + 1] = shades ? pigment(g * shades[i + 1]) : green;
+    colors[k + 2] = shades ? pigment(b * shades[i + 2]) : blue;
     colors[k + 3] = finish;
-    fiber[j] = points[i + axis];
-    fiber[j + 1] = points[i + u] + offset;
-    fiber[j + 2] = points[i + w] + offset;
+    fiber[j] = grain(points[i + axis]);
+    fiber[j + 1] = grain(points[i + u] + offset);
+    fiber[j + 2] = grain(points[i + w] + offset);
   }
 }
 
 // Bake all the pieces of a rigid assembly into one indexed mesh. Pigment,
 // finish and local grain direction travel with the assembly when it moves.
 export function batch(root, material) {
-  const parts = [];
+  if (forms.size) forms.clear();
+  if (root.userData.verge) {
+    root.userData.verge(material);
+    delete root.userData.verge;
+    return;
+  }
+  // Append the clock-driven finishes last without sorting the assembly.
+  const parts = [],
+    live = [];
+  const stationary = !root.userData.joint || root.userData.decor;
   let count = 0,
-    size = 0;
-  // Keep each transform in the node's own scratch matrix until the final
-  // buffers are sized. A moving joint starts a separate coordinate frame.
+    size = 0,
+    fixed = 0;
   function flatten(parent, mat) {
-    for (const child of [...parent.children]) {
-      const { joint, shape } = child.userData;
-      if (joint) {
-        batch(child, material);
-        continue;
+    const children = parent.children;
+    let kept = 0;
+    for (const child of children) {
+      const { joint, shape, finish } = child.userData;
+      if (joint) batch(child, material);
+      else if (!child.isMesh) {
+        child.updateMatrix();
+        child.matrixWorld.multiplyMatrices(mat, child.matrix);
+        if (shape) {
+          const vertices = shape.attributes.position.count;
+          const span = shape.index?.count ?? vertices;
+          count += vertices;
+          size += span;
+          if (stationary && (finish === LAMP || finish === LIT || finish === FLUME)) live.push(child);
+          else {
+            parts.push(child);
+            if (stationary) fixed += span;
+          }
+        }
+        if (child.children.length) flatten(child, child.matrixWorld);
+        if (!child.children.length) {
+          child.parent = null;
+          continue;
+        }
       }
-      if (child.isMesh || child.isSprite) continue;
-      child.updateMatrix();
-      child.matrixWorld.multiplyMatrices(mat, child.matrix);
-      if (shape) {
-        parts.push(child);
-        count += shape.attributes.position.count;
-        size += shape.index?.count ?? shape.attributes.position.count;
-      }
-      flatten(child, child.matrixWorld);
-      if (!child.children.length) parent.remove(child);
+      children[kept++] = child;
     }
+    children.length = kept;
   }
-  flatten(root, new T.Matrix4());
-  if (!size) return;
-  const far = root.userData.verge;
-  // Put every clock-driven finish at the end of its original assembly.
-  // The actor and prop meshes stay entirely live, including cargo.
-  let fixed = 0;
-  if (!root.userData.joint || root.userData.decor) {
-    const animated = ({ userData: { finish: t } }) => t === LAMP || t === LIT || t === FLUME;
-    for (const part of parts)
-      if (!animated(part)) {
-        const g = part.userData.shape;
-        fixed += g.index?.count ?? g.attributes.position.count;
-      }
-    if (fixed && fixed < size) parts.sort((a, b) => animated(a) - animated(b));
-  }
-  const length = size + (far?.length || 0);
+  flatten(root, identity);
+  if (live.length) parts.push(...live);
+  if (size) bake(root, material, parts, count, size, fixed);
+}
+
+// Paving is already in world space. Only this batch may need grain
+// coordinates wider than eight tiles in either direction.
+export function bake(root, material, parts, count, size, fixed, paving = false) {
+  let fiber = paving ? new Float32Array(count * 3) : new Int16Array(count * 3);
   const pos = new Float32Array(count * 3),
     // Props can contract nearly flat. Use the extra precision when
     // inverse scale would magnify small errors in a moving normal.
     norm = root.userData.joint && !root.userData.decor ? new Int16Array(count * 3) : new Int8Array(count * 3),
     colors = new Uint8Array(count * 4),
-    fiber = new Float32Array(count * 3),
-    indices = count > 65535 ? new Uint32Array(length) : new Uint16Array(length);
+    indices = count > 65535 ? new Uint32Array(size) : new Uint16Array(size);
   let base = 0,
     cursor = 0;
   for (const {
@@ -444,12 +441,14 @@ export function batch(root, material) {
     matrixWorld: transform,
   } of parts) {
     writePart(shape, color, axis, finish, transform, pos, norm, colors, fiber, base);
-    const start = cursor;
-    if (shape.index) {
-      const a = shape.index.array;
-      for (let i = 0; i < a.length; i++) indices[cursor++] = base + a[i];
-    } else for (let i = 0; i < shape.attributes.position.count; i++) indices[cursor++] = base + i;
-    base += shape.attributes.position.count;
+    const start = cursor, vertices = shape.attributes.position.count;
+    const index = shape.index?.array;
+    if (index) {
+      for (let i = 0; i < index.length; i++) indices[cursor++] = base + index[i];
+    } else {
+      for (let i = 0; i < vertices; i++) indices[cursor++] = base + i;
+    }
+    base += vertices;
     // Preserve the winding when a mirrored part loses its negative scale.
     if (transform.determinant() < 0) {
       for (let i = start; i < cursor; i += 3) {
@@ -460,40 +459,41 @@ export function batch(root, material) {
     }
   }
   const g = new T.BufferGeometry();
+  if (paving && !fiber.some((v) => v < -32768.5 || v >= 32767.5)) {
+    const raw = fiber;
+    fiber = new Int16Array(raw.length);
+    for (let i = 0; i < raw.length; i++) fiber[i] = Math.floor(raw[i] + 0.5);
+  }
   finishGeometry(g, pos, norm, colors, fiber, indices);
+  if (fiber instanceof Int16Array) weldCorners(g);
+  attach(root, material, g, fixed);
+}
+
+export function attach(root, material, g, fixed = g.index.count) {
   const mesh = new T.Mesh(g, material);
-  if (far) {
-    // The verge is one untransformed part, so its grain is position.yzx.
-    // Use that fixed-point buffer for both attributes, rotate the normals
-    // to match, and undo the axis permutation with the mesh transform.
-    const normal = g.attributes.normal.array;
-    for (let i = 0; i < normal.length; i += 3) {
-      const x = normal[i];
-      normal[i] = normal[i + 1];
-      normal[i + 1] = normal[i + 2];
-      normal[i + 2] = x;
+  // Reuse the sphere's extrema for the per-part plot checks.
+  g.computeBoundingSphere(g.half = new T.Vector3());
+  if (fixed === g.index.count) mesh.userData.fixed = true;
+  else if (fixed) {
+    mesh.userData.liveStart = fixed;
+    // Only the windows, lamps and water at the end of this assembly
+    // change between light ticks. Share their projected bounds across lots.
+    const p = g.attributes.position.array, order = g.index.array;
+    const slope = Math.SQRT2 / Math.tan(pitch);
+    let l = Infinity, b = Infinity, r = -Infinity, t = -Infinity;
+    for (let i = fixed; i < order.length; i++) {
+      const j = 3 * order[i], x = p[j], z = p[j + 2];
+      const u = x - z, v = p[j + 1] * slope - x - z;
+      l = Math.min(l, u);
+      r = Math.max(r, u);
+      b = Math.min(b, v);
+      t = Math.max(t, v);
     }
-    g.setAttribute('position', g.attributes.fiber);
-    mesh.quaternion.set(0.5, 0.5, 0.5, 0.5);
-    mesh.scale.setScalar(1 / 4096);
-    if (far.length) {
-      indices.set(far, size);
-      const ranges = (g.userData.vergeRange = far.range);
-      g.userData.pieces = far.groups;
-      ranges[1] += size;
-      g.setDrawRange(ranges[0], ranges[2]);
-      const shared = material.vergeIndex;
-      if (!shared) material.vergeIndex = g.index;
-      else if (shared.array?.length === indices.length && indices.every((v, i) => v === shared.array[i]))
-        g.setIndex(shared);
-      mesh.onBeforeRender = vergeView;
-    }
-    delete root.userData.verge;
-  } else if (g.attributes.fiber.array instanceof Int16Array) weldCorners(g);
-  g.computeBoundingSphere();
-  if (fixed === size) mesh.userData.fixed = true;
-  else if (fixed) mesh.userData.liveStart = fixed;
+    // Allow for the final fixed-point packing of the vertex positions.
+    g.liveBounds = [l - .001, b - .001, r + .001, t + .001, slope];
+  }
   mesh.name = 'Enamel & timber';
   mesh.layers.enable(1);
   root.add(mesh);
+  return mesh;
 }

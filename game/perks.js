@@ -5,8 +5,7 @@ export const legendaryTiers = [
   { multiplier: 25, percent: 9 },
   { multiplier: 10, percent: 90 },
 ];
-export const ODDS_STEP = 10;
-export const MAX_HALVINGS = 4;
+const ODDS_STEP = 10, MAX_HALVINGS = 4;
 export const perks = {
   legendary: {
     name: 'Legendary',
@@ -59,26 +58,18 @@ export const perks = {
   },
 };
 for (const [key, rule] of Object.entries(perks)) rule.key = key;
-const drops = Object.values(perks).filter((rule) => rule.odds);
-export const multipliers = Object.values(perks).filter((rule) => rule.effect === 'multiplier');
-export const timed = multipliers.filter((rule) => rule.duration);
-export const recipes = drops.filter((rule) => rule !== perks.legendary);
-export const starters = Object.values(perks).filter((rule) => rule.source);
+export const recipes = Object.values(perks).filter(rule => rule.odds && !rule.tiers);
 export const RUSH_TIME = perks.rushHour.duration;
 export const RUSH_FACTOR = perks.rushHour.factor;
-const tiers = new Set(legendaryTiers.map((tier) => tier.multiplier));
-export const validMultiplier = (value) => (tiers.has(value) ? value : 1);
+const tiers = legendaryTiers.map(tier => tier.multiplier);
+export const validMultiplier = (value) => (tiers.includes(value) ? value : 1);
 
 export function legendaryChance(kind, purchases, boost) {
   const steps = Math.min(MAX_HALVINGS, Math.floor(purchases / ODDS_STEP));
   return Math.min(1, (perks.legendary.odds[kind] * boost) / (100 * 2 ** steps));
 }
 
-export function starterPerks(kind) {
-  const owned = {};
-  for (const rule of starters) if (rule.source === kind) owned[rule.key] = true;
-  return owned;
-}
+export const starterPerks = kind => kind === perks.luckyLemon.source ? { luckyLemon: true } : {};
 
 // One deterministic stream per village, design and paid purchase number.
 // Opening the shop, moving a ghost and loading a save never advance it.
@@ -94,72 +85,46 @@ export function rollStream(seed, kind, ordinal) {
   };
 }
 
-// One sample selects both rarity
-// and tier. Neighbour effects each get an independent draw after that.
+// Legendary always takes the first draw, even when previews hide its tier.
+// Each eligible neighbour perk gets its own draw in catalogue order.
 export function rollPerks(kind, chance, random) {
   const owned = {};
-  for (const rule of drops) {
-    if (!rule.odds[kind]) continue;
-    const probability = rule === perks.legendary ? chance : rule.odds[kind] / 100;
-    const sample = random();
-    if (sample >= probability) continue;
-    if (!rule.tiers) {
-      owned[rule.key] = true;
-      continue;
-    }
+  if (!perks.legendary.odds[kind]) return owned;
+  const draw = random();
+  if (draw < chance) {
     let cumulative = 0;
-    for (const { multiplier, percent } of rule.tiers) {
+    for (const { multiplier, percent } of legendaryTiers) {
       cumulative += percent;
-      if (sample < (probability * cumulative) / 100) {
-        owned[rule.key] = multiplier;
+      if (draw < (chance * cumulative) / 100) {
+        owned.legendary = multiplier;
         break;
       }
     }
   }
+  for (const { key, odds } of recipes) {
+    if (!odds[kind] || random() >= odds[kind] / 100) continue;
+    owned[key] = true;
+  }
   return owned;
 }
 
-export function restorePerks({ kind, perks: saved }, awarded, restoreBoost) {
+export function restorePerks({ kind, perks: saved }, starter, restoreBoost) {
   if (!saved) return {};
   const owned = {};
   const factor = validMultiplier(saved.legendary);
   if (factor > 1) owned.legendary = factor;
   const rush = saved.rushHour && restoreBoost(saved.rushHour);
   if (rush) owned.rushHour = rush;
-  for (const { source, key } of starters) {
-    if (kind === source && saved[key] === true && !awarded.has(key)) {
-      owned[key] = true;
-      awarded.add(key);
-    }
-  }
+  if (starter && kind === perks.luckyLemon.source && saved.luckyLemon === true) owned.luckyLemon = true;
   for (const { key, odds } of recipes) {
     if (odds[kind] && saved[key] === true) owned[key] = true;
   }
   return owned;
 }
 
-export function factorFor(rule, value) {
-  return rule.duration ? (value.factor ?? rule.factor) : validMultiplier(value);
-}
-
 export function productionFactor(site) {
-  let total = 1;
-  for (const rule of multipliers) {
-    const value = site.perks?.[rule.key];
-    if (value) total *= factorFor(rule, value);
-  }
-  return total;
-}
-
-export function grantTimed(site, rule, now, award) {
-  const item = { until: now + rule.duration, ...award };
-  // Newer wins always end later. Only retain older wins while stronger.
-  let current = site.perks[rule.key],
-    previous;
-  while (current && current.factor > item.factor) {
-    previous = current;
-    current = current.next;
-  }
-  if (previous) previous.next = item;
-  else site.perks[rule.key] = item;
+  const owned = site.perks;
+  if (!owned) return 1;
+  const { legendary, rushHour } = owned;
+  return (legendary ? validMultiplier(legendary) : 1) * (rushHour ? rushHour.factor ?? RUSH_FACTOR : 1);
 }

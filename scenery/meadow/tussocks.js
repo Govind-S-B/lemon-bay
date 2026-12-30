@@ -1,66 +1,12 @@
-import * as T from 'three';
+import * as T from '../../vendor/three.module.js';
 import { windField } from './wind.js';
-import { Shape, Scatter, random, noise, smooth, clamp, mix } from '../core.js';
+import { paintAwns, size, span } from './brushes.js';
+import { Shape, Scatter, smooth } from '../core.js';
 
-// Paint long bundles of awns. The lighter face of a folded blade follows
-// its curve all the way into the tiny bright point. Store the ink with
-// coverage so each bundle also has an unbroken silhouette at map scale.
-const size = 192;
-function awns() {
-  const r = random(63154);
-  const span = size * 4;
-  const pixels = new Uint8Array(4 * span * span);
-  for (let i = 0; i < 16; i++) {
-    const base = size * ((i % 4) + (i >> 2) * span);
-    const crown = r(0.27, 0.73);
-    for (let j = 0; j < 32; j++) {
-      const x = r(0.093, 0.907),
-        diff = x - crown;
-      const loose = j > 28;
-      const shoulder = loose ? r(0.687, 0.98) : r(0.682, 0.909) - 0.135 * diff * diff - 0.259 * (j / 32) ** 3;
-      const slant = r(-0.044, 0.044) + 0.061 * diff;
-      const curl = r(-0.054, 0.054);
-      const paint = r(0.412, 0.596);
-      for (let i = 0; i < 6; i++) {
-        if (loose && i > 1) break;
-        const fine = i === 5 || loose;
-        const x0 = x + r(-0.047, 0.047);
-        const drift = slant + r(-0.077, 0.077);
-        const tip = Math.min(0.984, shoulder + (fine ? r(0.053, 0.181) : r(-0.083, 0.041)));
-        const width = size * (fine ? r(0.005, 0.012) : r(0.008, 0.026));
-        const tint = paint + r(-0.145, 0.133);
-        const flip = r() < 0.5 ? -1 : 1;
-        for (let y = 0; y < tip * size; y++) {
-          const t = y / (size * tip);
-          const centre = size * (x0 + t * t * drift + 4 * curl * t * (1 - t));
-          const half = width * Math.sqrt(1 - t) * (0.71 + 0.67 * t);
-          const high = smooth(0.54, 0.98, t);
-          for (
-            let a = Math.max(0, Math.floor(centre - half));
-            a <= Math.min(size - 1, Math.ceil(centre + half));
-            a++
-          ) {
-            const edge = Math.abs(a - centre);
-            const f = (flip * (a - centre)) / (half + 0.45);
-            const value = clamp(
-              tint + 0.072 * f + 0.061 * (1 - 2 * Math.abs(f)) + high * 0.071 + (loose ? 0.144 * t : 0),
-            );
-            const alpha = 0.87 * clamp(half + 0.69 - edge);
-            const k = 4 * (base + span * y + a),
-              old = 1 - alpha;
-            pixels[k] = pixels[k] * old + 255 * value * alpha;
-            pixels[k + 1] = pixels[k + 1] * old + 255 * t * alpha;
-            pixels[k + 2] = pixels[k + 2] * old + 255 * high * alpha * (fine ? 1 : 0.27);
-            pixels[k + 3] = pixels[k + 3] * old + 255 * alpha;
-          }
-        }
-      }
-    }
-  }
+export function ribbonTexture(pixels) {
   const texture = new T.DataTexture(pixels, span, span);
   texture.generateMipmaps = texture.needsUpdate = true;
-  texture.minFilter = T.LinearMipmapLinearFilter;
-  texture.magFilter = T.LinearFilter;
+  texture.linear = true;
   return texture;
 }
 
@@ -87,9 +33,9 @@ function plant() {
           const curl = -0.046 * t * t;
           const f = 0.134 - 0.012 * t;
           const z = (skirt * f + curl) * (0.751 + 0.249 * dome);
-          const k = s.point(side * w, h * t - 0.078, z, [(skirt + 1) * 0.5, 1, 1], u, t);
-          if (x && y) s.quad(k - across - 2, k - across - 1, k, k - 1);
+          s.point(side * w, h * t - 0.078, z, [(skirt + 1) * 0.5, 1, 1], u, t);
         }
+        if (y) s.joinRow(across + 1);
       }
     }
     levels.push([start, s.index.length - start]);
@@ -140,8 +86,8 @@ const wind = `
 
 const silk = `
   uniform sampler2D awns;
-  varying vec2 brush;
-  varying vec3 arch;
+  in vec2 brush;
+  in vec3 arch;
   void main() {
     vec2 pitch=fwidth(U);
     float lod=clamp(log2(${size}.*max(pitch.x,pitch.y))-.76,0.,5.);
@@ -163,34 +109,15 @@ const silk = `
     vec3 glow=mix(vec3(.594,.762,.286),vec3(1.,.962,.717),gold);
     light+=glow*(.058*crest+.189*fibres.b)*smoothstep(.214,.642,C.g);
     light-=.62*max(light-.913,vec3(0.));
-    gl_FragColor=vec4(light,.81*a);
+    frag=vec4(light,.81*a);
   }`;
 
-// Along the warmer hillside, scalloped lanes of taller plants alternate
-// with finer undergrowth. The fine coat can sample this same field to
-// part below a crest and grow back to full height between the ribbons.
-export function drift(x, z, gold) {
-  if (gold <= 0.28) return 0;
-  const u = (x - z) * Math.SQRT1_2,
-    v = (x + z) * Math.SQRT1_2;
-  const fold = noise(0.149 * u - 3.27, 0.197 * v);
-  const lane = v - 0.157 * u + 2.62 * fold + 1.39 * Math.sin(0.418 * u + 0.132 * v);
-  const pocket = noise(0.207 * u + 2.28, 0.452 * lane);
-  const feather = noise(0.682 * u + 0.32 * v, 0.96 * lane - 3.13);
-  const wash = 0.647 * pocket + 0.212 * feather + 0.141 * fold;
-  return smooth(0.28, 0.883, gold) * (0.098 + 0.902 * smooth(0.23, 0.698, wash));
-}
-
-export function tussocks({ air, pal, land }) {
+export function tussocks({ air, pal, plants }) {
   const detail = { value: 1 };
-  const material = pal.paint(silk, { awns: { value: awns() }, detail }, wind, {
-    blending: T.CustomBlending,
-    blendAlpha: 0.366,
-  });
-  material.vertexShader =
-    `
-    varying vec2 brush;
-    varying vec3 arch;
+  const awns = { value: null };
+  const material = pal.paint(silk, { awns, detail }, wind, `
+    out vec2 brush;
+    out vec3 arch;
     ${windField}
     uniform sampler2D heights,sunMap;
     uniform vec2 sun;
@@ -199,64 +126,19 @@ export function tussocks({ air, pal, land }) {
       float d=textureLod(sunMap,uv,1.94).r*26.-3.-y;
       return smoothstep(.16,1.33,d);
     }
-  ` + material.vertexShader;
-  const tussocks = new Scatter(air, material, 'Tussocks • arching plumes', true);
-  const g = plant(),
-    r = random(13949),
-    select = random(6278);
-  const bound = 83.6 * Math.SQRT2;
-  for (let j = -267; j <= 267; j++) {
-    const d = 0.443 * j,
-      side = bound - Math.abs(d);
-    for (let i = -Math.floor(side / 0.492); i <= side / 0.492; i++) {
-      const u = (i + r(-0.52, 0.52) + ((j * 0.618034) % 1)) * 0.492;
-      const swirl = noise(0.316 * u, 0.271 * d);
-      const v = d + r(-0.297, 0.297) + 1.576 * (swirl - 0.5);
-      const x = (v + u) * Math.SQRT1_2,
-        z = (v - u) * Math.SQRT1_2;
-      if (Math.max(Math.abs(x), Math.abs(z)) < 23) continue;
-      const tuftData = land.planting(x, z);
-      if (!tuftData) continue;
-      const { height, growth, tone, gold, lean } = tuftData;
-      if (growth < 0.07 || r() > 1.39 * growth) continue;
-      const patch = drift(x, z, gold);
-      if (patch < 0.054 || select() > 0.947 * patch) continue;
-      const band = noise(0.145 * u - 4.38, 0.291 * v + 0.1 * u + swirl);
-      const shape = noise(0.586 * u + 2.78, 0.933 * v + 1.42 * band);
-      const swell = smooth(0.193, 0.802, 0.52 * band + 0.48 * shape);
-      const base = land.ground(x, z);
-      const slope = land.ground(x - 0.188, z - 0.763) - base;
-      const color =
-        r(0.974, 1.04) *
-        (0.849 + 0.184 * swell) *
-        (1 - 0.126 * Math.tanh(slope * 3.14) - 0.151 * smooth(0.101, 0.582, slope));
-      const contact = Math.min(
-        land.contact(x, z),
-        land.contact(x + 0.38, z - 0.34),
-        land.contact(x + 0.05, z - 0.35),
-      );
-      const h =
-        height *
-        (0.831 + 0.486 * swell + 0.223 * gold) *
-        mix(0.637, 1, smooth(0.84, 0.99, contact)) *
-        r(0.864, 1.14) *
-        (0.81 + 0.31 * patch);
-      const width = (0.584 + 0.46 * height + 0.198 * swell) * r(0.834, 1.176) * (0.6 + 0.4 * growth);
-      const turn = 0.785 + 0.21 * (lean - 1.1) + 0.29 * (swirl - 0.5) + r(-0.36, 0.36);
-      const tile = Math.floor(u / 8) * 128 + Math.floor(v / 8);
-      const tint = [
-        clamp(tone[0] * color * (0.936 + 0.085 * gold)),
-        clamp(tone[1] * color * (1 - 0.062 * gold)),
-        clamp((tone[2] + 0.035 - 0.056 * gold) * color),
-      ];
-      tussocks.put(g, x, base - 0.027, z, width, h, width, turn, tint, tile);
-    }
-  }
-  for (const m of tussocks.build()) {
-    m.userData.sway = 1.23;
-    m.boundingSphere.radius += m.userData.sway;
-  }
+  `, { blending: T.CustomBlending, blendAlpha: 0.366 });
+  const tussocks = new Scatter(air, material, 'Tussocks • arching plumes');
+  const g = plant();
+  // With flutter and all three skirts, bow spans [-.793, 1.277]
+  // heights. The vertical projection includes up to .27 slope correction.
+  g.userData.fieldBound = {
+    x: 0.171, y: 0.665, w: 0.582, h: 1.036, u: 0.438, v: 0.494, pad: 0.152,
+  };
+  tussocks.build(1.23, plants[2], [g]);
   return {
+    paint(pixels = paintAwns()) {
+      awns.value = ribbonTexture(pixels);
+    },
     update(zoom) {
       detail.value = smooth(21, 14, zoom);
       g.setDrawRange(...g.userData.levels[zoom < 7.4 ? 0 : detail.value ? 1 : 2]);

@@ -1,27 +1,22 @@
-import { woodlandMesh } from './grove.js';
 import { Scatter, Shape, random, tint, rgb, blend, TAU, noise, smooth, mix } from './core.js';
 import { tuft, fern, bloom } from './plants.js';
 import { graniteTone } from './stone.js';
 
-// Small plants share their meshes across groves. A few low leaves in front
-// of each fork visually tie the wood into the turf at ground level.
+// Share the same clumps and fronds across groves.
 export function understory(group, pal, land, stone, grass, seed) {
   const r = random(seed + 16057),
     art = random(59174);
   const plants = new Scatter(group, pal.plants, 'Grove • woodland herbs');
-  const clumps = Array.from({ length: 4 }, (_, i) => {
+  const forms = Array.from({ length: 6 }, (_, i) => {
     const s = new Shape();
     s.far = [];
-    tuft(s, art, 0, 0, 0, 1, rgb(0x86b432));
-    if (i & 1) tuft(s, art, -0.446, -0.061, 0.17, 0.613, rgb(0x698f1b));
-    if (i === 3) bloom(s, art, -0.17, 0, 0.08, 1.05, rgb(0xffdc61));
-    return woodlandMesh(s);
-  });
-  const fronds = Array.from({ length: 2 }, () => {
-    const s = new Shape();
-    s.far = [];
-    fern(s, art, 0, 0, 0, 1);
-    return woodlandMesh(s);
+    if (i >= 4) fern(s, art);
+    else {
+      tuft(s, art, 0, 0, 0, 1, rgb(0x86b432));
+      if (i & 1) tuft(s, art, -0.446, -0.061, 0.17, 0.613, rgb(0x698f1b));
+      if (i === 3) bloom(s, art, -0.17, 0, 0.08, 1.05, rgb(0xffdc61));
+    }
+    return s.geometry();
   });
   const ground = land.ground;
   // Follow the winding gap in the western canopy.
@@ -37,8 +32,7 @@ export function understory(group, pal, land, stone, grass, seed) {
     if (x < -25 && (land.path(x, z) < 1.942 || Math.abs(z - land.trailZ(x)) < 2.552)) return false;
     const u = x + 39, v = z - 12;
     if (v > -25 && v < 1.61 && Math.abs(u - center(v)) < extent(v) * 0.76) return false;
-    if (v > 1 && v < 3.02 && Math.hypot(u / 2.27, v / 2.35) < 1.081) return false;
-    return true;
+    return v <= 1 || v >= 3.02 || Math.hypot(u / 2.27, v / 2.35) >= 1.081;
   }
   function add(g, x, z, h) {
     const y = ground(x, z);
@@ -47,11 +41,10 @@ export function understory(group, pal, land, stone, grass, seed) {
     land.shade(x, z, h * 0.951, 0.314);
   }
   function bed(x, z, w) {
-    if (!suited(x, z)) return;
     const f = r() < 0.338;
     const h = w * r(0.264, 0.434);
-    if (f) add(fronds[r() < 0.5 ? 0 : 1], x, z, h * 1.567);
-    else add(clumps[r() < 0.051 ? 3 : 1], x, z, h);
+    if (f) add(forms[r() < 0.5 ? 4 : 5], x, z, h * 1.567);
+    else add(forms[r() < 0.051 ? 3 : 1], x, z, h);
     const a = r(0, TAU);
     for (let i = 0; i < 4; i++) {
       const length = r(0.72, 1.65) * h;
@@ -59,13 +52,13 @@ export function understory(group, pal, land, stone, grass, seed) {
         z1 = z + Math.sin(a + i * 1.58) * length;
       const size = h * r(0.34, 0.779);
       if (!suited(x1, z1)) continue;
-      add(clumps[r() < 0.51 ? 2 : 0], x1, z1, size);
+      add(forms[r() < 0.51 ? 2 : 0], x1, z1, size);
     }
   }
   function chips(x, z, w) {
     for (let j = 0; j < 4; j++) {
       const xx = x + r(-0.83, 0.74) * w,
-        zz = z + r(-1, 1) * w;
+        zz = z + r(1) * w;
       if (!suited(xx, zz)) continue;
       const d = (j === 0 ? 0.53 : r(0.102, 0.33)) * w,
         y = ground(xx, zz);
@@ -84,19 +77,16 @@ export function understory(group, pal, land, stone, grass, seed) {
     }
   }
 
-  // Loose fern drifts in the sheltered pockets between the contour lines.
+  // Ferns follow the western gap.
   for (let i = 0; i < 229; i++) {
-    const u = r(-22, 24),
-      v = r(-24, 6.46);
-    const x = -39 + u, z = 12 + v;
+    const x = -39 + r(-22, 24), z = 12 + r(-24, 6.46);
     if (!suited(x, z)) continue;
     bed(x, z, r(0.943, 1.446));
     if (r() < 0.19) chips(x - 0.35, z + 0.24, r(0.47, 0.81));
   }
 
-  // Fine grass in broken, tapered patches on the meadow-facing edge.
+  // Taper the grass near the meadow.
   function moss(x, z, radius) {
-    if (!suited(x, z)) return;
     const count = 53 * radius * radius;
     const c = blend(rgb(0x65912e), rgb(0x9cba39), noise(x * 0.47, z * 0.47));
     for (let j = 0; j < count; j++) {
@@ -115,8 +105,8 @@ export function understory(group, pal, land, stone, grass, seed) {
     const off = r(25.64, 29.64);
     const x = side === 0 ? along : side === 1 ? off : -off,
       z = side === 0 ? -off : along;
-    if ((side === 2 && land.path(x, z) < 1.87) || !suited(x, z)) continue;
-    if (i % 3 !== 2 || r() < 0.44) bed(x, z, r(0.697, 1.036));
+    if (!suited(x, z)) continue;
+    if (side !== 2 || r() < 0.44) bed(x, z, r(0.697, 1.036));
     moss(x, z, r(0.48, 1.19));
   }
   return plants.build();

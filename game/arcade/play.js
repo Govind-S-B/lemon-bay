@@ -3,41 +3,41 @@ import { escape } from '../format.js';
 import { ROUND_LIMIT, RUSH_FACTOR, RUSH_TIME, RUSH_STEP, MAX_RUSH, rushFactor } from '../rush.js';
 import { alarm } from '../rush-ui.js';
 import { multiplier, round } from './games.js';
-import { board, pulse } from './boards.js';
-import { controls } from './input.js';
-import { food } from './art.js';
+import { board, pulse, scaleBar } from './boards.js';
+import { controls, focus, isActionKey } from './input.js';
 
 const minutes = RUSH_TIME / 60000;
 const points = (n) => n.toLocaleString('en-US');
-const fruit = ['lemons', 'strawberries', 'grapes', 'pears'];
+
+function preventRepeat(event) {
+  if (event.repeat && isActionKey(event.key)) event.preventDefault();
+}
 
 export function play(panel, site, opened, finish) {
-  // Only the first round can award a prize. Rematches keep the best score
-  // for this dialog without writing to the village save.
-  let active;
-  function practice(best) {
+  // Only the first round awards a prize.
+  let active = attempt(panel, site, opened, finish, offerPractice, 0);
+  // Release the old board while the score screen is open. Keep only the best score.
+  function offerPractice(best) {
     active.dispose();
-    active = attempt(panel, site, Date.now(), null, practice, best);
+    active = null;
+    return () => {
+      active = attempt(panel, site, Date.now(), null, offerPractice, best);
+    };
   }
-  active = attempt(panel, site, opened, finish, practice, 0);
   return {
-    update: (now) => active.update(now),
-    dispose: () => active.dispose(),
+    update: (now) => active?.update(now),
+    dispose: () => active?.dispose(),
   };
 }
 
-function attempt(panel, site, opened, finish, replay, best) {
+function attempt(panel, site, opened, finish, rematch, best) {
   const { game: g, update: step, tap } = round(site.kind);
   const practice = !finish;
+  const goal = points(g.goal);
+  const practiceTitle = () => (g.score > best ? 'New best!' : 'Target beaten!');
   const reward = practice
     ? `<b>Best ${points(best)} pts</b><small>No bonus in practice</small>`
     : `<b>${icon('coin')} At least ${RUSH_FACTOR}× sales · ${minutes} min</b><small>Closing forfeits this rush</small>`;
-  const prompt =
-    g.kind === 'press'
-      ? '<b class="order-fruit"></b>'
-      : g.kind === 'tower'
-        ? '<b class="next-floor"></b>'
-        : '';
   panel.innerHTML = `<div class="board enter rush-board">
     <header>${alarm}<h2 id="panel-title">${practice ? 'Practice' : 'Rush Hour'}</h2>
       <button class="tool exit" data-do="close" aria-label="${practice ? 'Close practice' : 'Close and forfeit this rush'}">${icon('x')}</button>
@@ -48,9 +48,9 @@ function attempt(panel, site, opened, finish, replay, best) {
           <div><strong>${g.title}</strong><small>${escape(site.name)}</small></div>
           <span class="rush-time">${icon('clock')}<time role="timer"></time></span>
         </div>
-        <p id="rush-hint">${g.hint} ${prompt}</p>
+        <p id="rush-hint">${g.hint} </p>
         <div class="rush-score" role="status">
-          <span><b>0</b> / ${points(g.goal)} pts</span>
+          <span><b>0</b> / ${goal} pts</span>
           <span class="rush-chain"><span></span><b>1×</b><i></i></span>
         </div>
         <div class="rush-meter"><i></i></div>
@@ -59,53 +59,38 @@ function attempt(panel, site, opened, finish, replay, best) {
       <div class="rush-reward">${reward}</div>
     </div>
   </div>`;
-  const field = panel.querySelector('.playfield');
-  const paint = board(field, g);
-  const score = panel.querySelector('.rush-score b');
-  const chain = panel.querySelector('.rush-chain');
-  const factor = chain.querySelector('b');
-  const pace = chain.querySelector('i');
-  const bar = panel.querySelector('.rush-meter i');
-  const clock = panel.querySelector('time');
-  const order = panel.querySelector('.order-fruit');
-  const next = panel.querySelector('.next-floor');
-  const footer = panel.querySelector('.rush-reward');
-  const exit = panel.querySelector('.exit');
-  // Use a continuous clock for motion and respect the company deadline
-  // after sleep or a suspended tab.
+  const [exit, body, clock, hint, pointsBox, chain, bar, field, footer] = panel.querySelectorAll(
+    '.exit, .rush-body, time, #rush-hint, .rush-score > span, .rush-meter i, .playfield, .rush-reward',
+  );
+  const score = pointsBox.firstElementChild;
+  const paint = board(field, g, hint);
+  const [streak, factor, pace] = chain.children;
+  const timer = clock.parentElement;
+  // Keep motion continuous and honor the deadline after sleep.
   const origin = performance.now() - Math.max(0, Date.now() - opened);
-  let closed = false,
-    done = false,
-    tier = 0,
-    expired = false,
-    displayed = 0,
-    reveal,
-    last,
-    lastChain,
-    lastNext,
-    second;
+  let closed = false, expired = false, tier = 0, displayed = 0;
+  let reveal, last, lastChain, second;
 
   function result() {
-    const won = g.result === 'won' && tier > 0;
+    const high = Math.max(g.score, best);
     let title, message;
     if (g.result === 'time') {
       title = 'Time’s up!';
       const gap = g.goal - g.score;
       message = g.score
-        ? points(gap) + (gap === 1 ? ' pt' : ' pts') + ' short of ' + points(g.goal)
-        : 'Score ' + points(g.goal) + ' pts to win';
+        ? points(gap) + (gap === 1 ? ' pt' : ' pts') + ' short of ' + goal
+        : 'Score ' + goal + ' pts to win';
     } else if (!tier) {
       title = 'Rush expired';
       message = 'No bonus this visit';
     } else if (practice) {
-      title = g.score > best ? 'New best!' : 'Target beaten!';
-      message = 'Best ' + points(Math.max(g.score, best)) + ' pts';
+      title = practiceTitle();
+      message = 'Best ' + points(high) + ' pts';
     } else {
       title = 'Rush Hour won!';
       message = icon('coin') + ' ' + tier + '× sales for ' + minutes + ' minutes';
     }
-    const body = panel.querySelector('.rush-body');
-    body.className = 'rush-result' + (won ? ' victory' : '');
+    body.className = 'rush-result' + (tier ? ' victory' : '');
     body.innerHTML = `<div class="rush-medal">${icon(site.kind)}</div>
       <h3>${title}</h3><b>${g.title} · ${points(g.score)} pts</b>
       <p>${message}</p>
@@ -114,76 +99,71 @@ function attempt(panel, site, opened, finish, replay, best) {
         <button class="key ${practice ? 'green' : 'ivory'}" data-practice>${practice ? 'Play again' : 'Practice'}</button>
       </div>`;
     body.setAttribute('role', 'status');
-    body.addEventListener('keydown', (event) => {
-      if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
-    });
-    body
-      .querySelector('[data-practice]')
-      .addEventListener('click', () => replay(Math.max(g.score, best)), { once: true });
-    body.querySelector('.green').focus({ preventScroll: true });
+    body.addEventListener('keydown', preventRepeat);
+    const [back, again] = body.querySelectorAll('button');
+    again.addEventListener('click', rematch(high), { once: true });
+    focus(practice ? again : back);
+  }
+
+  function secure(earned) {
+    if (!tier) {
+      exit.ariaLabel = 'Close';
+      footer.classList.add('secured');
+      pointsBox.classList.add('secured');
+    }
+    tier = earned;
+    if (!practice) {
+      const threshold = g.goal + (tier + 1 - RUSH_FACTOR) * RUSH_STEP;
+      const nextTier = tier < MAX_RUSH ? tier + 1 + '× at ' + points(threshold) : 'Maximum bonus';
+      footer.innerHTML = `<b>${icon('coin')} ${tier}× secured</b><small>${nextTier}</small>`;
+    }
+    if (!practice || best > g.score) pulse(footer.firstChild, { scale: [1, 1.1, 1] });
   }
 
   function update(now, index) {
-    if (closed || done) return;
+    if (closed || g.result) return;
     const t = Math.max(displayed, now - opened, performance.now() - origin);
     if (index != null) tap(index, t, displayed);
     step(t);
-    paint(t);
+    const changed = last !== g.feedback;
+    paint(t, changed);
     displayed = t;
     const remaining = Math.max(0, Math.min(g.seconds * 1000, (g.end ?? ROUND_LIMIT) - t));
     const tenths = Math.ceil(remaining / 100);
     if (second !== tenths) {
       second = tenths;
       clock.textContent = (tenths / 10).toFixed(1) + 's';
-      clock.parentElement.classList.toggle('last-seconds', tenths <= 50);
-    }
-    if (next && g.next !== lastNext) {
-      lastNext = g.next;
-      next.textContent = g.index === 12 ? 'Clear!' : (g.down ? 'Down ' : 'Up ') + g.next;
+      timer.classList.toggle('last-seconds', tenths <= 50);
     }
     if (lastChain !== g.chain) {
       lastChain = g.chain;
-      chain.firstChild.textContent = 'Streak ' + g.chain;
-      factor.textContent = multiplier(g.chain) + '×';
-      chain.classList.toggle('hot', g.chain >= 4);
-      pace.hidden = !g.chain;
-      if (g.chain === 4 || g.chain === 8) pulse(factor, { scale: [1, 1.24, 1] });
+      streak.textContent = 'Streak ' + lastChain;
+      const text = multiplier(lastChain) + '×';
+      if (factor.textContent !== text) factor.textContent = text;
+      chain.classList.toggle('hot', lastChain >= 4);
+      pace.hidden = !lastChain;
+      if (lastChain === 4 || lastChain === 8) pulse(factor, { scale: [1, 1.24, 1] });
     }
-    if (g.chain) pace.style.transform = 'scaleX(' + Math.max(0, (g.until - t) / g.chainTime) + ')';
-    if (last !== g.feedback) {
+    if (lastChain) scaleBar(pace, Math.max(0, (g.until - t) / g.chainTime));
+    if (changed) {
       last = g.feedback;
-      if (last?.points > 0) {
+      if (last?.points < 0) pulse(timer, [{ backgroundColor: '#fe3b13' }, {}], 330);
+      else if (last?.points > 0) {
         score.textContent = points(g.score);
-        bar.style.transform = 'scaleX(' + Math.min(1, g.score / g.goal) + ')';
-      }
-      if (order) order.innerHTML = food(g.fruit) + fruit[g.fruit];
-      if (last?.points < 0) pulse(clock.parentElement, [{ backgroundColor: '#fe3b13' }, {}], 330);
-      // Save each new reward tier immediately, including on the very
-      // last move. Neither practice nor a repeat score extends the bonus.
-      const earned = rushFactor(g.score);
-      if (earned > tier && !expired) {
-        const saved = practice || finish(g.score);
-        if (closed) return;
-        if (saved) {
-          tier = earned;
-          exit.ariaLabel = 'Close';
-          footer.classList.add('secured');
-          score.parentElement.classList.add('secured');
-          if (!practice) {
-            const threshold = g.goal + (tier + 1 - RUSH_FACTOR) * RUSH_STEP;
-            const nextTier = tier < MAX_RUSH ? tier + 1 + '× at ' + points(threshold) : 'Maximum bonus';
-            footer.innerHTML = `<b>${icon('coin')} ${tier}× secured</b><small>${nextTier}</small>`;
-          }
-          if (!practice || best > g.score) pulse(footer.firstChild, { scale: [1, 1.1, 1] });
-        } else expired = true;
-      }
-      if (practice && tier) {
-        const label = g.score > best ? 'New best!' : 'Target beaten!';
-        if (footer.lastChild.textContent !== label) footer.lastChild.textContent = label;
+        scaleBar(bar, Math.min(1, g.score / g.goal));
+        const earned = rushFactor(g.score);
+        if (earned > tier && !expired) {
+          expired = !practice && !finish(g.score);
+          if (closed) return;
+          if (!expired) secure(earned);
+        }
+        if (practice && tier) {
+          const label = practiceTitle();
+          if (footer.lastChild.textContent !== label) footer.lastChild.textContent = label;
+        }
       }
     }
     if (g.result) {
-      done = true;
       if (!practice) finish(0);
       if (closed) return;
       exit.ariaLabel = 'Close';
@@ -192,7 +172,7 @@ function attempt(panel, site, opened, finish, replay, best) {
   }
   const unbind = controls(field, g, (i) => update(Date.now(), i));
   if (!panel.open) panel.showModal();
-  field.querySelector('button').focus({ preventScroll: true });
+  focus(field.querySelector('button'));
   update(opened);
   return {
     update,

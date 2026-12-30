@@ -1,4 +1,5 @@
-import * as T from 'three';
+import * as T from '../vendor/three.module.js';
+import { offscreen, restorePass } from '../scenery/core.js';
 
 // Each model is already a single mesh in its own bind pose. Keep only its
 // address on the geometry. The same position/normal feed both the study
@@ -34,8 +35,8 @@ const address = `
 `;
 
 const surface = `
-  varying vec4 mould;
-  varying vec3 facing;
+  in vec4 mould;
+  in vec3 facing;
 `;
 const depth = `
   uniform highp sampler2D cuts;
@@ -60,7 +61,7 @@ const depth = `
   }
 `;
 const vertex =
-  surface +
+  surface.replaceAll('in ', 'out ') +
   bind +
   `
   void bindSky(vec3 p,vec3 n){
@@ -68,11 +69,12 @@ const vertex =
     facing=n;
   }
 `;
-// All seven rigs have fewer than 128x128 vertices. One texel per vertex,
-// indexed by the unmodified vertex number even when switching LOD.
+// Baked actors follow the generic visitor (slot 16). Store one texel per
+// original vertex, keeping its address across detail levels and clones.
 const point = `
   ivec2 sampleAt(){
-    return ivec2(gl_VertexID&127,(gl_VertexID>>7)+128*(int(skySlot)-9));
+    int i=gl_VertexID+int(skySlot)-17;
+    return ivec2(i&127,i>>7);
   }
 `;
 const actorVertex =
@@ -80,7 +82,7 @@ const actorVertex =
   `
   uniform highp sampler2D actorCuts;
   float actorAmbient(){
-    if(skySlot>15.5)return .141;
+    if(skySlot==16.)return .141;
     return dot(texelFetch(actorCuts,sampleAt(),0).rg,vec2(1.,1./255.));
   }
 `;
@@ -109,48 +111,44 @@ export const shelter =
   }
 `;
 const encode = `
-  varying float high;
+  in float high;
   void main(){
     float f=fract(high*255.);
-    gl_FragColor=vec4(high-f/255.,f,0.,1.);
+    frag=vec4(high-f/255.,f,0.,1.);
   }
 `;
 
 export function skylight() {
-  const uniforms = { skyView: { value: directions }, actorCuts: { value: null }, workshops: { value: null } };
-  const slots = new Map();
+  const uniforms = { actorCuts: { value: null }, workshops: { value: null } };
+  // Called once for each template and resident during town assembly.
+  // Only the two finished textures survive the first draw.
+  const pending = [];
   let shopSlot = 0,
-    actorSlot = 8;
-  let workshops,
-    actors,
-    dirty = true,
-    castDirty = false;
-  function remember(root, character = false, key = root) {
-    const slot = slots.get(key)?.slot ?? (character ? ++actorSlot : ++shopSlot);
-    const parts = [];
-    slots.set(key, { slot, parts, character });
-    dirty = true;
-    if (character) castDirty = true;
+    vertices = 0;
+  function remember(root, character = false) {
+    const slot = character ? 0 : ++shopSlot;
     root.traverse((o) => {
       if (!o.isMesh || o.userData.decor || !o.layers.isEnabled(1)) return;
       if (!character && o.parent !== root) return;
-      o.geometry.userData.skySlot = slot;
-      parts.push(o.geometry);
+      o.geometry.userData.skySlot = character ? 17 + vertices : slot;
+      if (character) vertices += o.geometry.attributes.position.count;
+      pending.push(o.geometry);
     });
   }
 
   function bake(renderer) {
-    if (!dirty) return;
+    if (!pending.length) return;
     const atlas = new T.WebGLRenderTarget(352, 1536, { format: T.RGFormat });
-    const measure = { skyView: uniforms.skyView, cuts: { value: atlas.texture } };
+    const skyView = { value: directions };
+    const measure = { skyView, cuts: { value: atlas.texture } };
     const study = new T.ShaderMaterial({
-      uniforms: { skyView: uniforms.skyView },
+      uniforms: { skyView },
       side: T.DoubleSide,
       vertexShader:
         bind +
         address +
         `
-        varying float high;
+        out float high;
         void main(){
           vec3 q=restPoint(position)*skyView[gl_InstanceID];
           high=q.z+.5;
@@ -175,8 +173,9 @@ export function skylight() {
         address +
         depth +
         `
-        void main(){gl_FragColor=vec4(ambient());}`,
+        void main(){frag=vec4(ambient());}`,
     });
+    const rows = Math.ceil(vertices / 128);
     const points = new T.ShaderMaterial({
       uniforms: measure,
       depthTest: false,
@@ -187,65 +186,63 @@ export function skylight() {
         depth +
         point +
         `
-        varying float high;
+        out float high;
         void main(){
           bindSky(position,normal);
           high=ambient();
           gl_PointSize=1.;
-          gl_Position=vec4((vec2(sampleAt())+.5)/vec2(64.,448.)-1.,0.,1.);
+          gl_Position=vec4((vec2(sampleAt())+.5)/vec2(64.,${rows}.0*.5)-1.,0.,1.);
         }`,
       fragmentShader: encode,
     });
+    study.transient = project.transient = points.transient = true;
     points.points = true;
-    const prior = renderer.getRenderTarget(),
-      auto = renderer.autoClear,
-      sky = renderer.getClearColor(new T.Color()),
-      opacity = renderer.getClearAlpha(),
-      camera = new T.Camera(),
+    const camera = new T.Camera(),
       scene = new T.Scene();
-    renderer.setClearColor(0, 0);
-    workshops?.dispose();
-    workshops = new T.WebGLRenderTarget(1344, 1512, { format: T.RedFormat });
-    if (castDirty) actors ??= new T.WebGLRenderTarget(128, 896, { format: T.RGFormat, depthBuffer: false });
+    const workshops = new T.WebGLRenderTarget(1344, 1512, { format: T.RedFormat });
+    const rig = rows && new T.WebGLRenderTarget(128, rows, { format: T.RGFormat, depthBuffer: false });
+    const previous = offscreen(renderer);
+    const mesh = new T.Mesh(pending[0], study), list = [mesh];
+    mesh.userData.instances = {};
     let clear = true;
     try {
+      // Queue all three links before the first projection needs its result.
+      for (const m of [study, shopSlot && project, rows && points]) if (m) {
+        mesh.material = m;
+        renderer.warm?.(mesh);
+      }
       // The two passes can share one 352 x 1536 scratch image across
       // all models. No readback, rebatching or permanent depth buffer.
-      for (const { parts, character } of slots.values()) {
-        if (character && !castDirty) continue;
-        for (const g of parts) {
-          const mesh = new T.Mesh(g, study),
-            list = [mesh],
-            range = g.drawRange;
-          mesh.userData.instances = {};
-          mesh.count = views;
-          renderer.autoClear = true;
-          renderer.setRenderTarget(atlas);
-          if (g.userData.skyRange) g.drawRange = g.userData.skyRange;
-          try {
-            renderer.render(scene, camera, list);
-          } finally {
-            g.drawRange = range;
-          }
-          mesh.count = 2;
-          mesh.material = character ? points : project;
-          // Every resident vertex overwrites its texel. Workshop strips
-          // need a depth clear before the first opaque projection only.
-          renderer.autoClear = !character && clear;
-          if (!character) clear = false;
-          renderer.setRenderTarget(character ? actors : workshops);
+      for (const g of pending) {
+        const character = g.userData.skySlot > 8;
+        const range = g.drawRange;
+        mesh.geometry = g;
+        mesh.material = study;
+        mesh.count = views;
+        renderer.autoClear = true;
+        renderer.setRenderTarget(atlas);
+        if (g.userData.skyRange) g.drawRange = g.userData.skyRange;
+        try {
           renderer.render(scene, camera, list);
+        } finally {
+          g.drawRange = range;
         }
+        mesh.count = 2;
+        mesh.material = character ? points : project;
+        // Every resident vertex overwrites its texel. Workshop strips
+        // need a depth clear before the first opaque projection only.
+        renderer.autoClear = !character && clear;
+        if (!character) clear = false;
+        renderer.setRenderTarget(character ? rig : workshops);
+        renderer.render(scene, camera, list);
       }
       uniforms.workshops.value = workshops.texture;
-      if (actors) uniforms.actorCuts.value = actors.texture;
-      dirty = castDirty = false;
+      if (rig) uniforms.actorCuts.value = rig.texture;
+      pending.length = 0;
     } finally {
-      renderer.setRenderTarget(prior);
+      restorePass(renderer, previous);
       renderer.releaseDepth(workshops);
       atlas.dispose();
-      renderer.setClearColor(sky, opacity);
-      renderer.autoClear = auto;
       study.dispose();
       project.dispose();
       points.dispose();

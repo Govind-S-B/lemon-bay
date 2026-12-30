@@ -1,46 +1,32 @@
-import { readFileSync } from 'node:fs';
-import { assert, test } from './fixtures.mjs';
 import {
-  act,
-  advance,
-  buildingPerks,
-  combos,
-  comboPreview,
-  newCompany,
-  placementQuote,
-  quote,
-  restore,
-  saleStats,
-  serialize,
-  shops,
-  upgradeQuote,
-} from '../game/economy.js';
+  test, equal, deepEqual, ok, match, doesNotMatch, fail, reload, recover, stateText,
+} from './session.mjs';
+import {
+  build as buy, layouts, coachVillage, denied, place, demolish, checkSponsorTypes,
+  checkPeriod, checkBatch, checkPerks, checkLost, checkSpeed, checkDiscount, checkCost, checkFields,
+  act, advance, buildingPerks, combos, comboPreview, newCompany, placementQuote, quote, shops,
+} from './villages.mjs';
+import { readFileSync } from 'node:fs';
 import { recipes, rollPerks, perks } from '../game/perks.js';
 import { panelMarkup } from '../game/panels.js';
-import { coachVillage } from './villages.mjs';
 
-test('perk IDs and dynamic icon lookups survive release property mangling', () => {
+test('release property mangling preserves perk IDs, icon lookups and animation keys', () => {
   const mangled = new Set(
     readFileSync(new URL('../ship/three-properties.txt', import.meta.url), 'utf8').split(/\s+/),
   );
+  for (const key of ['scale', 'delay', 'translate', 'transform', 'opacity', 'offset',
+    'duration', 'easing', 'fill', 'backgroundColor']) ok(!mangled.has(key), key);
   for (const { key, effect } of Object.values(perks)) {
-    assert.ok(!mangled.has(key), key);
-    assert.ok(!mangled.has(effect), effect);
+    ok(!mangled.has(key), key);
+    ok(!mangled.has(effect), effect);
   }
 });
 
-function village() {
-  const state = newCompany(0);
-  state.coins = 100_000_000n;
-  return state;
+const village = layouts({ coins: 100_000_000n, level: 1 });
+const build = (s, kind, plot, ...draws) => buy(s, kind, plot, 0.99, draws);
+function checkNames(s, id, names) {
+  deepEqual(buildingPerks(s, id).map(({ recipe }) => recipe.key), names, id);
 }
-function build(state, kind, plot, ...draws) {
-  const id = act(state, 'build', kind, plot, { random: () => draws.shift() ?? 0.99 });
-  assert.ok(id);
-  return id;
-}
-const reload = (s, time = s.time) => restore(serialize(s), time);
-const names = (s, id) => buildingPerks(s, id).map(({ recipe }) => recipe.key);
 
 test('each paid category draws only eligible perks, independently at the advertised thresholds', () => {
   for (const kind of shops) {
@@ -50,94 +36,107 @@ test('each paid category draws only eligible perks, independently at the adverti
       for (const sample of [chance - 1e-8, chance]) {
         const draws = [0.99, ...eligible.map((r) => (r === rule ? sample : 0.99))];
         const owned = rollPerks(kind, 0.1, () => {
-          assert.ok(draws.length);
+          ok(draws.length);
           return draws.shift();
         });
-        assert.deepEqual(owned, sample < chance ? { [rule.key]: true } : {});
-        assert.equal(draws.length, 0);
+        deepEqual(owned, sample < chance ? { [rule.key]: true } : {});
+        equal(draws.length, 0);
       }
     }
   }
-  const s = village();
-  const id = build(s, 'market', [0, 0], 0, 0.2999, 0.1999);
-  assert.deepEqual(s.sites[id].perks, { legendary: 100, localSupply: true, industrialSupply: true });
-  assert.equal(saleStats(s, id).batch, 360000n);
-  assert.equal(saleStats(s, id).period, 18000);
-  assert.match(panelMarkup(s, id), /Inactive/);
-  assert.match(panelMarkup(s, id, null, 1, true), /Local Supply.*Industrial Supply/s);
-  assert.deepEqual(reload(s), s);
+  const [s, id] = village(['market', 0, 0, [0, 0.2999, 0.1999]]);
+  checkPerks(s, id, { legendary: 100, localSupply: true, industrialSupply: true });
+  checkBatch(s, id, 360000n);
+  checkPeriod(s, id, 18000);
+  match(panelMarkup(s, id), /Inactive/);
+  match(panelMarkup(s, id, null, 1, true), /Local Supply.*Industrial Supply/s);
+  deepEqual(reload(s), s);
 });
 
 test('ordinary pairs give nothing, one owner shares locally, and a recipient cannot relay it', () => {
-  const s = village();
-  const coffee = build(s, 'coffee', [0, 0]);
-  const plain = build(s, 'pizza', [-6, 0]);
-  assert.deepEqual(names(s, coffee), []);
-  assert.doesNotMatch(panelMarkup(s, coffee), /Lunch Rush|Industrial Supply/);
+  const [s, coffee, plain] = village(['coffee', 0, 0], ['pizza', -6, 0]);
+  checkNames(s, coffee, []);
+  doesNotMatch(panelMarkup(s, coffee), /Lunch Rush|Industrial Supply/);
   const owner = build(s, 'pizza', [6, 0], 0.99, 0.1);
-  assert.deepEqual(names(s, coffee), ['lunchRush']);
-  assert.deepEqual(names(s, plain), []);
-  assert.deepEqual(s.sites[coffee].perks, {});
-  assert.equal(saleStats(s, plain).period, 8000);
-  assert.equal(saleStats(s, coffee).period, 9600);
-  assert.match(panelMarkup(s, coffee), /From Pizza Shop 2/);
-  assert.deepEqual(comboPreview(s, owner).lost, [coffee]);
+  checkNames(s, coffee, ['lunchRush']);
+  checkNames(s, plain, []);
+  checkPerks(s, coffee, {});
+  checkPeriod(s, plain, 8000);
+  checkPeriod(s, coffee, 9600);
+  match(panelMarkup(s, coffee), /From Pizza Shop 2/);
+  checkLost(s, owner, [coffee]);
   const second = build(s, 'pizza', [0, 6], 0.99, 0.1);
-  assert.deepEqual(comboPreview(s, owner).lost, []);
-  assert.equal(saleStats(s, coffee).period, 9600);
-  assert.ok(act(s, 'demolish', owner));
-  assert.ok(act(s, 'place', second, [0, 15]));
-  assert.deepEqual(names(s, coffee), []);
-  assert.deepEqual(names(s, second), ['lunchRush']);
-  assert.equal(saleStats(reload(s), coffee).period, 12000);
+  checkLost(s, owner, []);
+  checkPeriod(s, coffee, 9600);
+  demolish(s, owner);
+  place(s, second, [0, 15]);
+  checkNames(s, coffee, []);
+  checkNames(s, second, ['lunchRush']);
+  checkPeriod(reload(s), coffee, 12000);
 });
 
 test('a row shares from an end through the middle, but not across a fourth ordinary stand', () => {
-  const s = village();
-  const a = build(s, 'press', [-11.5, 0.5]);
-  const b = build(s, 'press', [-3.5, 0.5]);
-  const c = build(s, 'press', [4.5, 0.5]);
-  assert.equal(combos(s).get(b).speed, 1);
+  const [s, a, b, c] = village(['press', [-11.5, -3.5, 4.5], 0.5]);
+  checkSpeed(s, b, 1);
   const owner = build(s, 'press', [12.5, 0.5], 0.99, 0.05);
-  assert.equal(combos(s).get(a).speed, 1);
-  for (const key of [b, c, owner]) assert.equal(combos(s).get(key).speed, 1.5);
-  assert.deepEqual(comboPreview(s, owner).lost, [b, c]);
-  assert.deepEqual(combos(s).get(b).groups[0].partners, [c, owner]);
+  checkSpeed(s, a, 1);
+  for (const key of [b, c, owner]) checkSpeed(s, key, 1.5);
+  checkLost(s, owner, [b, c]);
+  deepEqual(combos(s).get(b).groups[0].partners, [c, owner]);
 });
 
-test('placement distinguishes a possible perk from a guaranteed shared payout', () => {
-  const s = village();
+test('a returning Tower wins ties in build order and two-hop changes match a fresh layout', () => {
+  const [s, left, right, pizza, news] = village(
+    ['tower', [-16.5, 7.5], 0.5], ['pizza', 0, 0],
+    ['news', -15.5, 6.5], ['market', 16, 0],
+  );
+  const initial = combos(s), snapshot = structuredClone(initial);
+  for (const [id, plot, winner, change] of [
+    [left, [-7.5, 0.5], left, 0],
+    [news, [7.5, 8.5], right, 1],
+    [news, [-15.5, 6.5], left, -1],
+    [left, null, right, 0],
+  ]) {
+    const preview = comboPreview(s, id, plot);
+    equal(preview.after.get(pizza).groups.at(-1).anchor, winner);
+    equal(Math.sign(preview.siteDeltas.get(pizza) ?? 0), change);
+    ok(act(s, plot ? 'place' : 'demolish', id, plot));
+    deepEqual([...preview.after], [...combos(structuredClone(s))]);
+    deepEqual([...combos(s)], [...preview.after]);
+  }
+  deepEqual(initial, snapshot);
+});
+
+test('placement shows the rolled and guaranteed perks independently', () => {
+  const [s, factory] = village(['factory', 6.5, 0.5]);
   const plot = [0, 0];
-  const factory = build(s, 'factory', [6.5, 0.5]);
   const base = quote(s, 'market');
   const preview = comboPreview(s, 'market', plot);
-  assert.deepEqual(preview.possible, [perks.localSupply, perks.industrialSupply]);
-  assert.deepEqual(preview.candidates, [factory]);
-  assert.deepEqual(preview.gained, []);
-  assert.deepEqual(placementQuote(s, 'market', 1, preview), base);
+  const rolled = comboPreview(s, 'market', plot, { rollSeed: 'test-44' });
+  deepEqual(rolled.changes.map(c => c.recipe), [perks.localSupply, perks.industrialSupply]);
+  equal(rolled.after.get(factory).upgrade, 10);
+  equal(rolled.after.get(factory).sale, 20);
+  deepEqual(preview.gained, []);
+  deepEqual(placementQuote(s, 'market', 1, preview), base);
   const hit = structuredClone(s);
   const owner = build(hit, 'market', plot, 0.99, 0.1);
-  assert.equal(saleStats(hit, owner).batch, 4320n);
-  assert.equal(saleStats(hit, factory).batch, 33600n);
+  checkBatch(hit, owner, 4320n);
+  checkBatch(hit, factory, 33600n);
   const miss = build(s, 'market', plot);
-  assert.equal(saleStats(s, miss).batch, 3600n);
-  const guaranteed = comboPreview(hit, 'factory', [-6.5, 0.5]);
-  assert.deepEqual(guaranteed.possible, [perks.industrialSupply]);
-  assert.equal(guaranteed.sale, 20);
+  checkBatch(s, miss, 3600n);
+  checkFields(comboPreview(hit, 'factory', [-6.5, 0.5]), { upgrade: 0, sale: 20 });
 });
 
 test('incompatible villages are ignored and missing perks grant no bonuses', () => {
-  const s = village();
-  const id = build(s, 'coffee', [0, 0], 0, 0, 0);
+  const [s, id] = village(['coffee', 0, 0, [0, 0, 0]]);
   delete s.sites[id].perks;
-  assert.deepEqual(reload(s).sites[id].perks, {});
+  checkPerks(recover(s), id, {});
   s.version = 4;
-  assert.deepEqual(reload(s), newCompany(s.time));
+  deepEqual(recover(s), newCompany(s.time));
 });
 
 test('malformed ownership cannot add another category, promote an ordinary shop, or forge a win', () => {
-  const s = village();
-  const id = build(s, 'news', [0.5, 0.5]);
+  const [s, id] = village(['news', 0.5, 0.5]);
   const shop = s.sites[id];
   shop.multiplier = 100;
   shop.perks = {
@@ -151,72 +150,59 @@ test('malformed ownership cannot add another category, promote an ordinary shop,
     rushHour: { until: 2000 },
     constructor: true,
   };
-  assert.deepEqual(reload(s).sites[id].perks, {});
+  checkPerks(recover(s), id, {});
   shop.perks = { morningEdition: true };
-  assert.deepEqual(reload(s).sites[id].perks, { morningEdition: true });
+  checkPerks(recover(s), id, { morningEdition: true });
 });
 
 test('owned, shared and timed perks stack through Rush Hour expiration', () => {
   const s = coachVillage(0, true);
   const id = s.rush.shop;
-  assert.deepEqual(names(s, id), ['legendary', 'rushHour', 'lunchRush', 'industrialSupply']);
-  assert.equal(upgradeQuote(s, id).cost, 1080n);
-  assert.equal(saleStats(s, id).batch, 120000n);
+  checkNames(s, id, ['legendary', 'rushHour', 'lunchRush', 'industrialSupply']);
+  checkCost(s, id, 1080n);
+  checkBatch(s, id, 120000n);
   const until = s.sites[id].perks.rushHour.until;
   advance(s, until - 65000);
-  assert.match(
+  match(
     panelMarkup(s, id),
     /Perks.*Legendary.*Rush Hour.*data-rush-time>1:05.*Lunch Rush.*From Supermarket/s,
   );
   const warning = panelMarkup(s, id, null, 1, true);
-  assert.equal(warning.match(/Lunch Rush/g).length, 1);
-  assert.match(warning, /Pizza Shop will lose/);
+  equal(warning.match(/Lunch Rush/g).length, 1);
+  match(warning, /Pizza Shop will lose/);
   advance(s, until);
-  assert.equal(saleStats(s, id).batch, 12000n);
-  assert.doesNotMatch(panelMarkup(s, id), /data-rush-time/);
-  assert.deepEqual(names(s, id), ['legendary', 'lunchRush', 'industrialSupply']);
+  checkBatch(s, id, 12000n);
+  doesNotMatch(panelMarkup(s, id), /data-rush-time/);
+  checkNames(s, id, ['legendary', 'lunchRush', 'industrialSupply']);
 });
 
 test('the nine perks preserve the paid draw order and give every Tower Sponsorship without a draw', () => {
-  assert.deepEqual(Object.keys(perks), [
-    'legendary',
-    'rushHour',
-    'luckyLemon',
-    'lemonadeRow',
-    'lunchRush',
-    'morningEdition',
-    'localSupply',
-    'industrialSupply',
-    'corporateSponsorship',
+  deepEqual(Object.keys(perks), [
+    'legendary', 'rushHour', 'luckyLemon', 'lemonadeRow', 'lunchRush',
+    'morningEdition', 'localSupply', 'industrialSupply', 'corporateSponsorship',
   ]);
-  const s = village();
+  const [s] = village();
   let rolls = 0;
-  const sample = {
-    random: () => {
-      rolls++;
-      return 0.99;
-    },
-  };
+  const sample = { random() { rolls++; return 0.99; } };
   const tower = act(s, 'build', 'tower', [0.5, 0.5], sample);
-  assert.equal(rolls, 2);
-  assert.deepEqual(s.sites[tower].perks, {});
-  assert.deepEqual(names(s, tower), ['corporateSponsorship']);
-  assert.match(panelMarkup(s, tower), /Corporate Sponsorship.*0\/6 types.*Missing Lemonade Stand.*Factory/s);
-  assert.equal(combos(s).get(tower).sponsorTypes, 0);
+  equal(rolls, 2);
+  checkPerks(s, tower, {});
+  checkNames(s, tower, ['corporateSponsorship']);
+  match(panelMarkup(s, tower), /Corporate Sponsorship.*0\/6 types.*Missing Lemonade Stand.*Factory/s);
+  checkSponsorTypes(s, tower, 0);
   const other = act(s, 'build', 'tower', [5.5, 0.5], sample);
-  assert.equal(rolls, 4);
-  assert.equal(combos(s).get(other).sponsorTypes, 0);
-  assert.equal(combos(s).get(tower).sponsorTypes, 0);
-  assert.ok(act(s, 'place', 'vault', [0, 6]));
-  assert.equal(combos(s).get(tower).sponsorTypes, 0);
-  assert.ok(act(s, 'build', 'press', [0.5, -4.5], sample));
-  assert.equal(rolls, 4);
-  assert.equal(combos(s).get(tower).sponsorTypes, 1);
-  assert.ok(act(s, 'build', 'press', [4.5, -4.5], sample));
-  assert.equal(rolls, 6);
-  assert.equal(combos(s).get(tower).sponsorTypes, 1);
-  assert.equal(combos(reload(s)).get(tower).sponsorTypes, 1);
-  assert.doesNotMatch(serialize(s), /corporateSponsorship|sponsorTypes/);
+  equal(rolls, 4);
+  checkSponsorTypes(s, other, 0);
+  checkSponsorTypes(s, tower, 0);
+  place(s, 'vault', [0, 6]);
+  checkSponsorTypes(s, tower, 0);
+  for (const [x, count] of [[0.5, 4], [4.5, 6]]) {
+    ok(act(s, 'build', 'press', [x, -4.5], sample));
+    equal(rolls, count);
+    checkSponsorTypes(s, tower, 1);
+  }
+  checkSponsorTypes(reload(s), tower, 1);
+  doesNotMatch(stateText(s), /corporateSponsorship|sponsorTypes/);
 });
 
 test('either Lunch Rush owner can boost a Factory and a Tower alone, without stacking or relaying the speed', () => {
@@ -224,68 +210,62 @@ test('either Lunch Rush owner can boost a Factory and a Tower alone, without sta
     ['pizza', 'coffee'],
     ['coffee', 'pizza'],
   ]) {
-    const s = village();
-    const tower = build(s, 'tower', [0.5, 0.5]);
-    const factory = build(s, 'factory', [0.5, 5.5]);
+    const [s, tower, factory] = village(['tower', 0.5, 0.5], ['factory', 0.5, 5.5]);
     const preview = comboPreview(s, food, [-5, 2]);
-    assert.ok(preview.possible.includes(perks.lunchRush));
-    assert.deepEqual(new Set(preview.candidates), new Set([tower, factory]));
-    assert.equal(preview.after.get(factory).speed, 1);
-    const a = build(s, food, [-5, 2], 0.99, 0.01);
-    const b = build(s, food, [5, 2], 0.99, 0.01);
-    assert.equal(combos(s).get(a).speed, 1);
-    assert.equal(saleStats(s, tower).period, 32000);
-    assert.equal(saleStats(s, factory).period, 20800);
-    assert.match(panelMarkup(s, a), /Lunch Rush.*Boosts 2 shops.*Nearby only/s);
-    assert.ok(act(s, 'demolish', a));
-    assert.equal(combos(s).get(factory).speed, 1.25);
+    const rolled = comboPreview(s, food, [-5, 2], { rollSeed: 'test-44' });
+    deepEqual(rolled.changes.find(c => c.recipe === perks.lunchRush).gained, [tower, factory]);
+    equal(preview.after.get(factory).speed, 1);
+    const [a, b] = [-5, 5].map(x => build(s, food, [x, 2], 0.99, 0.01));
+    checkSpeed(s, a, 1);
+    checkPeriod(s, tower, 32000);
+    checkPeriod(s, factory, 20800);
+    match(panelMarkup(s, a), /Lunch Rush.*Boosts 2 shops.*Nearby only/s);
+    demolish(s, a);
+    checkSpeed(s, factory, 1.25);
     const plain = build(s, partner, [10, 2]);
-    assert.equal(combos(s).get(b).speed, 1.25);
-    assert.equal(combos(s).get(plain).speed, 1.25);
+    checkSpeed(s, b, 1.25);
+    checkSpeed(s, plain, 1.25);
     const remote = build(s, 'tower', [15.5, 0.5]);
-    assert.equal(combos(s).get(remote).speed, 1);
-    assert.ok(act(s, 'demolish', b));
-    for (const id of [tower, factory, plain]) assert.equal(combos(s).get(id).speed, 1);
+    checkSpeed(s, remote, 1);
+    demolish(s, b);
+    for (const id of [tower, factory, plain]) checkSpeed(s, id, 1);
   }
 });
 
 test('Industrial Supply discounts other shops once, adds to Morning Edition and rounds prices up', () => {
-  const s = village();
+  const [s] = village();
   const start = s.coins;
   const market = build(s, 'market', [0, 0], 0.99, 0.99, 0.19);
-  assert.equal(start - s.coins, 9000n);
-  assert.deepEqual(s.sites[market].perks, { industrialSupply: true });
-  assert.equal(combos(s).get(market).upgrade, 0);
-  assert.equal(upgradeQuote(s, market).cost, 7200n);
+  equal(start - s.coins, 9000n);
+  checkPerks(s, market, { industrialSupply: true });
+  checkDiscount(s, market, 0);
+  checkCost(s, market, 7200n);
   build(s, 'press', [0.5, -5.5]);
   const plot = [6.5, 0.5];
   const preview = comboPreview(s, 'news', plot);
-  assert.equal(preview.construction, 10);
-  assert.equal(preview.luck, 50);
-  const offer = placementQuote(s, 'news', 1, preview);
-  assert.equal(offer.price, 41n);
-  assert.equal(offer.chance, 0.0675);
+  checkFields(preview, { construction: 10, luck: 50 });
+  checkFields(placementQuote(s, 'news', 1, preview), { price: 41n, chance: 0.0675 });
   s.coins = 40n;
-  assert.equal(act(s, 'build', 'news', plot, { random: () => assert.fail('failed purchase drew a perk') }), false);
+  denied(s, 'build', 'news', plot, { random: () => fail('failed purchase drew a perk') });
   s.coins = 41n;
   const news = build(s, 'news', plot, 0.99, 0.1);
-  assert.equal(s.coins, 0n);
+  equal(s.coins, 0n);
   s.coins = 100_000_000n;
   const tower = build(s, 'tower', [0.5, 5.5]);
-  assert.equal(s.coins, 99_671_500n);
-  assert.equal(upgradeQuote(s, tower).cost, 213750n);
-  assert.equal(combos(s).get(news).upgrade, 25);
-  assert.equal(upgradeQuote(s, news).cost, 29n);
+  equal(s.coins, 99_671_500n);
+  checkCost(s, tower, 213750n);
+  checkDiscount(s, news, 25);
+  checkCost(s, news, 29n);
   const factory = build(s, 'factory', [-5.5, 0.5], 0.99, 0.99, 0.29);
-  assert.deepEqual(s.sites[factory].perks, { industrialSupply: true });
-  assert.equal(combos(s).get(tower).upgrade, 25);
-  assert.equal(combos(s).get(market).upgrade, 10);
-  assert.equal(combos(s).get(factory).upgrade, 10);
-  assert.equal(comboPreview(s, 'coffee', [-5, -5]).construction, 10);
-  assert.equal(comboPreview(s, market, [15, 15]).construction, 0);
-  assert.ok(act(s, 'place', market, [15, 15]));
-  assert.equal(combos(s).get(news).upgrade, 15);
-  assert.equal(combos(s).get(factory).upgrade, 0);
-  assert.equal(combos(s).get(tower).upgrade, 25);
-  assert.deepEqual(reload(s), s);
+  checkPerks(s, factory, { industrialSupply: true });
+  checkDiscount(s, tower, 25);
+  checkDiscount(s, market, 10);
+  checkDiscount(s, factory, 10);
+  equal(comboPreview(s, 'coffee', [-5, -5]).construction, 10);
+  equal(comboPreview(s, market, [15, 15]).construction, 0);
+  place(s, market, [15, 15]);
+  checkDiscount(s, news, 15);
+  checkDiscount(s, factory, 0);
+  checkDiscount(s, tower, 25);
+  deepEqual(reload(s), s);
 });

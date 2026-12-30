@@ -5,25 +5,20 @@ import {
 import { icon, employeeFor } from './art.js';
 import { badge, perkSection, comboLoss, holdingCombo } from './combo-ui.js';
 import { rushCard } from './rush-ui.js';
-
 import { vaultTerms, levelLimit, nextMilestone } from './progression.js';
 import { perks } from './perks.js';
-import { cash, compactCash, escape } from './format.js';
-export { amount, cash, rateText, oddsText } from './format.js';
+import { cash, compactCash, escape, htmlList } from './format.js';
 
 const cost = (value) => `<span class="cost" aria-label="${cash(value)}">${compactCash(value)}</span>`;
+const div = (css, body) => `<div class="${css}">${body}</div>`;
+// The hidden price goes directly back through BigInt, even for thousands of digits.
+const priceCode = n => n >= 2 ** 512 ? '0x' + n.toString(16) : n;
 const button = (action, id, css, inside, price = 0, label) =>
-  `<button type="button" class="key ${css}" data-do="${action}" data-id="${id}" ${label ? `aria-label="${label}"` : ''} ${price ? `data-price="${price}"` : ''}>${inside}</button>`;
-const tool = (action, id, glyph, label) =>
+  `<button type="button" class="key ${css}" data-do="${action}" data-id="${id}" ${label ? `aria-label="${label}"` : ''} ${price ? `data-price="${priceCode(price)}"` : ''}>${inside}</button>`;
+const tool = (action, glyph, label, id = '') =>
   `<button type="button" class="tool" data-do="${action}" data-id="${id}" aria-label="${label}">${icon(glyph)}${action === 'map' ? icon('home') : ''}</button>`;
 
 export function interfaceMarkup() {
-  const controls = [
-    ['map', 'map', 'Map overview (1)'],
-    ['pan', 'hand', 'Pan tool'],
-    ['out', 'minus', 'Zoom out'],
-    ['in', 'plus', 'Zoom in'],
-  ];
   return `
   <div id="bubbles" aria-hidden="true"></div>
   <button id="first-stand" data-do="build" data-id="press" hidden>
@@ -43,14 +38,14 @@ export function interfaceMarkup() {
     <span class="medal">${icon('crew-drill')}${icon('crew-mine')}</span><span class="label">Crew</span>
   </button>
   <nav aria-label="Village controls" class="toolbelt">
-    ${controls.map(([cmd, g, label]) => tool(cmd, '', g, label)).join('')}
+    ${tool('map', 'map', 'Map overview (1)')}${tool('pan', 'hand', 'Pan tool')}${tool('out', 'minus', 'Zoom out')}${tool('in', 'plus', 'Zoom in')}
   </nav>
   <button class="launch corner" id="shop" data-do="open" data-id="shop">
     <span class="medal">${icon('press')}</span><span class="label">Shop</span>
   </button>
   <span id="row-hint" role="status" hidden></span>
   <div id="income-changes" hidden></div>
-  <div id="combo-pins"></div>
+  <div id="combo-pins" aria-hidden="true"></div>
   <section id="combo-inspection" aria-label="Perk details" hidden></section>
   <div id="placement" hidden>
     <div class="instructions" role="status" hidden><span class="plot-tip"></span></div>
@@ -68,118 +63,116 @@ function earnings({ batch, period }) {
 }
 
 function forecast(state, kind, rules) {
-  const rolls = upcoming(state, kind, rules);
-  const slots = rolls.map(({ owned }, i) => {
-    const keys = Object.keys(owned);
-    const detail = keys.map((key) => perks[key].name).join(' + ') || 'No previewed perks';
-    const icons = keys.map((key) => badge(perks[key])).join('');
-    return `<span class="roll ${keys.length ? 'reward' : 'plain'}" role="img" aria-label="${i + 1}. ${detail}">${icons}</span>`;
+  const slots = htmlList(upcoming(state, kind, rules), ({ owned }, i) => {
+    const rewards = Object.keys(owned).map(key => perks[key]);
+    const detail = rewards.map(perk => perk.name).join(' + ') || 'No previewed perks';
+    return `<span class="roll" role="img" aria-label="${i + 1}. ${detail}">${htmlList(rewards, badge)}</span>`;
   });
-  return `<div class="rolls"><b>Next 3</b>${slots.join('')}</div>`;
+  return div('rolls', '<b>Next 3</b>' + slots);
 }
 
 function store(state, rules) {
-  // Pick once on open so passive income never moves a button during a tap.
-  // Let someone with just enough for a discounted plot enter placement.
-  // The preview and final purchase both reprice against the chosen plot.
-  const supplier = Object.values(state.sites).some((site) => site.perks?.industrialSupply);
-  const offerArea = supplier ? { construction: perks.industrialSupply.percent } : null;
-  const offers = shops.map((kind) => {
+  // Feature once on open. A possible discount allows entry to placement,
+  // where the actual plot sets the price.
+  const discount = Object.values(state.sites).some(s => s.perks?.industrialSupply)
+    && { construction: perks.industrialSupply.percent };
+  let best, highest;
+  const offers = shops.map((kind, i) => {
     const { count, price } = placementQuote(state, kind);
-    const minimum = supplier ? placementQuote(state, kind, 1, offerArea).price : price;
+    const minimum = discount ? placementQuote(state, kind, 1, discount).price : price;
+    // Highest affordable price wins, otherwise the cheapest future build.
+    const score = minimum <= state.coins ? price : -minimum;
+    if (!i || score > highest) {
+      best = i;
+      highest = score;
+    }
     return { kind, price, count, minimum };
   });
-  const featured = offers.reduce((best, offer) => {
-    if (best.minimum > state.coins) return offer.minimum < best.minimum ? offer : best;
-    return offer.minimum <= state.coins && offer.price > best.price ? offer : best;
-  });
-  const ordered = [featured, ...offers.filter((offer) => offer !== featured)];
-  const cards = ordered.map(({ kind, price, count, minimum }) => {
-    const spec = catalog[kind];
+  if (best) offers.unshift(offers.splice(best, 1)[0]);
+  const cards = htmlList(offers, ({ kind, price, count, minimum }, i) => {
+    const { title, size, color } = catalog[kind];
     const stats = production(kind);
-    const title = spec.title;
     const priceLabel = price ? 'Build ' + cost(price) : 'Build free';
-    return `<article class="product ${spec.color}${kind === featured.kind ? ' featured' : ''}">
-      <div class="artboard">${icon(kind)}</div>
+    return `<article class="product ${color}${i ? '' : ' featured'}">
+      ${div('artboard', icon(kind))}
       <div class="product-name">
         <h3>${title}</h3>
-        <small>${spec.size}×${spec.size} tiles${count ? '<span>' + count + ' built</span>' : ''}</small>
+        <small>${size}×${size} tiles${count ? '<span>' + count + ' built</span>' : ''}</small>
       </div>
       <div class="shop-stats">
         ${earnings(stats)}
         <span class="capacity">Capacity <b>${cash(stats.capacity)}</b></span>
       </div>
-      ${button('build', kind, 'green', priceLabel, minimum, 'Build ' + title + (price ? ' for ' + cash(price) : ' for free'))}
+      ${button('build', kind, 'green', priceLabel, minimum, 'Build ' + title + ' for ' + (price ? cash(price) : 'free'))}
       ${forecast(state, kind, rules)}
     </article>`;
   });
-  return `<div class="storefront">${cards.join('')}</div>`;
+  return div('storefront', cards);
 }
 
-function employee(state, id, small = false) {
-  const site = state.sites[id],
-    spec = catalog[site.kind];
-  const worker = site.manager && employeeFor(id);
-  const status = site.auto ? 'Auto-collecting' : 'Paused';
-  const building = escape(site.name);
-  const action = worker
-    ? button('toggle', id, site.auto ? 'ivory' : 'green', site.auto ? 'Pause' : 'Resume')
-    : button('hire', id, small ? 'ivory' : 'green', 'Hire ' + cost(spec.hire), spec.hire);
-  const title = worker ? worker.name : small ? 'Auto-collect' : building;
-  const caption = small ? (worker ? status : 'Even while away') : worker ? building : 'Level ' + site.level;
-  const image = worker
-    ? `<canvas class="sprite person" data-employee="${id}" aria-hidden="true" width="152" height="152"></canvas>`
-    : icon(small ? 'hire' : site.kind);
+export function employee(state, id, small = false, detailsOnly = false) {
+  const { kind, auto, manager, name, level } = state.sites[id];
+  const { hire, color } = catalog[kind];
+  const status = auto ? 'Auto-collecting' : 'Paused';
+  const building = escape(name);
+  const action = manager
+    ? button('toggle', id, auto ? 'ivory' : 'green', auto ? 'Pause' : 'Resume')
+    : button('hire', id, small ? 'ivory' : 'green', 'Hire ' + cost(hire), hire);
+  const title = manager ? employeeFor(id).name : small ? 'Auto-collect' : building;
+  const caption = small ? (manager ? status : 'Even while away') : manager ? building : 'Level ' + level;
   const visit =
-    worker && !small
-      ? `<span class="status ${site.auto ? 'working' : ''}">${status}</span>
-       ${tool('visit-employee', id, 'focus', 'Visit ' + worker.name + ' at ' + building)}`
+    manager && !small
+      ? `<span class="status${auto ? ' working' : ''}">${status}</span>` +
+        tool('visit-employee', 'focus', 'Visit ' + title + ' at ' + building, id)
       : '';
-  return `<div class="employee ${spec.color} ${worker ? 'hired' : 'vacancy'}">
-    <div class="portrait">${image}</div>
-    <div class="employee-name"><b>${title}</b><small${small && site.auto ? ' class="working"' : ''}>${caption}</small></div>
-    ${visit}${action}
-  </div>`;
+  const details = div('employee-name', `<b>${title}</b><small${small && auto ? ' class="working"' : ''}>${caption}</small>`) +
+    visit + action;
+  if (detailsOnly) return details;
+  const image = manager
+    ? `<div class="portrait" data-employee="${id}" aria-hidden="true"></div>`
+    : div('portrait', icon(small ? 'hire' : kind));
+  return div('employee ' + color + (manager ? '' : ' vacancy'), image + details);
 }
 
 function roster(state) {
   const sites = businesses(state);
   if (!sites.length) return '<p class="empty">Build a stand to start hiring.</p>';
-  function section(title, ids) {
-    if (!ids.length) return '';
-    return `<section><h3>${title} <span>${ids.length}</span></h3>
-      ${ids.map((id) => employee(state, id)).join('')}</section>`;
-  }
-  const hired = sites.filter((id) => state.sites[id].manager);
+  const hired = [], vacancies = [];
+  for (const id of sites) (state.sites[id].manager ? hired : vacancies).push(id);
+  const section = (title, ids) => !ids.length ? '' :
+    `<section><h3>${title} <span>${ids.length}</span></h3>
+      ${htmlList(ids, id => employee(state, id))}</section>`;
   return `<div class="roster">
     ${section('Employees', hired)}
-    ${section(
-      'Open positions',
-      sites.filter((id) => !state.sites[id].manager),
-    )}
+    ${section('Open positions', vacancies)}
   </div>`;
 }
 
 function siteTools(id) {
   return `<div class="site-actions">
-    ${tool('locate', id, 'focus', 'Find on map')}
-    ${tool('move', id, 'move', 'Move building')}
-    ${id === 'vault' ? '' : tool('remove', id, 'demolish', 'Demolish building')}
+    ${tool('locate', 'focus', 'Find on map', id)}
+    ${tool('move', 'move', 'Move building', id)}
+    ${id === 'vault' ? '' : tool('remove', 'demolish', 'Demolish building', id)}
   </div>`;
 }
 
 function hall(state) {
-  const sites = businesses(state);
   const level = state.sites.vault.level;
-  const { fee, capacity, maxLevel, limit } = vaultInfo(state);
+  const current = vaultInfo(state), { fee, capacity } = current;
   const next = vaultTerms(level + 1);
-  const unlock = (terms) => terms.maxLevel ? 'Shop level ' + terms.maxLevel : cash(terms.limit) + ' per upgrade';
-  const caps = shops.map((kind) => {
+  const unlock = ({ maxLevel, limit }) => maxLevel ? 'Shop level ' + maxLevel : cash(limit) + ' per upgrade';
+  const caps = htmlList(shops, kind => {
     const spec = catalog[kind];
     return `<li><span>${spec.title}</span><b>${levelLimit(spec, level)} → ${levelLimit(spec, level + 1)}</b></li>`;
-  }).join('');
+  });
+  const holdings = htmlList(businesses(state), id => {
+    const { kind, name, level } = state.sites[id];
+    return `<button class="holding" data-do="open" data-id="${id}">${icon(kind)}` +
+      `<span>${escape(name)}<small>Level ${level}${holdingCombo(state, id)}</small></span>` +
+      `<b data-ready="${id}"></b>${icon('arrow')}</button>`;
+  });
   return `<div class="vault-overview royal">
-    <div class="artboard">${icon('vault')}</div>
+    ${div('artboard', icon('vault'))}
     <div class="vault-balance">
       <div><span>Vault level ${level}</span><strong id="stored"></strong>
         <small>of ${cash(capacity)}</small></div>
@@ -195,28 +188,18 @@ function hall(state) {
     <div class="vault-next"><div><h3>Vault level ${level + 1}</h3><small>Holds ${cash(next.capacity)}</small></div>
       ${button('upgrade-vault', 'vault', 'green', 'Upgrade ' + cost(fee), fee, 'Upgrade Vault for ' + cash(fee))}
     </div>
-    <details><summary>${unlock({ maxLevel, limit })} → ${unlock(next)}</summary>
+    <details><summary>${unlock(current)} → ${unlock(next)}</summary>
       <small>Shop limits before discounts. Each level is purchased separately.</small>
       <ul>${caps}</ul>
     </details>
   </section>
   <div class="holdings">
-    ${
-      sites
-        .map((id) => {
-          const site = state.sites[id];
-          return `<button class="holding" data-do="open" data-id="${id}">${icon(site.kind)}
-        <span>${escape(site.name)}<small>Level ${site.level}${holdingCombo(state, id)}</small></span>
-        <b data-ready="${id}"></b>${icon('arrow')}</button>`;
-        })
-        .join('') || button('open', 'shop', 'green', 'Visit shop')
-    }
+    ${holdings || button('open', 'shop', 'green', 'Visit shop')}
   </div>`;
 }
 
-function upgrade(state, id, count) {
+function upgrade(state, id, count, { cost: price, levels, limit }) {
   const { level, auto, kind } = state.sites[id];
-  const { cost: price, levels, limit } = upgradeQuote(state, id, count);
   if (!levels) return `<footer class="max-level">
     <span>Level ${level} reached<small>Upgrade the Vault for more levels</small></span>
     ${button('open', 'vault', 'green', 'View Vault')}</footer>`;
@@ -224,24 +207,24 @@ function upgrade(state, id, count) {
     stats = saleStats(state, id, next);
   const remaining = limit - level;
   const milestone = nextMilestone(catalog[kind], level);
-  const milestoneText = 'Level ' + milestone + ' pays ' + compactCash(saleStats(state, id, milestone).batch) + ' per sale';
-  const options = [1, 5].map((n) => {
+  const pay = compactCash(saleStats(state, id, milestone).batch);
+  function option(n) {
     const gain = Math.min(n, remaining);
     return `<button type="button" data-do="count" data-n="${n}" aria-label="${gain} ${gain === 1 ? 'level' : 'levels'}" aria-pressed="${n === count}">+${gain}</button>`;
-  });
+  }
   return `<footer>
     <div class="next-level">
-      <b>Level ${next}</b><small class="milestone">${milestoneText}</small>
+      <b>Level ${next}</b><small class="milestone">Level ${milestone} pays ${pay} per sale</small>
       <div>${earnings(stats)}${auto ? '' : `<span class="capacity">${compactCash(stats.capacity)} max</span>`}</div>
     </div>
-    ${remaining > 1 ? `<div class="quantities" role="group" aria-label="Upgrade by">${options.join('')}</div>` : ''}
+    ${remaining > 1 ? `<div class="quantities" role="group" aria-label="Upgrade by">${option(1)}${option(5)}</div>` : ''}
     ${button('invest', id, 'green', 'Upgrade ' + cost(price), price)}
   </footer>`;
 }
 
 function management(state, id, count) {
-  const site = state.sites[id],
-    { kind, level, auto } = site;
+  const { kind, level, auto } = state.sites[id];
+  const quote = upgradeQuote(state, id, count);
   const stats = saleStats(state, id);
   const ready = auto
     ? ''
@@ -252,12 +235,12 @@ function management(state, id, count) {
   return `<div class="management ${catalog[kind].color}${auto ? ' automatic' : ''}">
     <div class="artboard"><span class="tag">Level ${level}</span>${icon(kind)}</div>
     <div class="ledger">
-      <div class="sale">${earnings(stats)}</div>
+      ${div('sale', earnings(stats))}
       <div class="cycle"><div class="progress" aria-hidden="true"><i></i></div><span class="time-left"></span></div>
       ${ready}
     </div>
     ${employee(state, id, true)}
-  </div>${rushCard(state, id)}${perkSection(state, id, count)}${upgrade(state, id, count)}`;
+  </div>${rushCard(state, id)}${perkSection(state, id, count, quote)}${upgrade(state, id, count, quote)}`;
 }
 
 function demolition(state, id) {
@@ -274,37 +257,30 @@ function demolition(state, id) {
     ${button('demolish', id, 'danger', icon('demolish') + ' Demolish')}</div></div>`;
 }
 
+const menus = { shop: store, crew: roster, vault: hall };
 function menuTabs(page) {
-  return `<nav class="tabs" aria-label="Village menus">${['shop', 'crew', 'vault']
-    .map(
-      (id, i) =>
-        `<button ${page === id ? 'id="panel-title"' : ''} data-id="${id}" data-do="tab" aria-pressed="${page === id}">${['Shop', 'Crew', 'Vault'][i]}</button>`,
-    )
-    .join('')}</nav>`;
+  const tabs = htmlList(Object.keys(menus), id => {
+    const selected = page === id;
+    return `<button ${selected ? 'id="panel-title"' : ''} data-id="${id}" data-do="tab" aria-pressed="${selected}">${id[0].toUpperCase() + id.slice(1)}</button>`;
+  });
+  return `<nav class="tabs" aria-label="Village menus">${tabs}</nav>`;
 }
 
 export function panelMarkup(state, page, back, count = 1, removing = false, rules = {}) {
   const site = state.sites[page];
   const business = site && page !== 'vault';
   const header = business
-    ? `${back && !removing ? tool('back', '', 'back', 'Back') : ''}<h2 id="panel-title">${removing ? 'Confirm demolition' : escape(site.name)}</h2>`
+    ? `${back && !removing ? tool('back', 'back', 'Back') : ''}<h2 id="panel-title">${removing ? 'Confirm demolition' : escape(site.name)}</h2>`
     : menuTabs(page);
   const balance = `<span class="budget" role="group" aria-label="Vault balance">${icon('vault')}<span class="money"></span></span>`;
-  const body = removing
-    ? demolition(state, page)
-    : page === 'shop'
-      ? store(state, rules)
-      : page === 'crew'
-        ? roster(state)
-        : page === 'vault'
-          ? hall(state)
-          : management(state, page, count);
+  const body = removing ? demolition(state, page)
+    : business ? management(state, page, count) : menus[page](state, rules);
   return `<div class="board ${removing ? 'warning' : business ? 'managing' : 'menu ' + page + '-menu'}">
     <header>
       ${header}${!site ? balance : ''}
       <button data-do="close" type="button" class="tool exit" aria-label="Close">${icon('x')}</button>
     </header>
-    ${business && !removing ? `<div class="tray">${siteTools(page)}${balance}</div>` : ''}
-    <div class="pages">${body}</div>
+    ${business && !removing ? div('tray', siteTools(page) + balance) : ''}
+    ${div('pages', body)}
   </div>`;
 }

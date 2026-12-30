@@ -1,8 +1,7 @@
-import { ramp, turn } from './actors/steps.js';
-import { animateRigs } from './actors/pose.js';
+import { ramp, turn, pulse } from './actors/steps.js';
 import { TAU, smooth, mix } from '../scenery/core.js';
 
-import { people, person } from './objects/person.js';
+import { person } from './objects/person.js';
 
 import { locals, neighbours } from './actors/neighbours.js';
 import { guests, passengers, reed, visitor } from './visitors.js';
@@ -108,7 +107,7 @@ function stroll(trips, t, index, actor, door) {
       look: 0,
     };
   }
-  const rest = smooth(0.186, 0.449, stop) * (1 - smooth(pause - 0.42, pause, stop));
+  const rest = pulse(stop, 0.186, 0.449, pause - 0.42, pause);
   const nod = gesture === 'nod' ? 0.216 * (0.5 - 0.5 * Math.cos(7.67 * stop)) * rest : 0;
   return {
     x: p.x,
@@ -138,82 +137,84 @@ function sidestep(a, dx, dz, plan) {
 // At an inside corner a push straight away from the cashier can put
 // the pedestrian inside the wall. Find the closest clear footfall on
 // the arc instead. The final stride limiter keeps this a walking step.
-function makeRoom(a, b, angle, space, plan, traffic) {
-  const side = (a.goalX - b.x) * Math.cos(angle) < (a.goalZ - b.z) * Math.sin(angle) ? 1 : -1;
-  for (let i = 0; i < 25; i++) {
+function makeRoom(a, b, angle, space, plan, others, free) {
+  const side = (a.pose.goalX - b.x) * Math.cos(angle) < (a.pose.goalZ - b.z) * Math.sin(angle) ? 1 : -1;
+  search: for (let i = 0; i < 25; i++) {
     const yaw = angle + (side * Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI) / 12;
     const x = b.x - space * Math.sin(yaw);
     const z = b.z - space * Math.cos(yaw);
-    if (
-      plan.safe([x, z], 0.299) &&
-      traffic.every((p) => p === b || Math.hypot(x - p.x, z - p.z) >= p.radius + a.radius - 0.018)
-    ) {
-      a.x = x;
-      a.z = z;
-      return;
+    if (!plan.safe([x, z], 0.299)) continue;
+    for (let j = free; j < others.length; j++) {
+      const p = others[j];
+      if (p !== b && !(Math.hypot(x - p.x, z - p.z) >= p.radius + a.radius - 0.018)) continue search;
     }
+    a.x = x;
+    a.z = z;
+    return;
   }
 }
-function separate(walkers, plan, dt, traffic) {
-  // The steps and the teller window need precise foot placement.
-  const lanes = walkers.filter((a) => a.threshold && !a.inside);
-  const fixed = lanes.length ? traffic.concat(lanes) : traffic;
-  const others = fixed.length ? walkers.concat(fixed) : walkers;
+function separate(walkers, plan, dt, traffic, others) {
+  let count = 0;
   // Leave space for passing traffic. This only affects the figures, never
   // the path mesh or the grid of valid construction sites.
   for (const a of walkers) {
-    if (a.threshold) continue;
-    const side = (a.walk || 0) * 0.156;
-    if (side) sidestep(a, side * Math.cos(a.yaw), -side * Math.sin(a.yaw), plan);
+    const { pose } = a;
+    if (pose.threshold) continue;
+    others[count++] = a;
+    const side = pose.walk * 0.156;
+    if (side) sidestep(a, side * Math.cos(pose.yaw), -side * Math.sin(pose.yaw), plan);
     // Start at the last safe footfall. If two routes cross, separating the
     // ideal points each frame can flip the passing side halfway through.
-    a.goalX = a.x;
-    a.goalZ = a.z;
-    const p = a.actor.root.position;
-    if (dt > 0 && a.actor.root.visible) {
+    pose.goalX = a.x;
+    pose.goalZ = a.z;
+    const { position: p, visible } = pose.actor.root;
+    if (dt > 0 && visible) {
       const [x, z] = plan.guide([p.x, p.z], [a.x, a.z]);
       const dx = x - p.x,
         dz = z - p.z,
         d = Math.hypot(dx, dz);
       const pace = 2.322;
-      const follow = Math.min(1 - Math.exp(-(5 + 14 * (a.walk || 0)) * dt), (pace * dt) / Math.max(0.001, d));
+      const follow = Math.min(1 - Math.exp(-(5 + 14 * pose.walk) * dt), (pace * dt) / Math.max(0.001, d));
       a.x = p.x + dx * follow;
       a.z = p.z + dz * follow;
     }
   }
+  // Preserve pair order. The steps and the teller window need precise
+  // foot placement, so test those after the free walkers on each pass.
+  const free = count;
+  for (const p of traffic) others[count++] = p;
+  for (const a of walkers) if (a.pose.threshold && !a.pose.inside) others[count++] = a;
+  others.length = count;
   for (let pass = 0; pass < 4; pass++) {
     let overlap = false;
-    for (let i = 0; i < walkers.length; i++)
+    for (let i = 0; i < free; i++)
       for (let j = i + 1; j < others.length; j++) {
-        const a = walkers[i],
-          b = others[j];
-        if (a.threshold || (b.threshold && j < walkers.length)) continue;
+        const a = others[i], b = others[j];
         const dx = b.x - a.x,
           dz = b.z - a.z;
         const space = a.radius + b.radius;
         if (dx * dx + dz * dz > space * space) continue;
         overlap = true;
         const gap = Math.hypot(dx, dz);
-        const strength = (space - gap) * 0.985;
-        const share = 0.5 + 0.235 * ((a.walk || 0) - (b.walk || 0));
-        const angle = gap < 0.001 ? a.yaw + Math.PI * 0.5 : Math.atan2(dx, dz);
-        if (j >= walkers.length) {
-          makeRoom(a, b, angle, space, plan, fixed);
+        const angle = gap < 0.001 ? a.pose.yaw + Math.PI * 0.5 : Math.atan2(dx, dz);
+        if (j >= free) {
+          makeRoom(a, b, angle, space, plan, others, free);
           continue;
         }
-        const u = strength * Math.sin(angle),
-          v = strength * Math.cos(angle);
+        const strength = (space - gap) * 0.985;
+        const share = 0.5 + 0.235 * (a.pose.walk - b.pose.walk);
+        const sin = Math.sin(angle), cos = Math.cos(angle);
+        const u = strength * sin, v = strength * cos;
         sidestep(a, -u * share, -v * share, plan);
         sidestep(b, u * (1 - share), v * (1 - share), plan);
         if (!pass && dt > 0) {
           // Redirect the blocked part of the stride along the tangent.
           // This lets walkers pass a queue without pushing it backwards.
-          const ix = a.goalX - b.goalX + dx,
-            iz = a.goalZ - b.goalZ + dz;
+          const ix = a.pose.goalX - b.pose.goalX + dx,
+            iz = a.pose.goalZ - b.pose.goalZ + dz;
           const normal = (ix * dx + iz * dz) / Math.max(0.01, gap);
           const slide = Math.min(2.42, Math.max(0, normal - 0.057) * 8) * dt * (ix * dz < iz * dx ? -1 : 1);
-          const tx = slide * Math.cos(angle),
-            tz = -slide * Math.sin(angle);
+          const tx = slide * cos, tz = -slide * sin;
           sidestep(a, tx * (1 - share), tz * (1 - share), plan);
           sidestep(b, -tx * share, -tz * share, plan);
         }
@@ -226,9 +227,10 @@ function separate(walkers, plan, dt, traffic) {
 // gradually make up the time afterwards. Production never pauses.
 function attention(actor, t, dt) {
   const age = t - actor.hello;
-  const stop = smooth(0, 0.26, age) * (1 - smooth(2.02, 2.41, age));
+  if (age >= 2.41 && !actor.delay) return 0;
+  const stop = pulse(age, 0, 0.26, 2.02, 2.41);
   actor.delay = Math.max(0, actor.delay + dt * (stop - 0.117 * (1 - stop)));
-  return smooth(0.081, 0.527, age) * (1 - smooth(1.977, 2.351, age));
+  return pulse(age, 0.081, 0.527, 1.977, 2.351);
 }
 function greet(pose, id, t, amount, age) {
   pose.walk = (pose.walk || 0) * (1 - amount);
@@ -239,7 +241,7 @@ function greet(pose, id, t, amount, age) {
   pose.wave = mix(pose.wave || 0, 1, amount);
   if (id === 'kit') {
     // A short, smiling squint as Kit waves.
-    pose.cheer = smooth(0.854, 0.95, age) * (1 - smooth(1.077, 1.212, age));
+    pose.cheer = pulse(age, 0.854, 0.95, 1.077, 1.212);
     pose.bow += 0.11 * pose.cheer;
   }
   pose.attention = amount;
@@ -247,11 +249,11 @@ function greet(pose, id, t, amount, age) {
 
 // A brief glance when two neighbours pass. Keep the gaze within the
 // forward arc. Shoulders, feet and the hand holding a load stay on course.
-function glance(a, walkers, dt) {
-  const { actor, yaw, x, z } = a;
+function glance(a, walkers, ease) {
+  const { pose, x, z } = a, { actor, yaw } = pose;
   let angle = 0,
     best = 0;
-  if (!a.attention && !a.wave)
+  if (!pose.attention && !pose.wave)
     for (const b of walkers) {
       if (b === a) continue;
       const dx = b.x - x,
@@ -265,18 +267,17 @@ function glance(a, walkers, dt) {
         best = strength;
       }
     }
-  actor.glance = mix(actor.glance, angle, 1 - Math.exp(-7.8 * dt));
-  a.look += actor.glance;
+  actor.glance = mix(actor.glance, angle, ease);
+  pose.look += actor.glance;
 }
 
 export function residents(parent, light, road) {
   const cast = {};
   const door = new Set();
-  const crew = [],
-    actors = [];
+  const crew = [], walkers = [], contacts = [];
   function makeFigure(id, profile) {
     const figure = person(parent, profile?.id || id, light.material, profile);
-    // Only the seven original skeletons have a baked vertex study. A
+    // Only the original skeletons have a baked vertex study. A
     // neighbour's hairstyle and garment change both the index and its order.
     if (profile) figure.root.children.find((c) => c.isSkinnedMesh).geometry.userData.skySlot = 16;
     figure.root.visible = false;
@@ -285,6 +286,9 @@ export function residents(parent, light, road) {
   function add(id, profile) {
     cast[id] = {
       key: id,
+      route: localTrips.indexOf(id),
+      // Preserve the original phase after skipping the four employee models.
+      offset: (crew.length + 4) * 0.608,
       ...makeFigure(id, profile),
       delay: 0,
       glance: 0,
@@ -294,23 +298,22 @@ export function residents(parent, light, road) {
         if ((last ?? 0) - this.hello > 2.3) this.hello = (last ?? 0) + this.freeIn;
       },
     };
-    actors.push([id, cast[id]]);
     crew.push(cast[id]);
   }
-  for (const id in people) add(id);
-  animateRigs(crew);
+  // The four employee body types never walk on their own. Only the
+  // original three residents need persistent figures at startup.
+  for (const id of locals.slice(0, 3)) add(id);
   let previous, last, sleeping, coach, arrival, firstVisit;
   function seat(slot, profile) {
     const id = guests[slot];
     const actor = cast[id];
     if (actor) {
-      // Replace only this seat's figure. The skin material and shadow
-      // plane are shared by the town, but the rig and shadow shader are private.
+      // Only this seat's figure and rig are private. Its contact shadow
+      // shares the same plane and material as the other residents.
       actor.root.removeFromParent();
       const mesh = actor.root.children.find(child => child.isSkinnedMesh);
       mesh.geometry.dispose();
       mesh.skeleton.dispose();
-      actor.footfall.material.dispose();
       Object.assign(actor, makeFigure(id, profile));
       actor.glance = actor.freeIn = 0;
       actor.hello = -Infinity;
@@ -322,7 +325,7 @@ export function residents(parent, light, road) {
   // A greeting needs short frame steps.
   // After that only the linear recovery of a route delay remains.
   function sleep() {
-    for (const [, actor] of actors)
+    for (const actor of crew)
       if (actor.root.visible && last - actor.hello < 2.41) return false;
     sleeping = true;
     return true;
@@ -355,10 +358,9 @@ export function residents(parent, light, road) {
       const { gate, side } = road.bays[bay];
       trip = { age, cart: coach.move(t, age, bay), shop, gate, side };
     } else if (coach) coach.root.visible = false;
-    const walkers = [];
-    for (let k = 0; k < actors.length; k++) {
-      const [id, actor] = actors[k];
-      const i = localTrips.indexOf(id);
+    const poses = [];
+    for (const actor of crew) {
+      const i = actor.route;
       const line = plan.visits[i];
       const guest = actor.slot != null;
       actor.onRoute = guest ? !!trip : !!line && line.length >= 0.03;
@@ -375,38 +377,46 @@ export function residents(parent, light, road) {
       if (guest) actor.footfall.visible = !pose.threshold;
       actor.onSteps = pose.threshold;
       actor.freeIn = pose.freeIn ?? 0;
-      if (amount > 0) {
-        greet(pose, id, t, amount, t - actor.hello);
-      }
-      const who = actor.who;
-      const radius = who.scale * (0.212 + 0.139 * who.weight);
+      if (amount > 0) greet(pose, actor.key, t, amount, t - actor.hello);
+      // Coach seats, door steps and greetings have different pose fields.
+      // Keep a uniform record for the repeated pair tests. Deferred rig
+      // work gets its own poses so a later frame can reuse these records.
+      const a = walkers[poses.length] ??= {};
+      a.pose = pose;
+      a.x = pose.x;
+      a.z = pose.z;
       pose.actor = actor;
-      pose.radius = radius;
-      pose.offset = k * 0.608;
-      walkers.push(pose);
+      a.radius = pose.radius = actor.who.scale * (0.212 + 0.139 * actor.who.weight);
+      poses.push(pose);
     }
-    separate(walkers, plan, cut ? 0 : dt, traffic);
-    for (const walker of walkers) glance(walker, walkers, cut ? 1 : dt);
-    for (const pose of walkers) {
-      const { x, z, yaw, actor } = pose;
-      const { root } = actor;
+    walkers.length = poses.length;
+    separate(walkers, plan, cut ? 0 : dt, traffic, contacts);
+    const ease = 1 - Math.exp(-7.8 * (cut ? 1 : dt));
+    const turnRate = 1 - Math.exp(-19 * dt);
+    for (const a of walkers) {
+      glance(a, walkers, ease);
+      const { x, z, pose } = a, { root, slot } = pose.actor;
+      pose.x = x;
+      pose.z = z;
       // Seats and the folding step are moving reference points. A capped
       // pedestrian stride would let the coach pull out from under a rider.
-      const snapped = cut || !root.visible || (actor.slot != null && pose.threshold);
-      const damp = snapped ? 1 : 1 - Math.exp(-19 * dt);
+      const snapped = cut || !root.visible || (slot != null && pose.threshold);
       const p = root.position;
-      const distance = Math.hypot(x - p.x, z - p.z);
-      const stride = snapped ? 1 : Math.min(1, (dt * 3.123) / Math.max(0.0001, distance));
+      const stride = snapped ? 1 : Math.min(1, (dt * 3.123) / Math.max(0.0001, Math.hypot(x - p.x, z - p.z)));
       p.set(mix(p.x, x, stride), pose.height ?? 0.034, mix(p.z, z, stride));
-      root.rotation.y = turn(root.rotation.y, yaw, damp);
+      root.rotation.y = turn(root.rotation.y, pose.yaw, snapped ? 1 : turnRate);
       root.visible = !pose.inside;
     }
     previous = plan;
     last = t;
     // Navigation, collisions and attention advance even out of view.
     // Each pose is absolute, so only the current frame ever needs a rig.
-    function poseAll() {
-      for (const pose of walkers) pose.actor.pose(t + pose.offset, pose);
+    function poseAll(onScreen) {
+      for (const pose of poses) {
+        const { actor } = pose;
+        if (actor.root.visible && (!onScreen || onScreen(actor.root, true)))
+          actor.pose(t + actor.offset, pose);
+      }
     }
     if (defer) return poseAll;
     poseAll();

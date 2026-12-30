@@ -1,29 +1,22 @@
-import {
-  TAU,
-  Shape,
-  Scatter,
-  brightness,
-  visibleInstances,
-  tint,
-  rgb,
-  blend,
-  random,
-  smooth,
-  cylinder,
-  vec,
-} from './core.js';
+import { TAU, Shape, Scatter, soften, brightness, visibleInstances, tint, rgb, blend, random, smooth, cylinder, vec } from './core.js';
+import { drawDetail } from './grove.js';
+
+const rockLibrary = [];
+export function rockShape(i) {
+  return (rockLibrary[i] ??= carve(316 + i * 667, false, true));
+}
 
 // Intersect a set of hand-positioned cutting planes. Each surviving patch is
 // one authored face with a consistent normal, even across its fan triangles.
-export function carve(seed, block = false, small = false, distant = false) {
+export function carve(seed, block, small, distant = false) {
   const r = random(seed),
     planes = [];
-  function plane(x, y, z, d, tone = 1) {
+  function plane(x, y, z, d, tone) {
     const n = vec(x, y, z);
     planes.push({ d: d / n.length(), n: n.normalize(), tone });
   }
-  const leanX = r(-0.15, 0.15),
-    leanZ = r(-0.14, 0.14);
+  const leanX = r(0.15),
+    leanZ = r(0.14);
   const slope = block ? 0.043 : small ? 0.225 : r(0.21, 0.38);
   plane(leanX * 0.56, 1, leanZ * 0.66, 1, 1.045);
   plane(0, -1, 0, 0.28, 0.74);
@@ -52,43 +45,24 @@ export function carve(seed, block = false, small = false, distant = false) {
     plane(u, t + 0.81, v, c + r(0.42, 0.83), r(0.95, 1.07));
     if (!small) plane(u + 0.23 * v, t + 0.6, v - 0.23 * u, c + r(0.435, 0.78), r(0.9, 1.065));
   }
+  // Only the broad stones beside the vault use a rounded edge.
+  if (!small && !distant) return weathered(planes);
   const rotation = r(0, TAU),
-    shift = r(-0.17, 0.17),
+    shift = r(0.17),
     seam = small || r() < 0.39 ? 2 : 0;
-  // A prop needs only one finish. Share it across repeated instances.
-  let sharp, round;
-  return {
-    get geometry() {
-      return (sharp ??= chipped(planes, block, rotation, shift, seam, distant));
-    },
-    get rounded() {
-      return (round ??= weathered(planes, block ? 0.037 : 0.046, rotation, shift + seam, distant));
-    },
-  };
+  return chipped(planes, block, rotation, shift, seam, distant);
 }
 
-// Nearby and distant indices share positions, tones and normals. Keep
-// the full cut while baking shadows and inspecting a stone up close.
-function finishCut(s, far, normals) {
-  const g = s.geometry(false, normals);
-  if (far) {
-    g.userData.near = s.index.length;
-    g.setIndex(s.index.concat(far));
-    g.setDrawRange(0, s.index.length);
-  }
-  return g;
-}
+// The light maps always use the full stone.
 function stoneView(renderer, scene, camera, g) {
-  const near = g.userData.near;
-  if (!scene.overrideMaterial && camera.top >= 12) g.setDrawRange(near, g.index.count - near);
-  else g.setDrawRange(0, near);
+  drawDetail(g, scene.overrideMaterial ? 0 : camera.top, 12);
 }
 
 function chipped(planes, block, rotation, shift, seam, distant) {
-  const far = distant ? [] : null;
   const cr = Math.cos(rotation),
     sr = Math.sin(rotation),
     s = new Shape();
+  if (distant) s.far = [];
   for (const face of planes) {
     const { tone } = face;
     const points = facet(face, planes);
@@ -96,23 +70,18 @@ function chipped(planes, block, rotation, shift, seam, distant) {
     // A shallow bevel along each seam picks up a narrow painted highlight.
     const center = points.reduce((v, p) => v.add(p), vec(0, 0, 0)).divideScalar(points.length);
     const start = s.p.length / 3;
+    function corner(pt, edge) {
+      const value = tone * (0.78 + 0.22 * pt.y) * edge;
+      s.point(
+        pt.x, pt.y, pt.z, [value, value, value],
+        distant ? pt.x * cr + pt.z * sr + shift + seam : undefined,
+        pt.z * cr - pt.x * sr,
+      );
+    }
     for (const p of points) {
-      const reach = p.distanceTo(center);
-      const q = p.clone().lerp(center, Math.min(0.34, 0.035 / Math.max(0.04, reach)));
-      for (const [pt, edge] of [
-        [p, 1.025],
-        [q, 1],
-      ]) {
-        const value = tone * (0.78 + 0.22 * pt.y) * edge;
-        s.point(
-          pt.x,
-          pt.y,
-          pt.z,
-          [value, value, value],
-          pt.x * cr + pt.z * sr + shift + seam,
-          pt.z * cr - pt.x * sr,
-        );
-      }
+      const inset = Math.min(0.34, 0.035 / Math.max(0.04, p.distanceTo(center)));
+      corner(p, 1.025);
+      corner(p.clone().lerp(center, inset), 1);
     }
     for (let i = 0; i < points.length; i++) {
       const k = start + 2 * i,
@@ -120,23 +89,14 @@ function chipped(planes, block, rotation, shift, seam, distant) {
       s.quad(k, j, j + 1, k + 1);
       if (i > 0 && i < points.length - 1) {
         s.tri(start + 1, k + 1, j + 1);
-        far?.push(start, k, j);
+        s.far?.push(start, k, j);
       }
     }
   }
-  const g = finishCut(s, far);
-  const nn = g.attributes.normal,
-    p = g.attributes.position;
+  const g = s.geometry();
   // A touch of roundness on the lower faces keeps the cut planes readable.
-  const mass = vec(),
-    n = vec();
-  for (let i = 0; i < p.count; i++) {
-    mass.set(p.getX(i), p.getY(i) - 0.37, p.getZ(i)).normalize();
-    n.fromBufferAttribute(nn, i)
-      .lerp(mass, block ? 0.088 : 0.171)
-      .normalize();
-    nn.setXYZ(i, n.x, n.y, n.z);
-  }
+  const p = g.attributes.position;
+  soften(g, block ? 0.088 : 0.171, (v, i) => v.set(p.getX(i), p.getY(i) - 0.37, p.getZ(i)).normalize());
   return g;
 }
 
@@ -146,83 +106,80 @@ function facet(face, planes) {
     .cross(n)
     .normalize();
   const b = n.clone().cross(a);
-  let points = [
-    [1, 1],
-    [-1, 1],
-    [-1, -1],
-    [1, -1],
-  ].map(([u, v]) =>
-    n
-      .clone()
-      .multiplyScalar(d)
-      .addScaledVector(a, 3 * u)
-      .addScaledVector(b, 3 * v),
-  );
-  let trimmed = [];
+  const center = n.clone().multiplyScalar(d);
+  const corner = (x, y) => center.clone().addScaledVector(a, x).addScaledVector(b, y);
+  let points = [corner(3, 3), corner(-3, 3), corner(-3, -3), corner(3, -3)];
+  let trimmed = [], size = points.length;
   for (const other of planes) {
     if (face === other) continue;
-    let p = points[0], count = 0;
+    let p = points[0],
+      count = 0;
     let dp = p.dot(other.n) - other.d;
-    for (let i = 1; i <= points.length; i++) {
-      const q = points[i === points.length ? 0 : i];
+    for (let i = 1; i <= size; i++) {
+      const q = points[i === size ? 0 : i];
       const dq = q.dot(other.n) - other.d;
       if (dp <= 0) trimmed[count++] = p;
       if (dp <= 0 !== dq <= 0) trimmed[count++] = p.clone().lerp(q, dp / (dp - dq));
       p = q;
       dp = dq;
     }
-    trimmed.length = count;
+    size = count;
     const old = points;
     points = trimmed;
     trimmed = old;
-    if (!points.length) break;
+    if (!size) break;
   }
+  points.length = size;
   return points;
 }
 
 // Round the edges of a convex cut without smoothing away any of the broad
 // facets. Inset the intersecting planes and sweep a radius around each edge.
 // Shared corner rings close the gaps where three or more cuts meet.
-function weathered(planes, radius, bearing, shift, distant) {
-  const far = distant ? [] : null;
-  const hull = planes.map(({ n, d, tone }) => ({ n, d: d - radius, tone }));
-  const s = new Shape(),
+function weathered(hull) {
+  const radius = 0.046;
+  for (const face of hull) face.d -= radius;
+  // 34 cutting planes give at most 96 edges and 64 corners. Reserve
+  // eight vertices per edge and one centre per corner.
+  const s = new Shape(832),
     normals = [];
   const corners = new Map(),
     edges = new Map();
   const p = vec(),
     normal = vec(),
-    mass = vec(),
-    cr = Math.cos(bearing),
-    sr = Math.sin(bearing);
-  const vertex = (corner, n, tone, boundary) => {
+    mass = vec();
+  const vertex = (corner, n, tone, rim = true) => {
     p.copy(corner.p).addScaledVector(n, radius);
     const fade = (0.78 + 0.22 * p.y) * tone;
-    const k = s.point(p.x, p.y, p.z, [fade, fade, fade], p.x * cr + p.z * sr + shift, p.z * cr - p.x * sr);
+    const k = s.p.length / 3;
+    s.p.push(p.x, p.y, p.z);
+    s.c.push(fade, fade, fade);
     normal
       .copy(n)
       .lerp(mass.set(p.x, p.y - 0.36, p.z).normalize(), 0.156)
       .normalize();
     normals.push(normal.x, normal.y, normal.z);
-    if (boundary !== undefined) corner.arc.push({ n, k, tone, boundary });
+    if (rim) corner.arc.push({ n, k, tone });
     return k;
   };
   for (const face of hull) {
     const polygon = facet(face, hull);
     if (polygon.length < 3) continue;
-    const cornersOnFace = polygon.map((p) => {
-      const key = Math.round(p.x * 1e6) + '/' + Math.round(p.y * 1e6) + '/' + Math.round(p.z * 1e6);
-      if (!corners.has(key)) corners.set(key, { p, id: corners.size, arc: [] });
-      return corners.get(key);
-    });
-    const idx = cornersOnFace.map((c) => vertex(c, face.n, face.tone, true));
+    const idx = [];
+    for (let i = 0; i < polygon.length; i++) {
+      const p = polygon[i];
+      const x = Math.round(p.x * 1e6), y = Math.round(p.y * 1e6), z = Math.round(p.z * 1e6);
+      // Keep both 16-bit halves of each rounded coordinate.
+      const key = String.fromCharCode(x, y, z, x >> 16, y >> 16, z >> 16);
+      let corner = corners.get(key);
+      if (!corner) corners.set(key, (corner = { p, id: corners.size, arc: [] }));
+      polygon[i] = corner;
+      idx.push(vertex(corner, face.n, face.tone));
+    }
     for (let i = 0; i < idx.length; i++) {
-      if (i > 0 && i < idx.length - 1) {
-        s.tri(idx[0], idx[i], idx[i + 1]);
-        far?.push(idx[0], idx[i], idx[i + 1]);
-      }
-      const a = cornersOnFace[i],
-        b = cornersOnFace[(i + 1) % idx.length];
+      if (i > 0 && i < idx.length - 1) s.tri(idx[0], idx[i], idx[i + 1]);
+      const a = polygon[i],
+        b = polygon[(i + 1) % idx.length];
       if (a === b) continue;
       // Adjacent convex faces traverse the same edge in opposite
       // directions. Only the three interior slices need new vertices.
@@ -234,13 +191,12 @@ function weathered(planes, radius, bearing, shift, distant) {
         edges.set(key, { n: face.n, tone: face.tone, left: right, right: left });
         continue;
       }
-      far?.push(left, other.left, right, right, other.left, other.right);
       for (let j = 1; j < 4; j++) {
         const t = j / 4,
           n = face.n.clone().lerp(other.n, t).normalize();
         const c = (face.tone * (1 - t) + other.tone * t) * (1 + 0.024 * Math.sin(Math.PI * t));
-        const nextLeft = vertex(a, n, c, false),
-          nextRight = vertex(b, n, c, false);
+        const nextLeft = vertex(a, n, c),
+          nextRight = vertex(b, n, c);
         s.quad(left, right, nextRight, nextLeft);
         left = nextLeft;
         right = nextRight;
@@ -248,27 +204,36 @@ function weathered(planes, radius, bearing, shift, distant) {
       s.quad(left, right, other.right, other.left);
     }
   }
-  for (const corner of corners.values()) {
-    const { arc } = corner;
-    if (arc.length < 3) continue;
-    const axis = arc.reduce((v, row) => v.add(row.n), vec(0, 0, 0)).normalize();
-    const u = vec(0, Math.abs(axis.y) > 0.9 ? 0 : 1, Math.abs(axis.y) > 0.9 ? 1 : 0)
-      .cross(axis)
-      .normalize();
-    const v = axis.clone().cross(u);
-    for (const row of arc) row.angle = Math.atan2(row.n.dot(v), row.n.dot(u));
-    arc.sort((a, b) => a.angle - b.angle);
-    const k = vertex(corner, axis, arc.reduce((sum, a) => sum + a.tone, 0) / arc.length);
-    for (let i = 0; i < arc.length; i++) s.tri(k, arc[i].k, arc[(i + 1) % arc.length].k);
-    if (far) {
-      const ring = arc.filter((r) => r.boundary);
-      for (let j = 2; j < ring.length; j++) far.push(ring[0].k, ring[j - 1].k, ring[j].k);
-    }
-  }
-  return finishCut(s, far, normals);
+  for (const corner of corners.values()) capCorner(s, corner, vertex);
+  return s.geometry(false, normals);
 }
 
-const veins = `
+function capCorner(s, corner, vertex) {
+  const { arc } = corner;
+  if (arc.length < 3) return;
+  const axis = arc.reduce((v, row) => v.add(row.n), vec(0, 0, 0)).normalize();
+  const u = vec(0, Math.abs(axis.y) > 0.9 ? 0 : 1, Math.abs(axis.y) > 0.9 ? 1 : 0)
+    .cross(axis)
+    .normalize();
+  const v = axis.clone().cross(u);
+  // Each short ring is assembled in face order. Insert its normals
+  // by angle, keeping that order for ties.
+  for (let i = 0; i < arc.length; i++) {
+    const row = arc[i];
+    row.angle = Math.atan2(row.n.dot(v), row.n.dot(u));
+    let j = i;
+    while (j && arc[j - 1].angle > row.angle) {
+      arc[j] = arc[j - 1];
+      j--;
+    }
+    arc[j] = row;
+  }
+  const k = vertex(corner, axis, arc.reduce((sum, a) => sum + a.tone, 0) / arc.length, false);
+  for (let i = 0; i < arc.length; i++) s.tri(k, arc[i].k, arc[(i + 1) % arc.length].k);
+}
+
+export const graniteTone = (t) => blend(rgb(0x766f79), rgb(0xb7a7a2), t);
+const stone = `
 float cut(vec2 p,vec2 a,vec2 b,float w){
   vec2 ab=b-a;
   float t=clamp(dot(p-a,ab)/dot(ab,ab),0.,1.);
@@ -284,11 +249,7 @@ float fracture(vec2 p){
   a=max(a,cut(p,vec2(-.23,.053),vec2(-.303,-.114),.014));
   return max(a,cut(p,vec2(-.303,-.114),vec2(-.495,-.15),.009));
 }
-`;
-export const graniteTone = (t) => blend(rgb(0x766f79), rgb(0xb7a7a2), t);
-const granitePaint =
-  veins +
-  `vec3 graniteColor(){
+vec3 graniteColor(){
   vec3 n=normalize(N);
   vec2 p=P.xz+vec2(.32,-.66)*P.y;
   vec4 f=noise4(p*.092),g=noise4(p*.017);
@@ -307,31 +268,28 @@ const granitePaint =
   vec3 lit=shade(color,n,.25);
   color=mix(lit,color*light,.61);
   return color;
-}`;
-const stone =
-  granitePaint +
-  `
+}
 void main(){
   vec3 color=graniteColor();
   if(P.z>24.7)color*=mix(.72,1.,smoothstep(-.18,.12,P.y));
-  gl_FragColor=vec4(color,1.);
+  frag=vec4(color,1.);
 }`;
 
-export function masonry(group, pal) {
-  const family = (length, small) =>
-    Array.from({ length }, (_, i) => carve(1781 + i * 3157, i >= 10, small, true));
-  const assets = family(14, false),
-    chips = family(10, true);
+export function masonry(group, pal, land) {
+  const assets = [],
+    chips = [];
   const stones = new Scatter(
     group,
-    pal.paint(stone, {}, 'C=pigment.rrr*instanceColor;'),
+    pal.paint(stone, {}, 'C=brightness()*instanceColor;'),
     'Stone • split granite',
   );
   function put(r, x, y, z, rx, h, rz, a, c, block = false) {
+    land.exclude(x, z, Math.max(rx, rz) * 0.81);
     const shapes = !block && rx < 0.45 ? chips : assets;
-    const shape = shapes[Math.floor(block ? r(10, 14) : r(0, 10))];
+    const i = Math.floor(block ? r(10, 14) : r(0, 10));
+    const shape = (shapes[i] ??= carve(1781 + i * 3157, block, shapes === chips, true));
     const stretch = z > 24 ? Math.floor(x / 21) : '';
-    stones.put(shape.geometry, x, y, z, rx, h, rz, a, c, stretch);
+    stones.put(shape, x, y, z, rx, h, rz, a, c, stretch);
   }
   return {
     put,
@@ -373,33 +331,31 @@ export function trail(group, pal, land, stone, o) {
       }
     prev = p;
   }
-  r(); // Keep the cuts of the remaining stones after removing the end post.
+  // Advance over retired decorations to preserve the seeded layout.
+  r(); // End post.
   for (let i = 0; i < 37; i++) {
     const x = -27 - i * 1.03;
     const z = land.trailZ(x);
     for (const side of [-1, 1]) {
       const pz = z + side * (r(1.47, 2.1) + 0.82 * (o.width - 1));
-      const top = land.ground(x, pz);
       if (i < 3 || (side > 0 && i < 9)) continue;
       const height = (0.55 + land.ramp(x) * 0.47) * r(0.7, 1.24);
       stone.put(
         r,
         x,
-        top - height * 0.66,
+        land.ground(x, pz) - height * 0.66,
         pz,
         r(0.68, 1.18),
         height,
         r(0.54, 0.91),
-        r(-0.3, 0.3),
+        r(0.3),
         rgb(0x786568),
         true,
       );
-      // Keep the stepping stones in place when removing
-      // the ten random draws that planted a tuft on each retaining block.
-      for (let j = 0; j < 10; j++) r();
+      for (let j = 0; j < 10; j++) r(); // One tuft per block.
     }
     if (i > 2 && r() > 0.2) {
-      const pz = z + r(-0.19, 0.19);
+      const pz = z + r(0.19);
       stone.put(
         r,
         x,
@@ -408,14 +364,12 @@ export function trail(group, pal, land, stone, o) {
         r(0.35, 0.53),
         0.29,
         r(0.44, 0.8) * 1.22,
-        r(-0.26, 0.26),
+        r(0.26),
         rgb(0xc39863),
         true,
       );
     }
-    // Skip the former 13 pebbles (position, size, rotation and cut)
-    // so the next row keeps its original paving and retaining blocks.
-    for (let j = 0; j < 13 * 5; j++) r();
+    for (let j = 0; j < 13 * 5; j++) r(); // Thirteen pebbles per row.
   }
   s.add(group, pal.solid, 'Hill trail • split-rail fence');
 }

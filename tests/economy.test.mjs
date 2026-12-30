@@ -1,194 +1,148 @@
-import { test, assert } from './fixtures.mjs';
+import { test, equal, deepEqual, notEqual, ok, checkpoint, restore, reload, recover } from './session.mjs';
 import {
-  act,
-  advance,
-  businesses,
-  catalog,
-  EARLY_LIMIT,
-  freePlot,
-  investment,
-  LIMIT,
-  newCompany,
-  obstruction,
-  production,
-  saleStats,
-  quote,
-  restore,
-  serialize,
-  shops,
-  snap,
-  starterLot,
-  totals,
-  upgradeQuote,
-} from '../game/economy.js';
-import { vaultTerms } from '../game/progression.js';
+  build as open, funded, populate, firstSale, stepTo, denied, place, hire, invest, demolish, collect,
+  toggle, checkTill, tillAt, checkFields, act, advance, businesses, catalog, EARLY_LIMIT, freePlot,
+  investment, LIMIT, newCompany, obstruction, production, saleStats, quote, revision, shops, snap,
+  starterLot, totals, upgradeQuote, vaultTerms,
+} from './villages.mjs';
 
-function open(s, kind = 'press', point = freePlot(s, kind, [0, 0])) {
-  const id = act(s, 'build', kind, point, { random: () => 0.99 });
-  assert.ok(id, kind);
-  return id;
+function firstStand(time = 0) {
+  const s = newCompany(time);
+  return [s, open(s)];
 }
+
 test('a fresh village contains only Town Hall and a free first placement', () => {
   const s = newCompany(900);
-  assert.equal(s.version, 5);
-  assert.equal(s.sites.vault.level, 1);
-  assert.deepEqual(Object.keys(s.sites), ['vault']);
-  assert.equal(s.coins, 0n);
-  assert.equal(totals(s).rate, 0);
-  for (const kind of shops.slice(1)) assert.equal(act(s, 'build', kind, freePlot(s, kind, [0, 0])), false);
+  equal(s.version, 6);
+  equal(s.sites.vault.level, 1);
+  deepEqual(Object.keys(s.sites), ['vault']);
+  equal(s.coins, 0n);
+  equal(totals(s).rate, 0);
+  for (const kind of shops.slice(1)) denied(s, 'build', kind, freePlot(s, kind, [0, 0]));
   advance(s, 86400900);
-  assert.equal(s.coins, 0n);
+  equal(s.coins, 0n);
   const stand = open(s, 'press', starterLot(s));
-  assert.equal(s.sites[stand].till, 0n);
-  assert.equal(s.sites[stand].manager, false);
-  assert.equal(totals(s).rate, 1 / 3);
-  assert.equal(starterLot(s), null);
-  assert.equal(quote(s, 'press').price, 5n);
-  assert.equal(act(s, 'build', 'press', [0.5, 0.5]), false);
-  assert.equal(s.coins, 0n);
+  checkTill(s, stand, 0n);
+  equal(s.sites[stand].manager, false);
+  equal(totals(s).rate, 1 / 3);
+  equal(starterLot(s), null);
+  equal(quote(s, 'press').price, 5n);
+  denied(s, 'build', 'press', [0.5, 0.5]);
+  equal(s.coins, 0n);
 });
 
 test('a dollar every 3s, tapping preserves partial progress, full storage blocks the clock', () => {
-  const s = newCompany(0);
-  const id = open(s);
+  const [s, id] = firstStand();
   const site = s.sites[id];
-  advance(s, 2999);
-  assert.equal(site.till, 0n);
-  advance(s, 3000);
-  assert.equal(site.till, 1n);
-  assert.equal(s.coins, 0n);
+  function checkAt(at, expected) {
+    advance(s, at);
+    equal(site.till, expected, at + ' ms');
+  }
+  checkAt(2999, 0n);
+  checkAt(3000, 1n);
+  equal(s.coins, 0n);
   advance(s, 5999);
-  assert.equal(act(s, 'collect', id), 1n);
-  assert.equal(act(s, 'collect', id), 0n);
-  advance(s, 6000);
-  assert.equal(site.till, 1n);
-  advance(s, 17999);
-  assert.equal(site.till, 4n);
-  advance(s, 18000);
-  assert.equal(site.till, 5n);
-  assert.equal(totals(s).rate, 0);
-  advance(s, 23879);
-  assert.equal(site.till, 5n);
-  assert.equal(site.elapsed, 0);
-  assert.equal(act(s, 'collect', id), 5n);
-  assert.equal(s.coins, 6n);
-  advance(s, 26878);
-  assert.equal(site.till, 0n);
-  advance(s, 26879);
-  assert.equal(site.till, 1n);
+  collect(s, id, 1n);
+  collect(s, id, 0n);
+  checkAt(6000, 1n);
+  checkAt(17999, 4n);
+  checkAt(18000, 5n);
+  equal(totals(s).rate, 0);
+  checkAt(23879, 5n);
+  equal(site.elapsed, 0);
+  collect(s, id, 5n);
+  equal(s.coins, 6n);
+  checkAt(26878, 0n);
+  checkAt(26879, 1n);
 });
 
 test('two stands have independent clocks, prices, upgrades, collections and employees', () => {
-  const s = newCompany(0);
-  const a = open(s);
+  const [s, a] = firstStand();
   advance(s, 16000);
   act(s, 'collect', a);
   advance(s, 17000);
   const b = open(s);
-  assert.notEqual(a, b);
-  assert.notEqual(s.sites[a].name, s.sites[b].name);
-  assert.equal(s.coins, 0n);
-  assert.ok(quote(s, 'press').price > 5n);
-  advance(s, 19000);
-  assert.equal(s.sites[b].till, 0n);
-  assert.equal(act(s, 'collect', a), 1n);
+  notEqual(a, b);
+  notEqual(s.sites[a].name, s.sites[b].name);
+  equal(s.coins, 0n);
+  ok(quote(s, 'press').price > 5n);
+  tillAt(s, b, 19000, 0n);
+  collect(s, a, 1n);
   advance(s, 32000);
   act(s, 'collect', b);
   act(s, 'collect', a);
-  assert.ok(act(s, 'invest', a, 1));
-  assert.equal(s.sites[b].level, 1);
-  assert.equal(s.sites[a].level, 2);
-  advance(s, 48000);
-  assert.equal(s.sites[a].till, 10n);
-  assert.equal(s.sites[b].till, 5n);
+  invest(s, a, 1);
+  equal(s.sites[b].level, 1);
+  equal(s.sites[a].level, 2);
+  tillAt(s, a, 48000, 10n);
+  checkTill(s, b, 5n);
   s.coins = BigInt(catalog.press.hire);
-  assert.ok(act(s, 'hire', a));
-  assert.equal(act(s, 'hire', a), false);
-  assert.equal(s.coins, 10n);
-  assert.equal(s.sites[a].till, 0n);
-  assert.equal(s.sites[b].till, 5n);
+  hire(s, a);
+  denied(s, 'hire', a);
+  equal(s.coins, 10n);
+  checkTill(s, a, 0n);
+  checkTill(s, b, 5n);
   advance(s, 48000 + 3600e3);
-  assert.equal(s.coins, 2410n);
-  assert.equal(s.sites[b].till, 5n);
-  assert.equal(totals(s).bankedRate, 2 / 3);
-  assert.ok(act(s, 'toggle', a));
-  advance(s, s.time + 999999);
-  assert.equal(s.sites[a].till, 10n);
-  assert.ok(act(s, 'toggle', a));
-  assert.equal(s.coins, 2420n);
-  assert.equal(s.sites[a].till, 0n);
+  equal(s.coins, 2410n);
+  checkTill(s, b, 5n);
+  equal(totals(s).bankedRate, 2 / 3);
+  toggle(s, a);
+  tillAt(s, a, s.time + 999999, 10n);
+  toggle(s, a);
+  equal(s.coins, 2420n);
+  checkTill(s, a, 0n);
 });
 
 test('demolition permanently removes only the chosen site and can never strand an empty village', () => {
-  const s = newCompany(0),
-    a = open(s);
+  const [s, a] = firstStand();
   s.coins = 150n;
   const b = open(s);
-  act(s, 'hire', a);
-  act(s, 'invest', a, 1);
+  hire(s, a);
+  invest(s, a, 1);
   act(s, 'toggle', a);
   advance(s, 4000);
   const { coins } = s,
     other = structuredClone(s.sites[b]);
-  assert.ok(act(s, 'demolish', a));
-  assert.equal(s.coins, coins);
-  assert.deepEqual(s.sites[b], other);
-  assert.equal(act(s, 'demolish', a), false);
-  assert.equal(act(s, 'demolish', 'vault'), false);
-  assert.ok(act(s, 'demolish', b));
+  demolish(s, a);
+  equal(s.coins, coins);
+  deepEqual(s.sites[b], other);
+  denied(s, 'demolish', a);
+  denied(s, 'demolish', 'vault');
+  demolish(s, b);
   s.coins = 0n;
   const c = open(s);
-  assert.ok(![a, b].includes(c));
-  assert.equal(s.sites[c].level, 1);
-  assert.equal(s.sites[c].manager, false);
-  assert.equal(s.sites[c].till, 0n);
-  assert.equal(s.sites[c].elapsed, 0);
+  ok(![a, b].includes(c));
+  checkFields(s.sites[c], { level: 1, manager: false, till: 0n, elapsed: 0 });
 });
 
 test('every business can be built repeatedly, filled, collected, staffed, improved and restored', () => {
-  assert.deepEqual(
-    shops.map((id) => catalog[id].title),
-    [
-      'Lemonade Stand',
-      'Newspaper Stall',
-      'Pizza Shop',
-      'Coffee Shop',
-      'Supermarket',
-      'Factory',
-      'Corporate Tower',
-    ],
-  );
-  const s = newCompany(0);
-  s.sites.vault.level = 8;
-  s.coins = 1_000_000_000n;
+  deepEqual(shops.map(id => catalog[id].title), [
+    'Lemonade Stand', 'Newspaper Stall', 'Pizza Shop', 'Coffee Shop',
+    'Supermarket', 'Factory', 'Corporate Tower',
+  ]);
+  const s = funded();
   for (const kind of shops) {
     const a = open(s, kind);
     const b = open(s, kind);
     // The growing layout can complete a combo before the first sale.
     const spec = saleStats(s, a);
-    advance(s, s.time + spec.period - 1);
-    assert.equal(s.sites[a].till, 0n);
-    advance(s, s.time + 1);
-    assert.equal(s.sites[a].till, spec.batch);
-    assert.ok(act(s, 'hire', a));
-    advance(s, s.time + 22 * spec.period);
-    assert.equal(s.sites[a].till, 0n);
-    assert.equal(act(s, 'collect', b), saleStats(s, b).capacity);
-    assert.equal(s.sites[a].name, catalog[kind].title);
-    assert.equal(s.sites[b].name, catalog[kind].title + ' 2');
-    assert.ok(act(s, 'invest', b, 5));
-    assert.equal(s.sites[b].manager, false);
-    assert.equal(s.sites[b].level, 6);
-    assert.equal(s.sites[a].level, 1);
-    assert.deepEqual(restore(serialize(s), s.time), s);
+    firstSale(s, a, spec.period, spec.batch);
+    hire(s, a);
+    tillAt(s, a, s.time + 22 * spec.period, 0n);
+    equal(act(s, 'collect', b), saleStats(s, b).capacity);
+    equal(s.sites[a].name, catalog[kind].title);
+    equal(s.sites[b].name, catalog[kind].title + ' 2');
+    invest(s, b, 5);
+    checkFields(s.sites[b], { manager: false, level: 6 });
+    equal(s.sites[a].level, 1);
+    deepEqual(reload(s), s);
   }
-  assert.equal(totals(s).managers, shops.length);
-  assert.equal(businesses(s).length, 14);
+  equal(totals(s).managers, shops.length);
+  equal(businesses(s).length, 14);
 });
 
 test('invalid, unaffordable and stale actions cannot mutate the ledger', () => {
-  const s = newCompany(0),
-    id = open(s);
+  const [s, id] = firstStand();
   const before = structuredClone(s);
   for (const args of [
     ['build', 'press', [10.5, 9.5]],
@@ -211,16 +165,13 @@ test('invalid, unaffordable and stale actions cannot mutate the ledger', () => {
     ['build', 'toString', [1, 2]],
     ['demolish', '__proto__'],
     ['invest', 'press-999', 1],
-  ])
-    assert.equal(act(s, ...args), false, args.join(' '));
-  assert.deepEqual(s, before);
+  ]) denied(s, ...args);
+  deepEqual(s, before);
 });
 
 test('single and bulk upgrades agree through the level 40 Vault gate and preserve cycle progress', () => {
   for (const kind of shops) {
-    const s = newCompany(0);
-    s.sites.vault.level = 8;
-    s.coins = vaultTerms(8).capacity;
+    const s = funded({ coins: vaultTerms(8).capacity });
     const id = open(s, kind),
       single = structuredClone(s);
     advance(s, production(kind).period / 2);
@@ -228,121 +179,112 @@ test('single and bulk upgrades agree through the level 40 Vault gate and preserv
       const old = s.sites[id].level;
       const { cost, levels } = investment(kind, old, 5, 0, EARLY_LIMIT);
       const before = s.coins;
-      assert.ok(act(s, 'invest', id, 5));
-      for (let n = 0; n < levels; n++) assert.ok(act(single, 'invest', id, 1));
-      assert.equal(before - s.coins, cost);
-      assert.equal(s.coins, single.coins);
-      assert.equal(s.sites[id].elapsed, production(kind, old + levels).period / 2);
-      assert.ok(production(kind, old + levels).rate > production(kind, old).rate);
+      invest(s, id, 5);
+      for (let n = 0; n < levels; n++) invest(single, id, 1);
+      equal(before - s.coins, cost);
+      equal(s.coins, single.coins);
+      const next = production(kind, old + levels);
+      equal(s.sites[id].elapsed, next.period / 2);
+      ok(next.rate > production(kind, old).rate);
     }
-    assert.equal(s.sites[id].level, EARLY_LIMIT);
-    assert.equal(act(s, 'invest', id, 1), false);
-    assert.equal(act(s, 'invest', id, 5), false);
+    equal(s.sites[id].level, EARLY_LIMIT);
+    denied(s, 'invest', id, 1);
+    denied(s, 'invest', id, 5);
   }
 });
 
 test('the first price gate above level 40 limits each shop separately, including bulk orders', () => {
-  const s = newCompany(0);
-  s.sites.vault.level = 8;
-  s.coins = vaultTerms(8).capacity;
-  const tower = open(s, 'tower', [10.5, 10.5]);
-  const pizza = open(s, 'pizza', [-10, -10]);
+  const s = funded({ coins: vaultTerms(8).capacity });
+  const [tower, pizza] = populate(s, [['tower', 10.5, 10.5], ['pizza', -10, -10]]);
   s.sites[tower].level = s.sites[pizza].level = EARLY_LIMIT;
-  assert.equal(act(s, 'invest', tower, 1), false);
+  denied(s, 'invest', tower, 1);
   const saved = s.coins;
-  assert.ok(act(s, 'upgrade-vault', 'vault'));
-  assert.equal(s.sites.vault.level, 9);
-  assert.equal(s.coins, saved - vaultTerms(8).fee);
+  ok(act(s, 'upgrade-vault', 'vault'));
+  equal(s.sites.vault.level, 9);
+  equal(s.coins, saved - vaultTerms(8).fee);
   const first = upgradeQuote(s, tower, 5);
-  assert.deepEqual(first, { cost: 6_488_064_000_000n, levels: 1, limit: 41 });
+  deepEqual(first, { cost: 6_488_064_000_000n, levels: 1, limit: 41 });
   const before = s.coins;
-  assert.ok(act(s, 'invest', tower, 5));
-  assert.equal(s.coins, before - first.cost);
-  assert.equal(s.sites[tower].level, 41);
-  assert.equal(act(s, 'invest', tower, 1), false);
-  assert.deepEqual(upgradeQuote(s, pizza, 5), { ...investment('pizza', 40, 5), limit: 56 });
-  assert.ok(act(s, 'invest', pizza, 5));
-  assert.equal(s.sites[pizza].level, 45);
-  assert.deepEqual(restore(serialize(s), s.time), s);
+  invest(s, tower, 5);
+  equal(s.coins, before - first.cost);
+  equal(s.sites[tower].level, 41);
+  denied(s, 'invest', tower, 1);
+  deepEqual(upgradeQuote(s, pizza, 5), { ...investment('pizza', 40, 5), limit: 56 });
+  invest(s, pizza, 5);
+  equal(s.sites[pizza].level, 45);
+  deepEqual(reload(s), s);
 });
 
 test('large sales and balances round-trip exactly down to the last dollar', () => {
-  const s = newCompany(0);
-  s.sites.vault.level = 68;
-  s.coins = 2n ** 80n + 1n;
+  const s = funded({ level: 68, coins: 2n ** 80n + 1n });
   const id = open(s, 'tower');
   s.sites[id].level = 100;
   const batch = 2_252_800_000n * 8n ** 12n;
   const before = s.coins;
   advance(s, 20_000);
-  const loaded = restore(serialize(s), s.time);
-  assert.deepEqual(loaded, s);
-  assert.equal(loaded.sites[id].till, batch);
-  assert.equal(act(loaded, 'collect', id), batch);
-  assert.equal(loaded.coins, before + batch);
-  assert.ok(act(loaded, 'hire', id));
+  const loaded = reload(s);
+  deepEqual(loaded, s);
+  checkTill(loaded, id, batch);
+  collect(loaded, id, batch);
+  equal(loaded.coins, before + batch);
+  hire(loaded, id);
   advance(loaded, 60_000);
-  assert.equal(loaded.coins, before + 3n * batch - BigInt(catalog.tower.hire));
-  assert.equal(loaded.earned, 3n * batch);
-  assert.equal(loaded.overflow, 0n);
-  assert.deepEqual(restore(serialize(loaded), loaded.time), loaded);
+  checkFields(loaded, {
+    coins: before + 3n * batch - BigInt(catalog.tower.hire), earned: 3n * batch, overflow: 0n,
+  });
+  deepEqual(reload(loaded), loaded);
 });
 
 test('snap and collisions respect footprint parity, flush neighbours, map edges and free moves', () => {
-  const s = newCompany(0);
-  s.sites.vault.level = 8;
-  s.coins = 1_000_000_000n;
+  const s = funded();
   for (const kind of shops) {
     const edge = LIMIT - catalog[kind].size / 2;
     const p = snap(kind, edge + 0.4, edge - 0.3);
-    assert.deepEqual(p, [edge, edge]);
-    assert.equal(obstruction(s, kind, p), '');
-    assert.ok(obstruction(s, kind, [edge + 1, edge]));
+    deepEqual(p, [edge, edge]);
+    equal(obstruction(s, kind, p), '');
+    ok(obstruction(s, kind, [edge + 1, edge]));
     const id = open(s, kind, p);
-    assert.ok(obstruction(s, kind, p));
-    assert.equal(obstruction(s, kind, [edge - catalog[kind].size, edge]), '');
-    assert.equal(obstruction(s, id, p), '');
+    ok(obstruction(s, kind, p));
+    equal(obstruction(s, kind, [edge - catalog[kind].size, edge]), '');
+    equal(obstruction(s, id, p), '');
     const before = structuredClone(s.sites[id]),
       balance = s.coins;
     const to = freePlot(s, kind, [3, 3]);
-    assert.ok(act(s, 'place', id, to));
-    assert.deepEqual(s.sites[id], { ...before, plot: to });
-    assert.equal(s.coins, balance);
-    assert.ok(act(s, 'demolish', id));
+    place(s, id, to);
+    deepEqual(s.sites[id], { ...before, plot: to });
+    equal(s.coins, balance);
+    demolish(s, id);
   }
 });
 
 test('long absences equal stepped play, including full shops, upgrades, simultaneous cycles and clock rollback', () => {
-  const s = newCompany(31);
-  s.sites.vault.level = 8;
-  s.coins = 1_000_000_000n;
+  const s = funded({ time: 31 });
   for (const kind of shops) {
     for (let i = 0; i < 2; i++) {
       const id = open(s, kind);
-      if (i) act(s, 'hire', id);
-      act(s, 'invest', id, i === 0 ? 1 : 5);
+      if (i) hire(s, id);
+      invest(s, id, i === 0 ? 1 : 5);
       advance(s, s.time + 785);
     }
   }
-  const snapshot = serialize(s),
+  const snapshot = checkpoint(s),
     end = s.time + 86400e3 * 365 + 124;
   const restored = restore(snapshot, end);
-  while (s.time < end) advance(s, Math.min(s.time + 5227313, end));
-  assert.deepEqual(s, restored);
-  assert.deepEqual(restore(snapshot, end), restored);
+  stepTo(s, end, 5227313);
+  deepEqual(s, restored);
+  deepEqual(restore(snapshot, end), restored);
   advance(s, end - 12345);
-  assert.deepEqual(s, restored);
+  deepEqual(s, restored);
 });
 
 test('a malformed or old save cannot inject plots, ids, employees or extra earnings', () => {
-  for (const text of [
+  for (const value of [
     null, '', 'xxx', 'null',
-    '{"version":1,"sites":{"vault":{}}}',
-    '{"version":4,"coins":200,"sites":{"vault":{}}}',
+    { version: 1, sites: { vault: {} } },
+    { version: 4, coins: 200, sites: { vault: {} } },
   ])
-    assert.deepEqual(restore(text, 100), newCompany(100));
-  const s = newCompany(100),
-    id = open(s);
+    deepEqual(recover(value, 100), newCompany(100));
+  const [s, id] = firstStand(100);
   s.sites.vault.plot = [999, 0];
   Object.assign(s.sites[id], { auto: true, elapsed: -5, till: 1000n, level: 999 });
   s.sites['press-2'] = structuredClone(s.sites[id]);
@@ -350,38 +292,80 @@ test('a malformed or old save cannot inject plots, ids, employees or extra earni
   s.sites.constructor = { kind: 'news', plot: [4.5, 5.5] };
   s.coins = -8n;
   s.time = 101;
-  const recovered = restore(serialize(s), 100);
-  assert.deepEqual(recovered.sites.vault.plot, catalog.vault.plot);
-  assert.deepEqual(businesses(recovered), [id]);
-  assert.equal(recovered.coins, 0n);
-  assert.deepEqual(recovered.sites[id], newCompanyWithStand().sites[id]);
-  function newCompanyWithStand() {
-    const clean = newCompany(100);
-    open(clean);
-    return clean;
-  }
+  const recovered = recover(s, 100);
+  deepEqual(recovered.sites.vault.plot, catalog.vault.plot);
+  deepEqual(businesses(recovered), [id]);
+  equal(recovered.coins, 0n);
+  const [clean] = firstStand(100);
+  deepEqual(recovered.sites[id], clean.sites[id]);
 });
 
 test('a one-dollar deposit survives a 311-digit balance, a bulk investment and a reload', () => {
-  const s = newCompany(100);
-  const stand = open(s);
+  const [s, stand] = firstStand(100);
   s.sites.vault.level = 2000;
   s.earned = s.coins = 10n ** 310n;
   advance(s, 3100);
-  assert.equal(act(s, 'collect', stand), 1n);
-  assert.equal(s.coins, 10n ** 310n + 1n);
-  const loaded = restore(serialize(s), s.time);
-  assert.deepEqual(loaded, s);
+  collect(s, stand, 1n);
+  equal(s.coins, 10n ** 310n + 1n);
+  const loaded = reload(s);
+  deepEqual(loaded, s);
   const tower = open(loaded, 'tower', [14.5, 14.5]);
   loaded.sites[tower].level = 1800;
   const { cost } = upgradeQuote(loaded, tower, 5);
-  assert.ok(cost > BigInt(Number.MAX_VALUE));
+  ok(cost > BigInt(Number.MAX_VALUE));
   loaded.earned = loaded.coins = cost - 1n;
-  assert.equal(act(loaded, 'invest', tower, 5), false);
+  denied(loaded, 'invest', tower, 5);
   advance(loaded, 6100);
-  assert.equal(act(loaded, 'collect', stand), 1n);
-  assert.ok(act(loaded, 'invest', tower, 5));
-  assert.equal(loaded.coins, 0n);
-  assert.equal(loaded.sites[tower].level, 1805);
-  assert.deepEqual(restore(serialize(loaded), 6100), loaded);
+  collect(loaded, stand, 1n);
+  invest(loaded, tower, 5);
+  equal(loaded.coins, 0n);
+  equal(loaded.sites[tower].level, 1805);
+  deepEqual(reload(loaded, 6100), loaded);
+});
+
+test('cash-only ticks keep the HUD stable and shop counts follow the loaded village', () => {
+  const [s, stand] = firstStand();
+  const first = revision(s);
+  advance(s, 2999);
+  equal(revision(s), first);
+  advance(s, 3000);
+  notEqual(revision(s), first);
+  equal(totals(s).ready, 1n);
+
+  s.coins = 500n;
+  hire(s, stand);
+  const staffed = revision(s);
+  advance(s, 6000);
+  equal(revision(s), staffed);
+  equal(s.coins, 466n);
+
+  const another = open(s);
+  invest(s, another, 1);
+  const view = totals(s, true);
+  checkFields(view, { buildings: 2, topLevel: 2 });
+  const copy = reload(s);
+  deepEqual(totals(copy, true), view);
+  demolish(s, another);
+  deepEqual(totals(s, true).counts, { press: 1 });
+  deepEqual(view.counts, { press: 2 });
+  equal(quote(copy, 'press').count, 2);
+});
+
+test('a full till stops and resumes correctly when a manager cannot deposit', () => {
+  const s = funded(), id = open(s);
+  hire(s, id);
+  toggle(s, id);
+  s.coins = vaultTerms(s.sites.vault.level).capacity;
+  advance(s, 15000);
+  for (const at of [18000, 23000]) {
+    toggle(s, id);
+    advance(s, at);
+    equal(s.overflow, 1n, at + ' ms');
+  }
+  equal(s.sites[id].elapsed, 0);
+  collect(s, id, 0n);
+  ok(act(s, 'upgrade-vault', 'vault'));
+  advance(s, 24000);
+  collect(s, id, 5n);
+  firstSale(s, id, 3000, 1n);
 });

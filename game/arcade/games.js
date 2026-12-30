@@ -18,13 +18,16 @@ function press(pick) {
   // Request a fruit with a real edge-connected group. If none remain,
   // turn one newly spawned fruit into a match with its neighbour.
   function request(column, previous) {
-    const choices = [...new Set(cells.filter((_, i) => cluster(cells, i).length > 1))];
-    if (!choices.length) {
+    // Check every edge once, in first-tile order for the random draw.
+    const choices = new Set(
+      cells.filter((fruit, i) => fruit === cells[i + 5] || (i % 5 < 4 && fruit === cells[i + 1])),
+    );
+    if (!choices.size) {
       cells[column] = cells[column + 5];
       return cells[column];
     }
-    if (choices.length > 1 && choices.includes(previous)) choices.splice(choices.indexOf(previous), 1);
-    return choices[pick(choices.length)];
+    if (choices.size > 1) choices.delete(previous);
+    return [...choices][pick(choices.size)];
   }
   return {
     title: 'Citrus Splash',
@@ -34,8 +37,8 @@ function press(pick) {
     fruit: request(0),
     move(i, t) {
       if (this.picked?.includes(i) && t - this.feedback.t < 115) return;
-      const group = cluster(cells, i);
-      if (group.length < 2 || cells[i] !== this.fruit) {
+      const group = cells[i] === this.fruit && cluster(cells, i);
+      if (!group || group.length < 2) {
         this.picked = [];
         return -1;
       }
@@ -312,23 +315,26 @@ export function round(kind, random = Math.random) {
   function finish() {
     game.result = game.score >= game.goal ? 'won' : 'time';
   }
+  const count = game.cells?.length ?? game.buttons ?? 1;
   let clock = 0;
+  function active(t) {
+    if (!Number.isFinite(t) || t < clock || game.result) return false;
+    if (t >= (game.end ?? ROUND_LIMIT)) finish();
+    return !game.result;
+  }
   function update(t) {
-    if (game.result || !Number.isFinite(t) || t < clock) return;
+    if (!active(t)) return;
     clock = t;
-    if (t >= (game.end ?? ROUND_LIMIT)) return finish();
     if (t >= game.until) game.chain = 0;
     resolve(game.tick?.(t), -1, t);
   }
   function tap(i, t, displayed = t) {
-    if (!Number.isFinite(t) || t < clock || game.result) return;
-    // Aim at the last visible frame. Bound the allowance for suspended
-    // tabs, and always judge the round deadline at the actual contact.
-    if (t >= (game.end ?? ROUND_LIMIT)) return finish();
+    // Judge the deadline at contact but aim at the last visible frame,
+    // with a bounded allowance for suspended tabs.
+    if (!active(t)) return;
     const frame = Math.min(t, Math.max(clock, t - 64, displayed));
     const last = game.feedback;
     update(frame);
-    const count = game.cells?.length ?? game.buttons ?? 1;
     if (game.result || last !== game.feedback || !Number.isInteger(i) || i < 0 || i >= count) return;
     if (game.lock > frame) return;
     if (last?.points < 0 && last.i === i && i !== game.target && kind !== 'coffee' && t - last.t < 165)

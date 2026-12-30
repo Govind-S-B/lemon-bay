@@ -1,14 +1,16 @@
-import { Shape, Scatter, noise, random, smooth, mix } from '../core.js';
+import { knots } from '../../game/knots.js';
+import { Shape, Scatter, random } from '../core.js';
 import { windField } from './wind.js';
 
-// All three distances use the same blade curves and the same ears. Draw
-// simpler cross sections once the rolled lip becomes smaller than a pixel.
-function model(seed, sculpt) {
+// Rewind each level to the same curves and ears, simplifying only the cross sections.
+function model(seed) {
   const s = new Shape();
   const ranges = [];
   for (let level = 0; level < 3; level++) {
     const start = s.index.length;
-    sculpt(s, random(seed), level);
+    const r = random(seed);
+    spray(s, r, level);
+    if (level < 2) fan(s, r, level);
     ranges.push([start, s.index.length - start]);
   }
   const g = s.geometry();
@@ -17,28 +19,14 @@ function model(seed, sculpt) {
 }
 
 const sections = [
-  [
-    [0, 0.59],
-    [0.33, 0.96],
-    [0.64, 1],
-    [0.84, 0.72],
-    [0.96, 0.38],
-    [1, 0.036],
-  ],
-  [
-    [0, 0.68],
-    [0.45, 1],
-    [0.8, 0.83],
-    [1, 0.059],
-  ],
+  knots`0 .59, .33 .96, .64 1, .84 .72, .96 .38, 1 .036`,
+  knots`0 .68, .45 1, .8 .83, 1 .059`,
 ];
 
-// Vary the arc and twist from leaf to leaf. The furthest blades stand
-// upright while those in front fold away to reveal the crown behind them.
+// Front blades fold away from the ear. U.y = 2 selects the fan tint.
 function fan(s, r, level) {
-  const stride = level === 0 ? 3 : 2;
+  const stride = level ? 2 : 3;
   const lean = r(0.251, 0.505);
-  const tag = 2;
   for (let i = 0; i < 4; i++) {
     const angle = i * 2.4;
     const x = Math.cos(angle) * r(0.19, 0.46) * 0.56;
@@ -55,25 +43,25 @@ function fan(s, r, level) {
       const v = height * t * (1 + roll * (1 - t)) - 0.061;
       const q = z * (1 + 0.61 * d) - 0.068 * t;
       if (level && t === 1) {
-        const k = s.point(u, v, q, [1.07 * tint, 1.026 * tint, 1.062 * tint], t, tag);
+        const k = s.point(u, v, q, [1.07 * tint, 1.026 * tint, 1.062 * tint], t, 2);
         s.tri(k - 2, k - 1, k);
         continue;
       }
-      for (let edge = -1; edge <= 1; edge += stride === 3 ? 1 : 2) {
+      for (let edge = -1; edge <= 1; edge += level ? 2 : 1) {
         const side = edge * w * width;
         const bend = twist * (0.28 + 0.72 * t);
         const ridge = edge === 0 ? 0.04 * width : 0;
         const light = tint * (0.769 + 0.257 * t + ridge * 2.39 + edge * 0.069);
-        const k = s.point(
+        s.point(
           u + side,
           v - side * 0.29 + ridge,
           q + side * bend + ridge,
           [light * (0.969 + 0.079 * t), light, light * (0.969 + 0.093 * t)],
           t,
-          tag,
+          2,
         );
-        if (edge > -1 && t > 0) s.quad(k - stride - 1, k - stride, k, k - 1);
       }
+      if (t) s.joinRow(stride);
     }
   }
 }
@@ -86,25 +74,22 @@ function stalk(s, path, nodes, width, tip) {
     const l = tip ? 0.702 : 0.548 + 0.214 * t;
     const c = [l * (tip ? 1.04 : 0.94 + 0.172 * t), l, l * (tip ? 0.71 : 0.619)];
     const flex = tip ? 1 : Math.min(1, t / 0.69);
-    const k = s.point(x - w, y + w * 0.32, z, c, flex, 0);
+    s.point(x - w, y + w * 0.32, z, c, flex, 0);
     s.point(x + w, y - w * 0.32, z, c, flex, 0);
-    if (t) s.quad(k - 2, k - 1, k + 1, k);
+    if (t) s.joinRow(2);
   }
 }
 
-// Folded husks with a rounded shoulder and a long translucent point. A short
-// central ridge catches the light even when the whole ear turns downwards.
-function husk(s, base, dx, dy, dz, width, level, tint) {
-  const [x, y, z] = base;
+// Only the nearest husks need a central ridge.
+function husk(s, [x, y, z], dx, dy, dz, width, level, tint) {
   const inv = 1 / Math.hypot(dx, dy);
-  const steps = level === 0 ? 6 : 2;
-  const n = level === 0 ? 3 : 2;
+  const steps = level ? 2 : 6, n = level ? 2 : 3;
   for (let j = 0; j <= steps; j++) {
     const t = j / steps;
     const w = width * (0.022 + Math.pow(Math.sin(Math.PI * t), 0.72) * (1.33 - 0.68 * t));
-    for (let e = -1; e <= 1; e += n === 3 ? 1 : 2) {
+    for (let e = -1; e <= 1; e += level ? 2 : 1) {
       const lit = (0.847 + 0.176 * t + (e === 0 ? 0.139 : 0.104 * e)) * tint;
-      const k = s.point(
+      s.point(
         x + t * dx - e * w * dy * inv,
         y + t * dy + e * w * dx * inv + 0.48 * w,
         z + t * dz + (e === 0 ? 0.49 : e * 0.19) * w,
@@ -112,8 +97,8 @@ function husk(s, base, dx, dy, dz, width, level, tint) {
         1,
         1,
       );
-      if (j && e > -1) s.quad(k - n - 1, k - n, k, k - 1);
     }
+    if (j) s.joinRow(n);
   }
 }
 
@@ -123,8 +108,7 @@ function spray(s, r, level) {
   const bend = r(0.391, 0.783);
   const stages = Array.from({ length: count }, (_, i) => 0.69 + 0.31 * (i / (count - 1)) ** r(0.86, 1.25));
   const path = (t) => [bend * t * (0.17 + 0.83 * t), rise * t * (1.56 - 0.56 * t) - 0.064, -0.116 * t];
-  // Share each bend with its hanging grain. The upper part sways as one
-  // spray, keeping the hooks attached even at the peak of the breeze.
+  // Use the same flex at each hook and its grain.
   const nodes = level === 2 ? [0, 0.44, 0.69, 0.844, 1] : [0, 0.26, 0.51, ...stages];
   stalk(s, path, nodes, 0.024, false);
   for (let i = 0; i < count; i++) {
@@ -139,16 +123,7 @@ function spray(s, r, level) {
     if (level === 2 && i % 2) continue;
     if (level === 0) stalk(s, hook, [0, 0.33, 0.67, 1], 0.023, true);
     const start = level ? [x, y, z] : hook(1);
-    husk(
-      s,
-      start,
-      tilt + (level ? arc : 0),
-      -drop,
-      depth * 0.34,
-      [0.058, 0.068, 0.076][level],
-      level,
-      pigment,
-    );
+    husk(s, start, tilt + (level ? arc : 0), -drop, depth * 0.34, [0.058, 0.068, 0.076][level], level, pigment);
   }
 }
 
@@ -158,20 +133,17 @@ const silk = `
     normalUp*=sign(normalUp.y);
     vec3 sn=normalize(mix(vec3(0.,1.,0.),normalUp,.17));
     float gloss=dot(sn,normalize(vec3(sun.x,1.,sun.y)));
-    // A large penumbra reaches beyond the projected edge of a tree crown.
     vec2 sunUV=(P.xz-P.y*sun)*vec2(1.,-1.)/168.+.5;
     float d=sunHeight(sunUV,4.56)-P.y;
     float canopy=smoothstep(.21,2.74,d);
     float light=mix(sunlight(vec3(0.,1.,0.)),1.-canopy,.74);
     vec3 key=vec3(.659,.673,.704)+vec3(.382,.367,.32)*light*exposure*(.42+.68*gloss);
-    // The blade ends transmit a little of the warm sky.
     vec3 spun=C*key+vec3(.043,.045,.023)*U.x*U.x*(.42+.58*light);
-    gl_FragColor=vec4(mix(spun,vec3(1.,.961,.723),.17*light*U.y),.091+.64*U.y);
+    frag=vec4(mix(spun,vec3(1.,.961,.723),.17*light*U.y),.091+.64*U.y);
   }`;
 
 const breeze = `
-  // A fan at the base of a spray shares the grain tint in the instance
-  // record. Recover the underlying green-to-honey gradient on its leaves.
+  // Recover fan colour from the shared grain tint.
   #ifdef USE_INSTANCING
     if(U.y>1.5){
       float ripe=smoothstep(.973,1.108,instanceColor.r/instanceColor.g);
@@ -187,68 +159,11 @@ const breeze = `
     P+=vec3(.707,-.32,-.707)*bow;
   #endif`;
 
-export function panicles({ air, pal, land }) {
-  const earsMaterial = pal.paint(silk, {}, breeze);
-  earsMaterial.vertexShader = windField + earsMaterial.vertexShader;
-  const tassels = new Scatter(air, earsMaterial, 'Oats • hanging sprays', true);
-  function ear(s, r, level) {
-    spray(s, r, level);
-    if (level < 2) fan(s, r, level);
-  }
-  const ears = Array.from({ length: 3 }, (_, i) => model(8287 + 1607 * i, ear));
-  const r = random(77211),
-    opening = random(2822);
-  // Scale the chance of ripening with the sampled area.
-  const step = 0.546;
-  const area = (step / 0.318) ** 2;
-  for (let i = -84; i < 84; i += step) {
-    for (let j = -84; j < 84; j += step) {
-      const x = i + r(-0.55, 0.55) * step,
-        z = j + r(-0.55, 0.55) * step;
-      if (Math.max(Math.abs(x), Math.abs(z)) < 22.85) continue;
-      const tuftData = land.planting(x, z);
-      if (!tuftData) continue;
-      const { growth, height, gold, lean, wood } = tuftData;
-      if (growth < 0.065 || r() > growth) continue;
-      const u = (x - z) * Math.SQRT1_2,
-        v = (x + z) * Math.SQRT1_2;
-      const wave = v + 2.63 * noise(u * 0.126, v * 0.137) - 0.23 * u;
-      const drift = noise(u * 0.278 + 7.1, wave * 0.871);
-      const tuft = noise(x * 1.572, z * 1.572);
-      const band = smooth(0.21, 0.81, noise(u * 0.119 + 2.3, wave * 0.282 - 0.48));
-      const vigor = 0.717 + 0.236 * drift + 0.162 * tuft + 0.18 * band;
-      const y = land.ground(x, z) - 0.014;
-      const h = height * vigor * r(0.88, 1.08) * (1 - 0.249 * wood);
-      const w = (height * 0.58 + 0.173) * r(0.92, 1.09);
-      const angle = lean + 0.384 * (drift - 0.5) + 1.171 * (band - 0.5) + r(-0.143, 0.143);
-      const tile = Math.floor(x / 14) * 64 + Math.floor(z / 14);
-      const patch = smooth(0.421, 0.81, drift * 0.61 + gold * 0.39);
-      if (r() < area * (0.003 + 0.291 * patch * patch)) {
-        const tint = r(0.904, 1);
-        const seed = [
-          mix(0.889, 1, gold) * tint,
-          mix(0.914, 0.902, gold) * tint,
-          mix(0.473, 0.593, gold) * tint,
-        ];
-        const spray = ears[Math.floor(r(0, 3))];
-        // Enough openings for the softer coat to show through the tallest drifts.
-        if (opening() < 0.25 * smooth(0.55, 0.956, gold)) continue;
-        const turn = 0.73 + 0.75 * (angle - 0.94) + 0.51 * (tuft - 0.5) + opening(-0.43, 0.43);
-        const rise = opening(0.802, 1.137);
-        // The broad heads lean over the next tuft. Leave openings where
-        // that would plant a spray across a flower or a tree root.
-        const dx = 0.57 * w * Math.cos(turn + 0.15);
-        const dz = -0.57 * w * Math.sin(turn + 0.15);
-        if (land.contact(x + dx + 0.03, z + dz + 0.08) < 0.936 || land.contact(x, z) < 0.894) continue;
-        tassels.put(spray, x, y, z, w, h * rise, w, turn, seed, tile);
-      }
-    }
-  }
-  const moving = tassels.build();
-  for (const m of moving) {
-    m.userData.sway = 0.18;
-    m.boundingSphere.radius += m.userData.sway;
-  }
+export function panicles({ air, pal, plants }) {
+  const earsMaterial = pal.paint(silk, {}, breeze, windField);
+  const tassels = new Scatter(air, earsMaterial, 'Oats • hanging sprays');
+  const ears = Array.from({ length: 3 }, (_, i) => model(8287 + 1607 * i));
+  tassels.build(0.18, plants[0], ears);
   return {
     update(zoom) {
       const level = zoom < 6.75 ? 0 : zoom < 14.5 ? 1 : 2;

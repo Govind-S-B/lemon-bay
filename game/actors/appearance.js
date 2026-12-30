@@ -1,3 +1,5 @@
+import { knots } from '../knots.js';
+
 // A person's silhouette, features and colouring travel with them. Nothing
 // in this part of the generator depends on the work they happen to do.
 const skin = [
@@ -11,25 +13,23 @@ const hair = [
 
 // Width affects the entire head, jaw only the lower face. The eyes and
 // glasses are fitted in the same space. Keep the skeleton's anchors intact.
-// prettier-ignore
-const cuts = [
-  // hair         width   jaw   spacing  height  details
-  ['knot',         1,     .91,   .985,   1,    { freckles:true }],
-  ['fade',         1.042, 1.07, 1.045,    .81, { beard:'full', brows:true }],
-  ['braids',        .962,  .92, 1.092,    .93, { freckles:true }],
-  ['puffs',        1.034, 1,     .97,    1.04, { studs:true }],
-  ['wave',          .966,  .98,  .93,     .81, { glasses:'round' }],
-  ['quiff',        1.013, 1.06, 1.057,    .89, { beard:'curl', brows:true }],
-  ['bob',          1.032,  .944, .954,   1.06, { studs:true }],
-  ['part',          .974, 1.01, 1.086,    .82, { glasses:'square' }],
-  ['coils',        1.01,   .921, .96,     .97, { studs:true, freckles:true }],
-  ['sweep',         .985, 1.064, .991,    .86, { beard:'short' }],
-  ['plait',        1.014,  .934,1.092,    .92, { glasses:'round' }],
-  ['crop',         1.028, 1.064,1.026,    .8,  { beard:'whiskers', brows:true }],
-  ['ponytail',      .982,  .958,1.064,   1.04, { studs:true }],
-  ['twists',       1.018, 1.01,  .998,    .93, { brows:true }],
-  ['pixie',        1.039,  .94, 1.088,    .87, { freckles:true }],
-  ['buns',          .965, 1.005, .912,   1.02, { studs:true }],
+const styles = [
+  'knot', 'fade', 'braids', 'puffs', 'wave', 'quiff', 'bob', 'part',
+  'coils', 'sweep', 'plait', 'crop', 'ponytail', 'twists', 'pixie', 'buns',
+];
+const cuts = knots`
+  1 .91 .985 1, 1.042 1.07 1.045 .81, .962 .92 1.092 .93, 1.034 1 .97 1.04,
+  .966 .98 .93 .81, 1.013 1.06 1.057 .89, 1.032 .944 .954 1.06, .974 1.01 1.086 .82,
+  1.01 .921 .96 .97, .985 1.064 .991 .86, 1.014 .934 1.092 .92, 1.028 1.064 1.026 .8,
+  .982 .958 1.064 1.04, 1.018 1.01 .998 .93, 1.039 .94 1.088 .87, .965 1.005 .912 1.02
+`;
+const accessories = [
+  { freckles: true }, { beard: 'full', brows: true }, { freckles: true },
+  { studs: true }, { glasses: 'round' }, { beard: 'curl', brows: true },
+  { studs: true }, { glasses: 'square' }, { studs: true, freckles: true },
+  { beard: 'short' }, { glasses: 'round' }, { beard: 'whiskers', brows: true },
+  { studs: true }, { brows: true }, { freckles: true },
+  { studs: true },
 ];
 
 const accessoryOffsets = [0, 13, 4, 13, 4];
@@ -40,16 +40,14 @@ export function appearance(seed) {
   const index = (seed + 7 * group) % cuts.length;
   // A returning haircut gets a different face and body. The accessory
   // rotations keep broad sideburns away from braids, puffs and bobs.
-  const [style] = cuts[index];
-  const [, width, jaw, eyeSpan, eyeHeight] = cuts[(index + 3 * group) % cuts.length];
-  const details = cuts[(index + accessoryOffsets[group]) % cuts.length][5];
+  const [width, jaw, eyeSpan, eyeHeight] = cuts[(index + 3 * group) % cuts.length];
   return {
-    style,
+    style: styles[index],
     width,
     jaw,
     eyeSpan,
     eyeHeight,
-    ...details,
+    ...accessories[(index + accessoryOffsets[group]) % cuts.length],
     skin: skin[(index + 5 * group) % skin.length],
     hair: hair[(index + 9 * group) % hair.length],
     lean: [-5, 5, -2, 7, 1, -8, 4, -6][index % 8],

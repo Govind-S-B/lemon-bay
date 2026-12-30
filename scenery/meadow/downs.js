@@ -1,8 +1,6 @@
-import { mix, noise, smooth } from '../core.js';
+import { clamp, mix, noise, smooth } from '../noise.js';
 
-// Set out long, curving shoulders in the fixed village view. Each has
-// a shorter sunward face, a lee slope and a pair of tapering spurs.
-// Lengths follow the ground projection, heights are real world units.
+// Distances use the camera projection. Heights use world units.
 const shoulders = [
   // u, v, half length, height, rise, fall, slant, curve, twist
   [-40, 7, 29, 4.9, 6.9, 10.5, 6, -1, -2],
@@ -40,8 +38,7 @@ function mass(x, z) {
     if (arm <= 0) continue;
     h += s[3] * arm * arm;
   }
-  // Compensate for the square verge fade in land.ground at the south
-  // corner, so its two slopes meet in a saddle with a rounded profile.
+  // Round the south saddle where the square verge fade meets itself.
   if (x > 21 && z > 21 && x < 41 && z < 41) {
     const edge = Math.max(x, z),
       top = 34.9 + 3.6 * noise(0.16 * x, 0.16 * z);
@@ -52,46 +49,52 @@ function mass(x, z) {
   return h > 8 ? 8 + (h - 8) / (1 + 0.42 * (h - 8)) : h;
 }
 
-// Bake the broad profiles at half-cell intervals. The soil and every
-// grass root use the same interpolated height plus fine surface noise.
+// Soil and grass interpolate the same half-cell grid, then add fine noise.
 const steps = 2,
   side = 168 * steps + 1;
-const heights = new Float32Array(side * side),
-  light = new Float32Array(side * side);
-for (let j = 0; j < side; j++)
-  for (let i = 0; i < side; i++) {
-    heights[j * side + i] = mass(i / steps - 84, j / steps - 84);
-  }
-
 function lookup(grid, x, z) {
-  const a = Math.max(0, Math.min(side - 1, (x + 84) * steps));
-  const b = Math.max(0, Math.min(side - 1, (z + 84) * steps));
+  const a = clamp((x + 84) * steps, 0, side - 1);
+  const b = clamp((z + 84) * steps, 0, side - 1);
   const i = Math.min(side - 2, Math.floor(a)),
     j = Math.min(side - 2, Math.floor(b)),
     n = j * side + i;
   return mix(mix(grid[n], grid[n + 1], a - i), mix(grid[n + side], grid[n + side + 1], a - i), b - j);
 }
 
-// A local slope lights each shoulder. Two samples toward the sun give
-// the hollows a longer shadow from the next hill, even on the far map.
-for (let j = 0; j < side; j++)
-  for (let i = 0; i < side; i++) {
-    const x = i / steps - 84,
-      z = j / steps - 84;
-    const slope = lookup(heights, x + 0.31, z + 1.27) - lookup(heights, x - 0.31, z - 1.27);
-    const y = heights[j * side + i];
-    const rim = smooth(1.2, 6.9, y);
-    const ridge = Math.max(
-      (lookup(heights, x - 0.88, z - 3.62) - y) / 3.72,
-      (lookup(heights, x - 1.8, z - 7.4) - y) / 7.62,
-    );
-    const shadow = smooth(0.09, 0.75, ridge);
-    light[j * side + i] = 0.982 + 0.094 * rim + 0.119 * Math.tanh(slope) - 0.227 * shadow;
-  }
+// The samples live only for the duration of one landscape bake.
+function bake() {
+  const heights = new Float32Array(side * side), light = new Float32Array(heights.length);
+  for (let j = 0; j < side; j++)
+    for (let i = 0; i < side; i++) {
+      heights[j * side + i] = mass(i / steps - 84, j / steps - 84);
+    }
 
-export function downs(x, z) {
-  return lookup(heights, x, z) + 0.095 * noise(x * 0.42, z * 0.42) + 0.029 * noise(x * 1.47, z * 1.47);
+  // Two samples toward the sun extend shadows into the hollows.
+  for (let j = 0; j < side; j++)
+    for (let i = 0; i < side; i++) {
+      const x = i / steps - 84,
+        z = j / steps - 84;
+      const slope = lookup(heights, x + 0.31, z + 1.27) - lookup(heights, x - 0.31, z - 1.27);
+      const y = heights[j * side + i];
+      const rim = smooth(1.2, 6.9, y);
+      const ridge = Math.max(
+        (lookup(heights, x - 0.88, z - 3.62) - y) / 3.72,
+        (lookup(heights, x - 1.8, z - 7.4) - y) / 7.62,
+      );
+      const shadow = smooth(0.09, 0.75, ridge);
+      light[j * side + i] = 0.982 + 0.094 * rim + 0.119 * Math.tanh(slope) - 0.227 * shadow;
+    }
+
+  return { heights, light };
 }
-export function glaze(x, z) {
-  return mix(1, lookup(light, x, z), smooth(25, 34, Math.max(Math.abs(x), Math.abs(z))));
+
+export function slopes(grid = bake()) {
+  const { heights, light } = grid;
+  function downs(x, z) {
+    return lookup(heights, x, z) + 0.095 * noise(x * 0.42, z * 0.42) + 0.029 * noise(x * 1.47, z * 1.47);
+  }
+  function glaze(x, z) {
+    return mix(1, lookup(light, x, z), smooth(25, 34, Math.max(Math.abs(x), Math.abs(z))));
+  }
+  return { downs, glaze, grid };
 }

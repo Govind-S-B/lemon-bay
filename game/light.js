@@ -1,17 +1,16 @@
-import * as T from 'three';
-import { visibleMeshes } from '../scenery/core.js';
+import * as T from '../vendor/three.module.js';
+import { offscreen, opaqueBlack, restorePass, worldSphere, visibleMeshes } from '../scenery/core.js';
 import { groundDecal } from './objects/kit.js';
 import { finishes } from './objects/timberline.js';
 import { skylight, shelter, skyVertex } from './skylight.js';
 
-// Both projections store one byte of height. The largest byte is the nearest
-// caster, so MAX blending gives the same result as a depth test without a
-// depth attachment. Orthographic clipping still rejects out-of-range heights.
+// MAX blending keeps the nearest R8 height in each projection. Clip
+// out-of-range heights as usual, without allocating a depth buffer.
 const projection = `
   #include <skinning_pars_vertex>
   uniform vec2 direction;
   uniform vec3 field;
-  varying float height;
+  out float height;
   void main(){
     vec3 transformed=position;
     #include <skinbase_vertex>
@@ -25,7 +24,7 @@ function caster(field) {
   return new T.ShaderMaterial({
     uniforms: { field, direction: { value: new T.Vector2() } },
     vertexShader: projection,
-    fragmentShader: 'varying float height;void main(){gl_FragColor=vec4(height,0.,0.,1.);}',
+    fragmentShader: 'in float height;void main(){frag=vec4(height,0.,0.,1.);}',
     side: T.DoubleSide,
     depthWrite: false,
     depthTest: false,
@@ -37,18 +36,18 @@ function caster(field) {
 const receive = `
   uniform vec2 sun;
   uniform vec3 field;
-  uniform sampler2D skyMap,shadeMap,grain;
-  uniform float time;
-  varying vec3 P;
+  uniform sampler2D skyMap,shadeMap;
+  in vec3 P;
   vec2 mapPoint(vec2 p){return .5+(p-field.xy)*field.z*vec2(.5,-.5);}
   float heightAt(sampler2D tex,vec2 p){
     return textureLod(tex,mapPoint(p),0.).r*9.-.3;
   }
+`;
+const shadowsOnModels = `
   float penumbra(vec3 point, vec3 n) {
     vec3 p=point+.036*n;
     vec2 at=p.xz-p.y*sun;
-    // Estimate both sides of an edge. Looking up the centre alone
-    // switches kernels at the outline and leaves a hard double border.
+    // Sample across the edge so kernel changes leave no hard outline.
     vec2 o=vec2(.138,.081);
     vec2 t=vec2(-o.y,o.x);
     float nearest=max(max(heightAt(shadeMap,at+o),heightAt(shadeMap,at-o)),
@@ -83,48 +82,56 @@ const modelVertex =
   skyVertex +
   `
   #include <skinning_pars_vertex>
-  attribute float pigment;
-  attribute vec3 fiber;
-  varying vec3 N,P,F;
-  varying vec4 C;
+  in vec3 fiber;
+  out vec3 N,P,F;
+  out vec4 C;
+  vec3 normalAt(mat3 m,vec3 n){
+    return normalize(m*(n/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
+  }
   void main() {
-    vec3 objectNormal=normal,transformed=position;
+    vec3 objectNormal=normal.xyz,transformed=position;
     #include <skinbase_vertex>
     #include <skinnormal_vertex>
     #include <skinning_vertex>
-    mat3 m=mat3(modelMatrix);
-    N=normalize(m*(objectNormal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
-    bindSky(position,normal);
+    #ifdef PAINTED_ROWS
+      #include <row_vertex>
+      // A finite lower bound keeps the same matrix product rounding
+      // on both Metal and software WebGL when indexing the uniform.
+      vec4 p=models[gl_InstanceID]*vec4(transformed.xy,max(transformed.z,-3.402823e38),1.);
+    #else
+      N=normalAt(mat3(modelMatrix),objectNormal);
+      vec4 p=modelMatrix*vec4(transformed,1.);
+    #endif
+    bindSky(position,normal.xyz);
     #ifdef USE_SKINNING
       F=vec3(ink,actorAmbient());
+      C=swatch(dye);
     #else
       F=fiber/4096.;
+      C=swatch(paintAtPoint());
     #endif
-    C=swatch(int(pigment));
     C.rgb/=200.;
-    vec4 p=modelMatrix*vec4(transformed,1.);
     P=p.xyz;
     gl_Position=projectionMatrix*viewMatrix*p;
   }`;
 
 const enamel =
   receive +
+  shadowsOnModels +
   shelter +
   `
-  varying vec3 N,F;
-  varying vec4 C;
-  uniform float exposure;
+  in vec3 N,F;
+  in vec4 C;
+  uniform sampler2D grain;
+  uniform float time,exposure;
   uniform bool portrait;
   // Local glance in face units, lid closure, and the lift of a happy blink.
   uniform vec4 expression;
-  #ifdef VEIL
-    uniform float opacity;
-  #endif
+  uniform float roofAlpha;
   const vec3 eye=vec3(.4676,.7501,.4676);
 
   ${finishes}
-  // A pair of vertical ink marks, drawn directly on the curved cheek
-  // surface. Keep them legible when an entire face is only a few pixels.
+  // Keep the cheek strokes legible on faces only a few pixels wide.
   float eyeInk(vec2 point, vec4 pose) {
     vec2 q=point-vec2(pose.x,pose.y-14.);
     q.x=abs(q.x)-50.;
@@ -133,14 +140,22 @@ const enamel =
     float width=mix(11.85+.024*clamp(q.y,-30.,30.),17.4,shut);
     float height=mix(33.,3.8,shut);
     q.y-=pose.w*(6.-.031*min(q.x*q.x,620.));
-    // Signed distance to a round-ended stroke. Grow a subpixel stroke
-    // a little at a distance and soften it over just one screen pixel.
+    // Widen subpixel strokes and feather the round caps by one pixel.
     vec2 radius=vec2(width,height)+clamp(pixel*.25-1.8,vec2(0.),vec2(7.));
     float corner=min(radius.x,radius.y)*.921;
     vec2 d=abs(q)-radius+corner;
     float sd=length(max(d,0.))+min(max(d.x,d.y),0.)-corner;
     float feather=clamp(.51*max(pixel.x,pixel.y),.85,31.);
     return 1.-smoothstep(-feather,feather,sd);
+  }
+  #ifdef USE_SKINNING
+    const bool actor=true;
+  #else
+    const bool actor=false;
+  #endif
+  void writeColor(vec3 color,float metal,vec3 n){
+    if(portrait)color*=1.039+.047*max(n.z,0.);
+    frag=vec4(color,roofAlpha>=0.?roofAlpha:portrait?1.:actor?.898:.766+.081*metal);
   }
   void main(){
     vec3 n=normalize(N);
@@ -154,31 +169,38 @@ const enamel =
     bool glove=type>12.5&&type<13.5;
     bool canvas=type>13.5&&type<14.5;
     bool stone=type>14.5&&type<15.5;
-    bool actor=mould.w>8.5;
     if(leaf)n=normalize(vec3(n.x*.62,.49+.51*abs(n.y),n.z*.62));
     vec3 l=normalize(vec3(sun.x,1.,sun.y));
     float wrap=clamp(.269+.803*dot(n,l),0.,1.);
     float fill=clamp(dot(n,vec3(.919,.391,-.113))*.717+.294,0.,1.);
     float sky=n.y*.5+.5;
-    // The character finish replaces the common lighting below, except on
-    // metal. Skip both live shadow kernels for the other character materials.
+    // Only metal in the character finish needs live shadow taps.
     bool castLight=!actor||(type>1.5&&type<3.5);
     float shade=castLight?penumbra(P,n):0.;
     float enclosure=actor?F.z:ambient();
     float ao=castLight?occlusion(P,n):0.;
-    vec4 fleck=texture2D(grain,(F.yz+vec2(.32,.62)*F.x)*.22)-.5;
-    vec3 base=C.rgb;
+    float cover=clamp(enclosure*(actor?.51:.54)+ao*(actor?.093:.179),0.,.774);
     float metal=step(1.5,type)*(1.-step(3.5,type));
+    if(!actor && type>24.5){
+      // The horizon atlas already occludes cladding under each eave.
+      float roof=smoothstep(.075,.52,abs(n.y));
+      float wall = (1.-roof)*smoothstep(.22,.67,abs(n.x));
+      float shadow = mix(cover,clamp(.26*enclosure+.079*ao,0.,.47),wall);
+      vec3 color=timberline(C.rgb,n,type,shadow,mix(.57,shade,.42+.58*roof));
+      writeColor(color,metal,n);
+      return;
+    }
+    vec4 fleck=texture(grain,(F.yz+vec2(.32,.62)*F.x)*.22)-.5;
+    vec3 base=C.rgb;
     float gold=step(2.5,type)*(1.-step(3.5,type));
     float dapple=dot(fleck,vec4(.013,.024,.039,.037));
     if(type>.5 && type<1.5){
-      // Long irregular strokes. The slow warp curls the grain round a
-      // dark heartwood line every few courses without drawing stripes.
+      // Curl the grain around occasional dark heartwood lines.
       vec2 uv=vec2(F.x,F.y+.878*F.z);
-      vec4 wood=texture2D(grain,uv*vec2(.064,.316))-.5;
+      vec4 wood=texture(grain,uv*vec2(.064,.316))-.5;
       vec2 st=uv;
       st.y+=wood.a*.207+wood.b*.033+.022*sin(3.*st.x+st.y*7.);
-      vec4 band=texture2D(grain,st*vec2(.059,.749))-.5;
+      vec4 band=texture(grain,st*vec2(.059,.749))-.5;
       float veins=st.y*45.+band.a*1.9+band.b*.579;
       float wet=.5+.5*cos(veins);
       float knots=smoothstep(.18,.393,wood.b*.48+wood.a*.613+.05*band.a);
@@ -186,13 +208,13 @@ const enamel =
       dapple+=.11*(wet-.51)-.193*pow(wet,6.)-.192*knots;
     }else if(canvas){
       vec2 u=vec2(F.x,F.z+F.y);
-      vec4 mottling=texture2D(grain,u*vec2(.076,.33))-.5;
+      vec4 mottling=texture(grain,u*vec2(.076,.33))-.5;
       dapple+=.098*mottling.a+.062*mottling.b+.027*mottling.g+.014*sin(46.*F.x);
       base+=.035*vec3(.692,.215,-.631)*mottling.a;
     }else if(stone){
       vec2 cut=F.xz+F.y*vec2(.49,.81);
-      vec4 chip=texture2D(grain,cut*.161)-.5;
-      vec4 film=texture2D(grain,cut*.339)-.5;
+      vec4 chip=texture(grain,cut*.161)-.5;
+      vec4 film=texture(grain,cut*.339)-.5;
       dapple+=.182*chip.a+.096*chip.b+.069*chip.g+.056*film.b+.027*film.r;
       base+=vec3(.035,.019,-.024)*chip.a;
     }else if(skin||head)dapple=0.;
@@ -203,7 +225,6 @@ const enamel =
     vec3 indirect=vec3(.338,.333,.433)+vec3(.199,.222,.232)*sky+vec3(.394,.348,.241)*fill;
     vec3 direct=vec3(.444,.432,.386)*wrap*(.114+.886*lit)*exposure;
     vec3 bounce=vec3(.122,.081,.044)*max(0.,-n.y);
-    float cover=clamp(enclosure*(actor?.51:.54)+ao*(actor?.093:.179),0.,.774);
     vec3 color=base*(indirect+direct+bounce)*(1.-cover);
     color+=vec3(.021,.011,.005)*(1.-sky);
     color*=.821+.179*smoothstep(0.,actor?.146:.438,P.y);
@@ -228,15 +249,13 @@ const enamel =
     if(!actor && type<1.5)color+=base*vec3(.142,.132,.117)*max(n.x,0.);
     if(leaf)color+=vec3(.064,.096,.008)*sky;
     if(actor){
-      // Broad warm key from the right, cool skylight and a back kick
-      // separate the crown and silhouette even at camp scale.
+      // A warm key, cool skylight and rim light define the silhouette.
       vec3 view=portrait?normalize(cameraPosition-P):eye;
       vec3 key=normalize(vec3(.84,.878,.032));
       float facingLight=dot(key,n);
       float sunlit=smoothstep(-.44,.97,facingLight);
       float skyLight=smoothstep(-.81,.87,n.y);
-      // Bind-pose creases under the collar should remain dark. The arm
-      // spends most of its time far from the body that occluded it.
+      // Collar creases persist, but swinging arms leave their bind shadows.
       vec3 anchor=mould.xyz*1.864+vec3(0.,.603,0.);
       float arm=glove?1.:skin?(1.-smoothstep(.51,.736,anchor.y)):0.;
       float face=skin?smoothstep(.741,.901,anchor.y)*smoothstep(-.01,.085,anchor.z):0.;
@@ -260,8 +279,7 @@ const enamel =
         fabric+=base*vec3(.087,.057,.034)*skyLight;
         fabric*=1.-.237*edge;
       }else if(head){
-        // Let the hat and fringe darken the temples without dividing
-        // the face into patches of light. Keep the centre soft and matte.
+        // Darken the temples under the fringe and keep the cheeks matte.
         float fringe=smoothstep(-42.,65.,F.y);
         float side=smoothstep(62.,129.,abs(F.x));
         float light=.786+.131*sunlit+.076*skyLight+.102*max(0.,dot(n,view));
@@ -273,14 +291,12 @@ const enamel =
         vec3 ink=mix(vec3(.254,.116,.074),vec3(.078,.036,.045),smoothstep(-54.,-5.,F.y));
         fabric=mix(fabric,ink,marks);
       }else if(glove){
-        // A bent hand moves out of the shadow of the hip. Let the
-        // knuckles and thumb catch a soft, warm edge as the palm opens.
+        // Catch the knuckles as a hand emerges from the hip shadow.
         fabric+=base*vec3(.083,.066,.042)+vec3(.096,.078,.063)*pow(glint,6.);
       }else if(leather)fabric+=.071*pow(glint,9.)*cavity;
       else if(metal>.5)fabric=mix(color,fabric,.25);
       else fabric+=.042*pow(glint,9.)*cavity;
-      // Darken the curved edges of the clothing just enough to separate
-      // overlapping sleeves, pack straps and boots at village scale.
+      // Separate overlapping sleeves and straps at village scale.
       if(cloth||leather||glove){
         float turn=1.-min(1.,abs(dot(n,view)));
         float seam=turn*turn*(.18+.104*turn);
@@ -289,27 +305,14 @@ const enamel =
       if(!portrait)fabric*=.753+.247*smoothstep(-.02,.252,P.y);
       color=fabric;
     }
-    if(type>24.5){
-      // The horizon atlas already occludes vertical cladding under its own eaves.
-      // Use the ground shadow map primarily on the exposed pitches.
-      float roof=smoothstep(.075,.52,abs(n.y));
-      float wall = (1.-roof)*smoothstep(.22,.67,abs(n.x));
-      float shadow = mix(cover,clamp(.26*enclosure+.079*ao,0.,.47),wall);
-      color=timberline(C.rgb,n,type,shadow,mix(.57,shade,.42+.58*roof));
-    }
-    if(portrait)color*=1.039+.047*max(n.z,0.);
-    gl_FragColor=vec4(color,portrait?1.:actor?.898:.766+.081*metal);
-    #ifdef VEIL
-      gl_FragColor.a=opacity;
-    #endif
+    writeColor(color,metal,n);
   }`;
 
 const groundShadow =
   receive +
   `
   float ground() {
-    // Separate the sun shadow from the short contact under each foot.
-    // A high roof casts a much wider, softer penumbra than a pair of boots.
+    // Roof shadows have a wider penumbra than the contact under a boot.
     vec2 at=P.xz-sun*P.y;
     vec2 dir=vec2(.669,.743);
     float soft=0.,tight=0.,weight=0.,contact=0.;
@@ -320,65 +323,48 @@ const groundShadow =
       float above=heightAt(skyMap,P.xz+dir*r*.416);
       float fog=1.4-r;
       float low=1.-smoothstep(.77,2.32,hard);
-      soft+=fog*smoothstep(.044,.182,h)*smoothstep(.77,2.32,h);
+      soft+=fog*smoothstep(.77,2.32,h);
       tight+=fog*smoothstep(.039,.144,hard)*low;
       contact+=fog*smoothstep(.026,.055+r*.719,above);
       weight+=fog;
       dir=mat2(-.7374,.6755,-.6755,-.7374)*dir;
     }
     float shadow=min(1.,(soft+tight)/weight);
-    float strength=.283*shadow+.351*contact/weight+.053*soft/weight;
-    return strength;
+    return .283*shadow+.351*contact/weight+.053*soft/weight;
   }`;
 
-export function workshopLight(palette) {
+export function workshopLight(palette, renderer) {
   const skyStudy = skylight();
   const field = { value: new T.Vector3(0, 0, 1 / 28) };
   const cast = caster(field);
   function map() {
     return new T.WebGLRenderTarget(1, 1, { format: T.RedFormat, depthBuffer: false });
   }
-  const shade = map(),
-    sky = map(),
-    stillShade = map(),
-    stillSky = map(),
-    ground = map();
+  const shade = map(), sky = map(), stillShade = map(), stillSky = map(), ground = map();
   const groundField = { value: new T.Vector3() },
     floorMap = { value: shade.texture };
   const { grain, time, exposure, sun } = palette;
   const uniforms = {
     ...skyStudy.uniforms,
-    field,
-    grain,
-    time,
-    exposure,
-    sun,
+    field, grain, time, exposure, sun,
     portrait: { value: false },
+    roofAlpha: { value: -1 },
     expression: { value: new T.Vector4(0, 0, 0, 0) },
     skyMap: { value: sky.texture },
     shadeMap: { value: shade.texture },
   };
-  const material = new T.ShaderMaterial({
-    vertexShader: modelVertex,
-    fragmentShader: enamel,
-    uniforms,
-    side: T.DoubleSide,
-  });
-  // When following a small character, fade a foreground roof as a single
-  // surface. The depth prepass keeps the beams inside from showing through.
+  const model = { vertexShader: modelVertex, fragmentShader: enamel, uniforms, side: T.DoubleSide };
+  const material = new T.ShaderMaterial(model);
+  // When following a character, fade only the nearest roof surface.
+  // A depth prepass prevents interior beams from showing through.
   const cover = new T.ShaderMaterial({
-    vertexShader: modelVertex,
-    fragmentShader: 'void main(){gl_FragColor=vec4(1.);}',
-    uniforms,
-    side: T.DoubleSide,
+    ...model,
+    fragmentShader: 'void main(){frag=vec4(1.);}',
     colorWrite: false,
   });
   const veil = new T.ShaderMaterial({
-    defines: { VEIL: 1 },
-    vertexShader: modelVertex,
-    fragmentShader: enamel,
-    uniforms: { ...uniforms, opacity: { value: 1 } },
-    side: T.DoubleSide,
+    ...model,
+    uniforms: { ...uniforms, roofAlpha: { value: 1 } },
     transparent: true,
     depthFunc: T.EqualDepth,
     depthWrite: false,
@@ -389,7 +375,7 @@ export function workshopLight(palette) {
   const lawn = new T.Mesh(
     new T.PlaneGeometry(1, 1, 32, 1),
     new T.ShaderMaterial({
-      vertexShader: `varying vec3 P;
+      vertexShader: `out vec3 P;
         void main(){
           vec4 p=modelMatrix*vec4(position,1.);
           P=p.xyz;
@@ -403,9 +389,9 @@ export function workshopLight(palette) {
         uniform sampler2D floorMap;
         void main(){
           vec2 p=(P.xz-groundField.xy)*groundField.z;
-          float strength=max(abs(p.x),abs(p.y))<.994?texture2D(floorMap,.5+p*vec2(.5,-.5)).r:ground();
+          float strength=max(abs(p.x),abs(p.y))<.994?texture(floorMap,.5+p*vec2(.5,-.5)).r:ground();
           // Crossfade to the moving road shadows at the west map edge.
-          gl_FragColor=vec4(.094,.054,.086,strength*smoothstep(-28.,-26.75,P.x));
+          frag=vec4(.094,.054,.086,strength*smoothstep(-28.,-26.75,P.x));
         }`,
       uniforms: { ...uniforms, groundField, floorMap },
       ...groundDecal,
@@ -414,134 +400,218 @@ export function workshopLight(palette) {
   lawn.rotation.x = -Math.PI / 2;
   lawn.position.y = 0.014;
   lawn.renderOrder = -4;
+  const rectangle = new T.PlaneGeometry(2, 2);
   function quad(vertexShader, fragmentShader, uniforms) {
-    const mesh = new T.Mesh(
-      new T.PlaneGeometry(2, 2),
-      new T.ShaderMaterial({
-        uniforms,
-        vertexShader,
-        fragmentShader,
-        depthTest: false,
-        depthWrite: false,
-      }),
-    );
+    const mesh = new T.Mesh(rectangle, new T.ShaderMaterial({
+      uniforms, vertexShader, fragmentShader, depthTest: false, depthWrite: false,
+    }));
     mesh.frustumCulled = false;
     return mesh;
   }
   const source = { value: null };
   const restore = quad(
-    'void main(){gl_Position=vec4(position.xy,0.,1.);}',
-    'uniform sampler2D source;void main(){gl_FragColor=texelFetch(source,ivec2(gl_FragCoord.xy),0);}',
+    `in vec4 tile;
+     void main(){
+       vec2 q=(tile.xy+(.5+.5*position.xy)*tile.zw)/16.-1.;
+       gl_Position=vec4(q,0.,1.);
+     }`,
+    'uniform sampler2D source;void main(){frag=texelFetch(source,ivec2(gl_FragCoord.xy),0);}',
     { source },
   );
+  const whole = new T.Vector4(0, 0, 128, 128);
+  const limits = { value: whole };
   const bake = quad(
-    `uniform vec3 groundField;varying vec3 P;
-     attribute vec4 strip;
+    `uniform vec3 groundField;out vec3 P;
+     in vec4 strip;
      void main(){
        vec2 corner=strip.xy+(.5+.5*position.xy)*strip.zw;
        vec2 q=corner/16.-1.;
        gl_Position=vec4(q,0.,1.);
        P=vec3(groundField.x+q.x/groundField.z,.014,groundField.y-q.y/groundField.z);
      }`,
-    groundShadow + 'void main(){gl_FragColor=vec4(ground());}',
-    { ...uniforms, groundField },
+    groundShadow +
+      `uniform vec4 limits;
+     void main(){
+       vec2 d=P.xz-limits.xy;
+       vec2 p=abs(vec2(d.x-d.y,d.x+d.y));
+       frag=vec4(any(greaterThan(p,limits.zw))?0.:ground());
+     }`,
+    { ...uniforms, groundField, limits },
   );
-  // Overlay strips on the existing R8 floor. At most 16 disjoint horizontal
-  // runs in each of 32 rows. Each strip uses four bytes and two triangles.
-  const rows = new Int32Array(32),
-    previous = new Int32Array(32);
-  const strip = new T.BufferAttribute(new Uint8Array((32 * 16 + 1) * 4), 4).setUsage(T.DynamicDrawUsage);
+  // Update both R8 height maps and the ground shadow with horizontal strips.
+  // Each of 32 rows holds up to 16 runs of four bytes and two triangles each.
+  const rows = new Int32Array(32), previous = new Int32Array(32), written = new Int32Array(32);
+  const spans = () =>
+    new T.BufferAttribute(new Uint8Array((32 * 16 + 1) * 4), 4).setUsage(T.DynamicDrawUsage);
+  const strip = spans(),
+    tile = spans();
   bake.userData.instances = { strip };
-  function mark(left, top, right, bottom) {
-    // Dilate both projected bounds by the widest tap, linear filtering
-    // and half a shadow texel. GL texture rows increase toward negative Z.
-    const { x, y, z } = groundField.value,
+  restore.userData.instances = { tile };
+  function mark(grid, maskRows, left, top, right, bottom, pad) {
+    // Texture rows increase toward negative Z. Allow for the texel size
+    // and, on the ground, linear filtering and the widest kernel tap.
+    const { x, y, z } = grid.value,
       zoom = 16 * z;
-    const a = Math.max(0, Math.floor(16 + (left - 0.51 - x) * zoom));
-    const b = Math.min(32, Math.ceil(16 + (right + 0.51 - x) * zoom));
+    const a = Math.max(0, Math.floor(16 + (left - pad - x) * zoom));
+    const b = Math.min(32, Math.ceil(16 + (right + pad - x) * zoom));
     if (b <= a) return;
     const mask = (-1 << a) & (-1 >>> (32 - b));
-    const end = Math.min(32, Math.ceil(16 + (y - top + 0.51) * zoom));
-    for (let j = Math.max(0, Math.floor(16 + (y - bottom - 0.51) * zoom)); j < end; j++) rows[j] |= mask;
+    const end = Math.min(32, Math.ceil(16 + (y - top + pad) * zoom));
+    for (let j = Math.max(0, Math.floor(16 + (y - bottom - pad) * zoom)); j < end; j++) maskRows[j] |= mask;
   }
-  function patch(full, moved, gap) {
-    const vertices = strip.array;
-    let n = 0;
-    // Restore the uncovered ground after a gap, then overwrite active
-    // strips with the same varying interpolation as the scheduled tick.
-    if (full || gap) {
-      vertices.set([0, 0, 32, 32]);
-      n = 4;
+  function pack(mesh, mask, full, gap = false) {
+    const floor = mesh === bake;
+    const attribute = floor ? strip : tile;
+    const vertices = attribute.array;
+    let n = 0, changed = false, clip = !full && !gap;
+    function emit(x, y, w, h) {
+      changed ||= vertices[n] !== x || vertices[n + 1] !== y || vertices[n + 2] !== w || vertices[n + 3] !== h;
+      vertices[n++] = x;
+      vertices[n++] = y;
+      vertices[n++] = w;
+      vertices[n++] = h;
     }
-    if (!full) {
-      for (let j = 0; j < 32; j++) {
-        // Also erase any old silhouettes, including actors now hidden.
-        let bits = rows[j] | previous[j];
-        while (bits) {
-          const end = 32 - Math.clz32(bits);
-          const start = 32 - Math.clz32(~bits & (-1 >>> (32 - end)));
-          vertices[n++] = start;
-          vertices[n++] = j;
-          vertices[n++] = end - start;
-          vertices[n++] = 1;
-          bits &= (1 << start) - 1;
-        }
+    // After a gap restore the whole ground first, then overwrite active
+    // strips so their varying interpolation matches a scheduled tick.
+    if (full || gap) emit(0, 0, 32, 32);
+    if (!full) for (let j = 0; j < 32; j++) {
+      const old = floor ? previous[j] : 0;
+      let bits = mask[j];
+      // A vacated silhouette must also clear outside the current view.
+      if (old & ~bits) clip = false;
+      bits |= old;
+      while (bits) {
+        const end = 32 - Math.clz32(bits);
+        const start = 32 - Math.clz32(~bits & (-1 >>> (32 - end)));
+        emit(start, j, end - start, 1);
+        bits &= (1 << start) - 1;
       }
     }
+    // Animation inside the same tiles needs no new vertex upload.
+    if (changed || n / 4 !== mesh.count) attribute.needsUpdate = true;
+    mesh.count = n / 4;
+    return clip;
+  }
+  function patch(full, moved, gap) {
+    const clip = pack(bake, rows, full, gap);
     // The coverage was measured on the preceding grid. Refresh once
     // more after the grid changes, then resume sparse updates.
     if (moved) previous.fill(-1);
     else previous.set(rows);
     rows.fill(0);
-    bake.count = n / 4;
-    strip.needsUpdate = true;
+    return moved || clip;
   }
-  // Layer 1 includes only surfaces that can throw a shadow.
-  const lightCamera = new T.OrthographicCamera(-31, 31, 31, -31, 0.1, 60);
-  lightCamera.position.set(0, 30, 0);
-  lightCamera.up.set(0, 0, -1);
-  lightCamera.lookAt(0, 0, 0);
-  const previousColor = new T.Color();
+  // These passes use explicit projections and prefiltered geometry.
+  const lightCamera = new T.Camera();
+  const priorPass = {};
   const zero = new T.Vector2();
-  let last = -1,
-    span = 0,
-    fixedCount = -1;
+  let last = -1, span = 0, fixedCount = -1;
   const matrices = new WeakMap();
-  const fixed = [],
-    live = [];
+  const fixed = [], live = [];
 
   const sphere = new T.Sphere();
-  // The animated list and projection grids already survive from tick to
-  // tick. Retain the active rigid transforms too. Skinned meshes keep their
-  // last upload until the next colour pass calls rig.update().
-  const held = new WeakMap();
+  // Offscreen cast shadows can become visible between 24 Hz light ticks.
+  // Keep those transforms, including the bone palette, until the next tick.
+  const late = [];
+  let held;
+  function hold(o) {
+    o.unposed?.();
+    held ??= new WeakMap();
+    const rig = o.skeleton;
+    rig?.update();
+    const key = rig || o;
+    let copy = held.get(key);
+    if (!copy) held.set(key, (copy = new Float32Array(rig ? rig.boneMatrices.length : 16)));
+    if (rig) copy.set(rig.boneMatrices);
+    else o.matrixWorld.toArray(copy);
+  }
   const where = new T.Matrix4(), lensAtTick = new T.Matrix4();
   let skipped = false;
+  const due = (dirty) => dirty || time.value - last >= 1 / 24;
+  const needsShadowCasters = (dirty) => skipped || due(dirty);
+
+  // Snap both maps to a common world grid. Keep a margin for filtering.
+  function fitMaps(left, top, right, bottom, dirty) {
+    const f = field.value;
+    if (!dirty && span &&
+        left >= f.x - span / 2 + 0.55 && right <= f.x + span / 2 - 0.55 &&
+        top >= f.y - span / 2 + 0.55 && bottom <= f.y + span / 2 - 0.55) return false;
+    const start = v => Math.max(-28, Math.min(28, Math.floor((v - 0.625) * 16 / 7) * 7 / 16));
+    const l = start(left), t = start(top);
+    const size = Math.min(56, Math.max(7, Math.ceil((Math.max(right - l, bottom - t) + 0.625) / 3.5) * 3.5));
+    const cx = Math.min(l + size / 2, 28 - size / 2), cz = Math.min(t + size / 2, 28 - size / 2);
+    if (span === size && cx === f.x && cz === f.y) return dirty;
+    span = size;
+    f.set(cx, cz, 2 / size);
+    const high = size * 192 / 7, low = size * 128 / 7;
+    shade.setSize(high, high);
+    sky.setSize(low, low);
+    lawn.scale.set(size, size, 1);
+    lawn.position.set(cx, 0.014, cz);
+    lawn.updateMatrixWorld();
+    return true;
+  }
+  // The fixed 45° camera projects onto the ground as a diamond. Include
+  // a margin for both texture filtering and travel between light ticks.
+  const view = new T.Vector4();
   function shadows(renderer, scene, dirty, lens, hidden) {
     skyStudy.bake(renderer);
-    const tick = dirty || time.value - last >= 1 / 24;
-    // A pan can expose the previous pose's shadow while the current pose
-    // still lies outside the view. Only reuse the absence of that shadow
-    // under the exact same camera as the skipped light tick.
-    if (!tick && (!skipped || (hidden && lens.matrixWorld.equals(where) &&
-        lens.projectionMatrix.equals(lensAtTick)))) return skipped;
+    const tick = due(dirty);
+    // After a hidden tick the entire light pass is pending. An ordinary
+    // pan can reuse both height maps and add just the offscreen casters.
+    const replay = !tick && !skipped;
+    if (replay && !late.length && limits.value === whole) return;
+    if (!tick && skipped && hidden && lens.matrixWorld.equals(where) &&
+        lens.projectionMatrix.equals(lensAtTick)) return true;
+    const m = lens?.matrixWorld.elements;
+    if (m) {
+      const d = (m[13] - 0.014) / m[9];
+      const x = m[12] - m[8] * d, z = m[14] - m[10] * d;
+      const w = Math.SQRT2 * lens.right, h = Math.SQRT2 * lens.top / m[5];
+      if (replay) {
+        const dx = x - view.x, dz = z - view.y;
+        if (Math.abs(dx - dz) + w + 0.1 <= view.z && Math.abs(dx + dz) + h + 0.1 <= view.w) return;
+      }
+      const pad = 0.35 + lens.top * 0.12;
+      view.set(x, z, w + pad, h + pad);
+    } else view.set(0, 0, 128, 128);
+    const { x, y } = sun.value;
+    // In the two diagonal axes, the camera footprint is axis-aligned.
+    const u = view.x - view.y, v = view.x + view.y;
+    const w = view.z + 2, h = view.w + 2;
+    const leftward = Math.max(0, x - y), rightward = Math.max(0, y - x);
+    const rise = m ? (m[8] + m[10]) / m[9] + Math.max(0, -x - y) : 0;
+    function outside(minX, minZ, maxX, maxZ, high, low) {
+      return maxX - minZ < u - w - high * leftward - low * rightward ||
+        minX - maxZ > u + w + high * rightward + low * leftward ||
+        maxX + maxZ < v - h - low * rise ||
+        minX + minZ > v + h + high * rise;
+    }
+    if (replay) {
+      // A pan can expose just one street. Keep distant actors at the
+      // light tick's bounds until a later jump actually needs them.
+      // Sweep every receiver height that can see an R8 tap (-.3 to 8.7
+      // plus bias and slope), even where neighbouring heights mix.
+      let n = 0;
+      live.length = 0;
+      for (const o of late) {
+        const box = o.castBox;
+        if (box && outside(box.x, box.y, box.z, box.w, 10, 2)) late[n++] = o;
+        else live.push(o);
+      }
+      late.length = n;
+      if (!live.length && limits.value === whole) return;
+    }
     const gap = skipped;
     skipped = false;
     let moved = false, portrait = false;
     if (tick) {
       scene.userData.lightTick = last = time.value;
-      // All uncovered texels are zero. Crop the maps together on a shared
-      // texel grid so the high sun and vertical projections retain their
-      // original phase and resolution, even when a building moves.
-      // The static layers contain the buildings, lanes and grass. Compare their
-      // transforms as well as the layout flag so a landing bounce still casts.
+      // Fixed buildings, lanes and grass can move during a landing bounce.
       portrait = uniforms.portrait.value || lawn.parent !== scene || !lawn.visible;
-      fixed.length = live.length = 0;
-      let left = 28,
-        right = -28,
-        top = 28,
-        bottom = -28;
-      const { x, y } = sun.value;
+      fixed.length = live.length = late.length = 0;
+      written.fill(0);
+      let left = 28, right = -28, top = 28, bottom = -28;
       const scaleX = Math.sqrt(1 + x * x),
         scaleY = Math.sqrt(1 + y * y);
       if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
@@ -551,158 +621,128 @@ export function workshopLight(palette) {
         if (!portrait && stationary) {
           fixed.push(o);
           const old = matrices.get(o);
-          if (!old) {
-            matrices.set(o, o.matrixWorld.clone());
-            dirty = true;
-          } else if (!old.equals(o.matrixWorld)) {
-            old.copy(o.matrixWorld);
+          if (!old?.equals(o.matrixWorld)) {
+            if (old) old.copy(o.matrixWorld);
+            else matrices.set(o, o.matrixWorld.clone());
             dirty = true;
           }
-        } else live.push(o);
-        const g = o.isSkinnedMesh ? o : o.geometry;
-        if (!g.boundingSphere) g.computeBoundingSphere();
-        sphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
-        const p = sphere.center,
-          r = sphere.radius;
-        const sx = p.x - x * p.y,
-          sz = p.z - y * p.y;
-        const rx = r * scaleX,
-          rz = r * scaleY;
-        if (!portrait && !stationary)
-          mark(
-            Math.min(p.x - r, sx - rx),
-            Math.min(p.z - r, sz - rz),
-            Math.max(p.x + r, sx + rx),
-            Math.max(p.z + r, sz + rz),
-          );
-        left = Math.min(left, p.x - r, sx - rx);
-        right = Math.max(right, p.x + r, sx + rx);
-        top = Math.min(top, p.z - r, sz - rz);
-        bottom = Math.max(bottom, p.z + r, sz + rz);
+        }
+        const { center: p, radius: r } = worldSphere(o, sphere);
+        const sx = p.x - x * p.y, sz = p.z - y * p.y;
+        const rx = r * scaleX, rz = r * scaleY;
+        const minX = Math.min(p.x - r, sx - rx), maxX = Math.max(p.x + r, sx + rx);
+        const minZ = Math.min(p.z - r, sz - rz), maxZ = Math.max(p.z + r, sz + rz);
+        if (portrait) live.push(o);
+        else if (!stationary) {
+          mark(groundField, rows, minX, minZ, maxX, maxZ, 0.51);
+          // Sweep both projections to the highest possible receiver.
+          // Keep edge casters because taps clamp to the border.
+          const high = Math.max(0, p.y + r + 0.65);
+          if (
+            !hidden && Math.max(-minX, -minZ, maxX, maxZ) < 27 &&
+            outside(minX, minZ, maxX, maxZ, high, 0)
+          ) {
+            if (o.isSkinnedMesh) (o.castBox ??= new T.Vector4()).set(minX, minZ, maxX, maxZ);
+            if (!o.unposed) hold(o);
+            late.push(o);
+          } else {
+            mark(field, written, minX, minZ, maxX, maxZ, 0.08);
+            live.push(o);
+          }
+        }
+        left = Math.min(left, minX);
+        right = Math.max(right, maxX);
+        top = Math.min(top, minZ);
+        bottom = Math.max(bottom, maxZ);
       }
       visibleMeshes(scene, visit);
       dirty ||= fixed.length !== fixedCount;
       fixedCount = fixed.length;
-      // The static image is tied to the layout.
-      // Recentring the maps for a walker preserves the world texel grid.
-      if (dirty && !portrait)
-        scene.userData.staticLight = fixed.length
-          ? {
-              skyMap: uniforms.skyMap,
-              shadeMap: uniforms.shadeMap,
-              stillSky: { value: stillSky.texture },
-              stillShade: { value: stillShade.texture },
-              field,
-              sun,
-            }
-          : undefined;
-      const f = field.value;
-      if (
-        dirty ||
-        !span ||
-        left < f.x - span / 2 + 0.55 ||
-        right > f.x + span / 2 - 0.55 ||
-        top < f.y - span / 2 + 0.55 ||
-        bottom > f.y + span / 2 - 0.55
-      ) {
-        const limit = (v) => Math.max(-28, Math.min(28, v));
-        const start = (v) => limit((Math.floor(((v - 0.625) * 16) / 7) * 7) / 16);
-        const l = start(left),
-          t = start(top);
-        const size = Math.min(
-          56,
-          Math.max(7, Math.ceil((Math.max(right - l, bottom - t) + 0.625) / 3.5) * 3.5),
-        );
-        const cx = Math.min(l + size / 2, 28 - size / 2),
-          cz = Math.min(t + size / 2, 28 - size / 2);
-        if (span !== size || cx !== f.x || cz !== f.y) {
-          span = size;
-          f.set(cx, cz, 2 / size);
-          dirty = true;
-          shade.setSize((size * 192) / 7, (size * 192) / 7);
-          sky.setSize((size * 128) / 7, (size * 128) / 7);
-          lawn.scale.set(size, size, 1);
-          lawn.position.set(cx, 0.014, cz);
-          lawn.updateMatrixWorld();
-        }
+      // A new layout invalidates the painted light. Recentring for a
+      // walker alone preserves that image's texel phase.
+      if (dirty && !portrait) {
+        scene.userData.staticLight = fixed.length ? {
+          skyMap: uniforms.skyMap, shadeMap: uniforms.shadeMap,
+          stillSky: { value: stillSky.texture }, stillShade: { value: stillShade.texture },
+          field, sun,
+        } : undefined;
       }
+      dirty = fitMaps(left, top, right, bottom, dirty);
       if (!portrait) {
-        const old = groundField.value,
-          { x, y, z } = old;
-        groundField.value.copy(f);
-        // Tighten the world-space grid around the camera's footprint. When
-        // the camera goes past the padded edge between shadow ticks the
-        // shader evaluates the same kernel directly in that strip.
+        const grid = groundField.value;
+        const { x, y, z } = grid;
+        grid.copy(field.value);
+        // At close zoom, cache the camera footprint. The shader evaluates
+        // taps beyond its padded edge until the next light tick.
         if (lens && lens.top < 5) {
-          const m = lens.matrixWorld.elements;
           const reach = 0.76 * (lens.right + lens.top / m[5]);
-          if (2 * reach < span) {
-            const d = (m[13] - 0.014) / m[9];
-            groundField.value.set(m[12] - m[8] * d, m[14] - m[10] * d, 1 / reach);
-          }
+          if (2 * reach < span) grid.set(view.x, view.y, 1 / reach);
         }
-        moved = old.x !== x || old.y !== y || old.z !== z;
+        moved = grid.x !== x || grid.y !== y || grid.z !== z;
       }
 
       if (hidden && !dirty && !portrait) {
         where.copy(lens.matrixWorld);
         lensAtTick.copy(lens.projectionMatrix);
-        for (const o of live) {
-          if (o.isSkinnedMesh) o.skeleton.update();
-          else {
-            if (!held.has(o)) held.set(o, new Float32Array(16));
-            o.matrixWorld.toArray(held.get(o));
-          }
-        }
+        for (const o of live) if (!o.unposed) hold(o);
         patch(moved, moved, true);
         return (skipped = true);
       }
+      // A complete view no longer needs the previous pan's snapshots.
+      if (!late.length) held = null;
+    }
+    // Only the previous live silhouettes have to be erased from the
+    // height maps. New casters can draw over the untouched static image.
+    if (dirty || gap) pack(restore, written, true);
+    for (const o of live) if (o.unposed) {
+      if (tick) o.unposed();
+      else hold(o);
     }
     cast.deferred = tick ? null : held;
-    const oldTarget = renderer.getRenderTarget(),
-      oldOverride = scene.overrideMaterial;
-    const alpha = renderer.getClearAlpha(),
-      clear = renderer.autoClear;
-    renderer.getClearColor(previousColor);
-    renderer.setClearColor(0, 1);
+    const oldOverride = scene.overrideMaterial;
+    offscreen(renderer, priorPass, opaqueBlack);
 
-    // MAX does not depend on draw order. Hand off the two ready lists
-    // directly, avoiding a second and third update of all the same bones.
+    // MAX is independent of draw order. Replay adds only missing casters
+    // to the existing projections, with their original transforms.
     function draw(target, background, direction) {
       cast.uniforms.direction.value = direction;
-      if (fixed.length) {
-        if (dirty) {
-          background.setSize(target.width, target.height);
-          renderer.autoClear = true;
-          renderer.setRenderTarget(background);
-          renderer.render(scene, lightCamera, fixed);
-        }
-        renderer.autoClear = false;
-        renderer.setRenderTarget(target);
+      if (dirty && fixed.length) {
+        background.setSize(target.width, target.height);
+        renderer.autoClear = true;
+        renderer.setRenderTarget(background);
+        renderer.render(scene, lightCamera, fixed);
+      }
+      renderer.autoClear = !replay && !fixed.length;
+      renderer.setRenderTarget(target);
+      if (!replay && fixed.length && restore.count) {
         source.value = background.texture;
         renderer.render(restore, lightCamera);
-      } else {
-        renderer.autoClear = true;
-        renderer.setRenderTarget(target);
       }
       renderer.render(scene, lightCamera, live);
     }
     scene.overrideMaterial = cast;
-    draw(shade, stillShade, sun.value);
-    draw(sky, stillSky, zero);
+    if (!replay || live.length) {
+      draw(shade, stillShade, sun.value);
+      draw(sky, stillSky, zero);
+    }
     scene.overrideMaterial = oldOverride;
     cast.deferred = null;
     if (!portrait) {
-      if (tick) patch(dirty || moved, moved, gap);
+      // Deferred casters and switched grids can extend beyond the last mask.
+      if (!dirty && !gap) pack(restore, written, replay);
+      const clip = tick && patch(dirty || moved, moved, gap);
       ground.setSize(shade.width, shade.height);
       floorMap.value = ground.texture;
+      limits.value = clip && lens && bake.count ? view : whole;
       renderer.autoClear = false;
       renderer.setRenderTarget(ground);
       renderer.render(bake, lightCamera);
     }
-    renderer.setRenderTarget(oldTarget);
-    renderer.setClearColor(previousColor, alpha);
-    renderer.autoClear = clear;
+    restorePass(renderer, priorPass);
   }
-  return { material, cover, veil, lawn, shadows, remember: skyStudy.remember };
+  // Compile both caster variants before building the workshop geometry.
+  renderer?.warmPaint(material);
+  renderer?.warmPaint(cast);
+  renderer?.warm?.(lawn, restore, bake);
+  return { material, cover, veil, lawn, shadows, needsShadowCasters, due, hold, remember: skyStudy.remember };
 }

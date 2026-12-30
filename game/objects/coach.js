@@ -1,18 +1,17 @@
-import * as T from 'three';
+import * as T from '../../vendor/three.module.js';
 import { horse, collar, girth } from '../actors/horse.js';
-import { mix } from '../../scenery/core.js';
-import { slab } from './plaster.js';
+import { knots, vec, mix, slab, part, carry, fromPart } from './cladding.js';
 import { walkPath } from '../routes.js';
 import { ramp, turn } from '../actors/steps.js';
 import { PARK, DEPART, GONE } from '../rush.js';
 import {
+  both,
   joint,
   group,
   batch,
   relief,
   band,
   box,
-  timber,
   beam,
   rod,
   pipe,
@@ -31,7 +30,6 @@ const green = 0x13645c,
   teal = 0x2e9983,
   red = 0xc34332,
   leather = 0x51292a;
-const sides = [-1, 1];
 const gap = 2.08;
 
 // A broad rim and eight spokes keep their shape from the high village camera.
@@ -42,26 +40,25 @@ function wheel(root, side, radius, z) {
   band(rim, 0x382734, 0, 0, 0, radius, 0.132, 0.052, METAL);
   band(rim, 0xc47731, 0, 0, 0, radius - 0.038, 0.128, 0.053, WOOD);
   for (let k = 0; k < 4; k++) {
-    timber(rim, 0xf2af57, 0, 0, 0, (radius - 0.065) * 2, 0.067, 0.065, 0.013).rotation.y = (k * Math.PI) / 4;
+    box(rim, 0xf2af57, 0, 0, 0, (radius - 0.065) * 2, 0.067, 0.065, 0.013, WOOD).rotation.y = (k * Math.PI) / 4;
   }
-  rod(rim, green, [0, -0.089, 0], [0, 0.089, 0], 0.11, WOOD, 0.11, 12);
-  rod(rim, brass, [0, side * 0.076, 0], [0, side * 0.124, 0], 0.084, GOLD, 0.073, 12);
+  rod(rim, green, [0, -0.089, 0], [0, 0.089, 0], 0.11, WOOD, 12);
+  rod(rim, brass, [0, side * 0.076, 0], [0, side * 0.124, 0], 0.084, GOLD, 12, 0.073);
   box(rim, trim, 0, side * 0.123, 0, 0.081, 0.031, 0.081, 0.014, GOLD);
   return hub;
 }
 
 function wagon(root) {
   const wheels = [];
-  const deck = joint(root);
-  deck.name = 'Day coach';
+  const deck = part(root, 'Day coach');
   slab(deck, green, 0, 0.452, 0, 1.214, 0.145, 1.842, 0.115, WOOD);
   slab(deck, 0xfdb34b, 0, 0.536, 0, 1.255, 0.065, 1.883, 0.12, 0);
   box(deck, 0xba753b, 0, 0.592, 0, 1.162, 0.034, 1.779, 0.019);
-  for (const front of sides) {
+  for (const front of both) {
     const radius = front > 0 ? 0.327 : 0.393;
     const z = front * 0.593;
     rod(root, iron, [-0.772, radius, z], [0.772, radius, z], 0.059);
-    for (const s of sides) wheels.push({ radius, wheel: wheel(root, s, radius, z) });
+    for (const s of both) wheels.push({ radius, wheel: wheel(root, s, radius, z) });
 
     // Leave the aisle and both steps open. The riders' hips meet the
     // cushion at the same height on both benches.
@@ -73,13 +70,10 @@ function wagon(root) {
   }
   box(deck, green, 0, 0.755, 0.859, 1.173, 0.32, 0.111, 0.029);
   slab(deck, pine, 0, 0.881, 0.861, 1.193, 0.076, 0.144, 0.05, 0);
-  for (const s of sides) {
+  for (const s of both) {
     beam(root, oak, [s * 0.492, 0.428, -0.84], [s * 0.492, 0.428, 0.89], 0.12, 0.128);
     const rail = group(deck, s * 0.563, 0, 0);
-    for (const [z, depth] of [
-      [-0.564, 0.68],
-      [0.751, 0.319],
-    ]) {
+    for (const [z, depth] of knots`-.564 .68, .751 .319`) {
       slab(rail, teal, 0, 0.59, z, 0.118, 0.423, depth, 0.055, 0);
       box(rail, green, 0, 0.663, z, 0.125, 0.139, depth + 0.001, 0.027);
       slab(rail, pine, 0, 0.996, z, 0.147, 0.072, depth + 0.042, 0.056, 0);
@@ -95,18 +89,12 @@ function wagon(root) {
       0,
       -0.012,
       0,
-      [
-        [-0.121, -0.013],
-        [-0.093, -0.037],
-        [-0.04, -0.063],
-        [0.024, -0.062],
-        [0.074, -0.04],
-        [0.101, 0.014],
-        [0.117, 0.032],
-        [0.076, 0.063],
-        [0.016, 0.068],
-        [-0.057, 0.051],
-      ],
+      knots`
+        -.121 -.013, -.093 -.037, -.04 -.063,
+        .024 -.062, .074 -.04, .101 .014,
+        .117 .032, .076 .063, .016 .068,
+        -.057 .051
+      `,
       0.021,
       0.01,
       GOLD,
@@ -117,18 +105,13 @@ function wagon(root) {
       -0.02,
       0.067,
       0,
-      [
-        [-0.07, 0.033],
-        [-0.019, 0.031],
-        [0.012, 0],
-        [-0.035, 0.001],
-      ],
+      knots`-.07 .033, -.019 .031, .012 0, -.035 .001`,
       0.022,
       0.008,
       GOLD,
     );
     box(deck, oak, s * 0.69, 0.276, 0.037, 0.373, 0.083, 0.367, 0.038);
-    for (const end of sides)
+    for (const end of both)
       beam(
         deck,
         iron,
@@ -144,7 +127,7 @@ function wagon(root) {
   // Strapped luggage behind the rear seat.
   box(deck, 0x8d4530, 0, 0.771, -0.835, 0.988, 0.35, 0.361, 0.052, LEATHER);
   slab(deck, 0xb56137, 0, 0.888, -0.835, 1.009, 0.113, 0.374, 0.073, LEATHER);
-  for (const s of sides) {
+  for (const s of both) {
     box(deck, leather, s * 0.292, 0.808, -0.846, 0.074, 0.412, 0.377, 0.035, LEATHER);
     box(deck, trim, s * 0.292, 0.85, -1.034, 0.096, 0.087, 0.028, 0.013, GOLD);
   }
@@ -161,12 +144,12 @@ function contact(node, wheels = false) {
   const shade = new T.Mesh(
     new T.PlaneGeometry(2.43, 2.81),
     new T.ShaderMaterial({
-      defines: wheels ? { WHEELS: 1 } : {},
+      uniforms: { wheels: { value: wheels } },
       transparent: true,
       depthWrite: false,
       vertexShader: `
-      varying vec2 d;
-      varying float west;
+      out vec2 d;
+      out float west;
       void main(){
         d=position.xy;
         west=-(modelMatrix*vec4(position,1.)).x;
@@ -174,16 +157,17 @@ function contact(node, wheels = false) {
         gl_Position.z+=projectionMatrix[2][2]*.18;
       }`,
       fragmentShader: `
-      varying vec2 d;
-      varying float west;
+      in vec2 d;
+      in float west;
+      uniform bool wheels;
       void main(){
         vec2 p=d*vec2(1.14,.87);
         float alpha=.47*(1.-smoothstep(.1,1.18,dot(p,p)));
-        #ifdef WHEELS
+        if(wheels){
           vec2 wheel=(abs(d)-vec2(.709,.593))*vec2(4.,2.85);
           alpha+=.55*exp(-1.7*dot(wheel,wheel));
-        #endif
-        gl_FragColor=vec4(.074,.031,.057,alpha*smoothstep(26.75,28.,west));
+        }
+        frag=vec4(.074,.031,.057,alpha*smoothstep(26.75,28.,west));
       }`,
     }),
   );
@@ -225,23 +209,17 @@ export function dayCoach(parent, light, road) {
     back = joint(root);
   const step = horse(front, light.material);
   const roll = wagon(back);
-  const delta = new T.Vector3();
-  const traces = sides.map((s) => {
-    const strap = joint(root),
-      shaft = joint(root);
-    strap.name = 'Rein';
-    shaft.name = 'Shaft';
-    timber(shaft, oak, 0, 0, 0.486, 0.076, 0.09, 1.01, 0.019);
+  const delta = vec();
+  const traces = both.map((s) => {
+    const strap = part(root, 'Rein'),
+      shaft = part(root, 'Shaft');
+    box(shaft, oak, 0, 0, 0.486, 0.076, 0.09, 1.01, 0.019, WOOD);
     box(shaft, brass, 0, 0, 0.965, 0.093, 0.107, 0.082, 0.019, GOLD);
-    rod(shaft, trim, [-0.058, 0, 1], [0.058, 0, 1], 0.044, GOLD, 0.044, 10);
+    rod(shaft, trim, [-0.058, 0, 1], [0.058, 0, 1], 0.044, GOLD, 10);
     pipe(
       strap,
       leather,
-      [
-        [0, 0, 0],
-        [0, -0.086, 0.47],
-        [0, 0, 1],
-      ],
+      knots`0 0 0, 0 -.086 .47, 0 0 1`,
       0.015,
       LEATHER,
       12,
@@ -249,15 +227,9 @@ export function dayCoach(parent, light, road) {
     // Both ends follow their own pitch on the hill. The brass pins
     // move with the harness as each pair of hooves takes the weight.
     function span(node, x, y, z, [px, py, pz], outset, lift) {
-      node.position
-        .set(s * x, y, z)
-        .applyQuaternion(back.quaternion)
-        .add(back.position);
-      delta
-        .set(s * (px / 1000 + outset), py / 1000 + lift, pz / 1000)
-        .applyQuaternion(front.quaternion)
-        .add(front.position)
-        .sub(node.position);
+      fromPart(back, node.position.set(s * x, y, z));
+      delta.set(s * (px / 1000 + outset), py / 1000 + lift, pz / 1000);
+      fromPart(front, delta).sub(node.position);
       node.scale.z = delta.length();
       // Keep the rein's sag vertical when the road turns through -Z.
       const pitch = -Math.atan2(delta.y, Math.hypot(delta.x, delta.z));
@@ -274,18 +246,16 @@ export function dayCoach(parent, light, road) {
   const routes = road.bays.map((bay) => coachPath(road, bay));
   function move(t, age, bay = 0) {
     const { lead, cart, distance, speed } = routes[bay](age);
-    back.position.set(cart.x, cart.y, cart.z);
-    back.rotation.set(cart.pitch, cart.yaw, 0, 'YXZ');
+    carry(back, cart);
     // The body stays between the shafts. Turn the head into the bend.
     const bend = turn(cart.yaw, lead.yaw, 1) - cart.yaw;
-    front.position.set(lead.x, lead.y, lead.z);
-    front.rotation.set(lead.pitch, cart.yaw + 0.24 * bend, 0, 'YXZ');
+    carry(front, lead, cart.yaw + 0.24 * bend);
     const lift = step(t, distance, speed, 0.76 * bend);
     roll(distance, speed);
     for (const tighten of traces) tighten(lift);
     return cart;
   }
-  const target = { position: new T.Vector3(), scale: new T.Vector3(1.5, 1.5, 1.5), home: root };
+  const target = { position: vec(), scale: vec(1.5, 1.5, 1.5), home: root };
   function focus() {
     target.visible = root.visible;
     target.position.copy(back.position).lerp(front.position, 0.53);

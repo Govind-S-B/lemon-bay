@@ -1,9 +1,7 @@
 import { mix, smooth, TAU } from '../../scenery/core.js';
-import { holdAt } from '../objects/carry.js';
-import { pulse, ramp } from './steps.js';
+import { pulse, arc, ramp, station, grasp } from './steps.js';
 
-// On the way out, draw steamed milk from the boiler and take a measured
-// step back before turning. On the way in, dock the empty pot on its tray.
+// Step back before turning away from the boiler. Return the pot to its tray.
 const deck = 0.263;
 const home = [1.065, deck, -0.349];
 const tray = { x: 0.516, y: 0.938, z: -0.477, travel: 0.335 };
@@ -13,11 +11,10 @@ const walkLength = Math.hypot(lane - table.x, tray.z - table.z);
 const heading = Math.atan2(table.x - lane, table.z - tray.z);
 const duration = 15.172;
 
+const exit = [home, [1.454, deck, -0.349], [1.67, 0.104, -0.349], [1.94, 0.04, -0.349]];
+
 export function coffeeShift({ shop, root, limbs, who, scale }) {
-  const vessel = shop.getObjectByName('Enamel milk pot');
-  const valve = shop.getObjectByName('Steam valve');
-  const torso = root.getObjectByName('Spine');
-  const head = root.getObjectByName('Look');
+  const [head, vessel, valve] = station(root, shop, 'Enamel milk pot', 'Steam valve');
   const stride = who.stride * 0.74;
   const handSpace = 0.303 * scale + 0.032;
   const pickup = tray.x + tray.travel + handSpace;
@@ -47,11 +44,10 @@ export function coffeeShift({ shop, root, limbs, who, scale }) {
       heading * (pulse(t, 4.383, 4.897, 5.671, 6.202) + pulse(t, 10.234, 10.739, 11.347, 11.826));
     const x = mix(mix(mix(home[0], pickup, sidestep), lane, away), table.x, travel);
     const z = mix(mix(home[2], tray.z, sidestep), table.z, travel);
-    const distance =
-      (lane - pickup) * (approach.distance - retreat.distance) +
-      walkLength * (alongside.distance + back.distance);
+    const distance = (pickup - lane) * away + walkLength * (alongside.distance + back.distance);
     const angle = (distance * TAU * shop.scale.x) / stride;
-    const pivot = Math.sin(Math.PI * (turn + present + reverse + atTray + sidestep));
+    const turns = turn + present + reverse + atTray + sidestep;
+    const pivot = arc(turns);
     const walk = Math.max(
       retreat.speed * 0.598,
       approach.speed * 0.598,
@@ -59,8 +55,7 @@ export function coffeeShift({ shop, root, limbs, who, scale }) {
       back.speed,
       Math.abs(pivot) * 0.377,
     );
-    // Raise the pot at the table and trace two lobes with a small wrist
-    // turn before presenting the finished heart to the street.
+    // Draw both lobes of the heart with a wrist turn.
     const strideCarry = pulse(t, 4.134, 4.946, 11.172, 12.05);
     const raise = pulse(t, 5.537, 6.481, 8.731, 9.284);
     const tilt = pulse(t, 6.139, 6.767, 8.215, 8.771);
@@ -85,7 +80,7 @@ export function coffeeShift({ shop, root, limbs, who, scale }) {
       z,
       yaw,
       walk,
-      stride: angle + 1.705 * (turn + present + reverse + atTray + sidestep),
+      stride: angle + 1.705 * turns,
       stepLength: (stride * who.scale) / scale,
       carry: grip,
       busy: tap,
@@ -100,15 +95,8 @@ export function coffeeShift({ shop, root, limbs, who, scale }) {
   }
   function update({ grip, tap, raise, smile }) {
     head.rotation.x += -0.151 * grip + 0.027 * tap + 0.067 * raise - 0.182 * smile;
-    for (const arm of limbs) {
-      if (arm.s > 0) holdAt(torso, arm, valve, 0, 0.017, 0, tap);
-      holdAt(torso, arm, vessel, 0.133 * arm.s, -0.018, -0.108, grip);
-    }
+    grasp(limbs, 1, valve, tap, 0, 0.017);
+    grasp(limbs, 0, vessel, grip, 0.133, -0.018, -0.108);
   }
-  return {
-    duration,
-    sample,
-    update,
-    exit: [home, [1.454, deck, -0.349], [1.67, 0.104, -0.349], [1.94, 0.04, -0.349]],
-  };
+  return { duration, sample, update, exit };
 }
