@@ -141,7 +141,7 @@ test('the Rush Hour perk counts down without flashing on wallet and camera updat
   assert.deepEqual(writes, [false, true, false, true, false]);
 });
 
-test('roof perks ignore the old on preference and appear only for range or inspection', (t) => {
+test('roof perks ignore the old on preference and appear only for inspection', (t) => {
   const key = 'lemon-bay-perk-icons';
   const saved = new Map([[key, 'on']]);
   setup(t, { getItem: (k) => saved.get(k), setItem: (k, value) => saved.set(k, value) });
@@ -162,12 +162,6 @@ test('roof perks ignore the old on preference and appear only for range or inspe
   ui.placement(offer);
   sync(true);
   assert.equal(layer.hidden, true);
-  assert.equal(hud.querySelector('.combo-hint').hidden, true);
-  offer.showRange = true;
-  ui.placement(offer);
-  sync(true);
-  assert.equal(layer.hidden, false);
-  assert.equal(layer.children[0].disabled, true);
   const combo = combos(state).get(id);
   hud.querySelector('#combo-inspection').querySelector('[aria-pressed=true]').focus = () => {};
   ui.placement({ id, inspect: true, combo, group: combo.groups[0] });
@@ -208,8 +202,7 @@ test('drag income follows the proposed roof even with a stationary camera and hi
     ghost.combo = comboPreview(state, id, ghost.plot);
     ui.placement(ghost, '', true);
     ui.sync(0, project, 8, true, 0);
-    assert.equal(layer.children.length, 1);
-    assert.match(layer.children[0].children[0].textContent, /Legendary odds nearby/);
+    assert.equal(layer.children.length, 0);
     assert.equal(document.querySelector('#hud').querySelector('#placement').hidden, true);
     ghost.combo.siteDeltas.set(id, -1.5);
     ui.placement(ghost, '', true);
@@ -254,7 +247,22 @@ test('the income rate follows the village total and crowded roof labels stay apa
   assert.equal(tags.length, 0);
 });
 
-test('Lemonade Row remains visible during a drag and explains a speed change with full tills', (t) => {
+test('a move without side effects names the building and offers Undo', (t) => {
+  setup(t)({ setTimeout: () => 0 });
+  const state = newCompany(0);
+  const id = act(state, 'build', 'press', [0.5, 0.5]);
+  const ui = villageUI({ state, canSave: () => true, onUpdate() {} }, Promise.resolve('sheet'), {});
+  const toast = document.querySelector('#notice');
+  for (const key of [id, 'vault']) {
+    const link = comboPreview(state, key, [4.5, 0.5]);
+    ui.moveNotice(key, link, () => {});
+    assert.equal(toast.textContent, 'Moved ' + state.sites[key].name);
+    assert.equal(toast.children.at(-1).dataset.do, 'undo');
+    assert.equal(toast.classList.contains('move-summary'), false);
+  }
+});
+
+test('drag hints only show changes to Lemonade Row, even with full tills', (t) => {
   setup(t)({ setTimeout: () => 0 });
   const state = newCompany(0);
   state.coins = 1000n;
@@ -265,20 +273,26 @@ test('Lemonade Row remains visible during a drag and explains a speed change wit
   advance(state, 15000);
   const ui = villageUI({ state, canSave: () => true, onUpdate() {} }, Promise.resolve('sheet'), {});
   const tag = document.querySelector('#hud').querySelector('#row-hint');
-  for (const [plot, text] of [[[0.5, 0.5], '50% faster'], [[-5.5, 5.5], '2 of 3'], [[0.5, 15.5], '1 of 3']]) {
+  for (const [plot, text] of [[[0.5, 0.5], ''], [[-5.5, 5.5], 'Lemonade Row lost'], [[0.5, 15.5], 'Lemonade Row lost']]) {
     const combo = comboPreview(state, id, plot);
     ui.placement({ id, kind: 'press', plot, combo }, '', true);
-    assert.ok(tag.textContent.includes(text));
+    assert.equal(tag.hidden, !text);
+    assert.equal(tag.textContent, text);
     assert.equal(combo.rateDelta, 0);
   }
   ui.placement(null);
   assert.equal(tag.hidden, true);
   const combo = comboPreview(state, id, [0.5, 15.5]);
   act(state, 'place', id, [0.5, 15.5]);
-  ui.moveNotice(combo, () => {});
+  ui.moveNotice(id, combo, () => {});
   const html = document.querySelector('#notice').innerHTML;
-  assert.match(html, /Lost Lemonade Row.*Show more.*Time per sale.*2s → 3s.*Till full/s);
+  assert.match(html, /Moved Lemonade Stand 2.*Lost Lemonade Row.*Show more.*Time per sale.*2s → 3s.*Till full/s);
   assert.equal(html.match(/Time per sale/g).length, 3);
+  for (const [plot, text] of [[[-5.5, 5.5], ''], [[0.5, 0.5], 'Lemonade Row · 50% faster']]) {
+    ui.placement({ id, kind: 'press', plot, combo: comboPreview(state, id, plot) }, '', true);
+    assert.equal(tag.hidden, !text);
+    assert.equal(tag.textContent, text);
+  }
 });
 
 test('move notifications distinguish lost discounts from income changes and respect price rounding', (t) => {
@@ -287,16 +301,16 @@ test('move notifications distinguish lost discounts from income changes and resp
   const ui = villageUI({ state, canSave: () => true, onUpdate() {} }, Promise.resolve('sheet'), {});
   const toast = document.querySelector('#notice');
   const preview = (id, plot) => {
-    ui.moveNotice(comboPreview(state, id, plot), () => {});
+    ui.moveNotice(id, comboPreview(state, id, plot), () => {});
     return toast.innerHTML;
   };
   const costOnly = preview('news-7', [-15.5, -13.5]);
-  assert.match(costOnly, /Higher upgrade cost.*Show more.*Industrial Supply.*25% → 15%.*\$29 → \$33/s);
+  assert.match(costOnly, /Moved Newspaper Stall.*Higher upgrade cost.*Show more.*Industrial Supply.*25% → 15%.*\$29 → \$33/s);
   assert.match(preview('market-9', [-6, -13]), /10% → 0%.*\$8 \(unchanged\)/s);
   assert.match(preview('news-7', [-1.5, -17.5]), /Morning Edition.*\$242,250 → \$285,000.*\$29 → \$35/s);
 });
 
-test('the plot hint follows the ghost and a temporary-save warning leaves the legendary prize visible', (t) => {
+test('the Lucky Lemon sparkle follows the ghost and a temporary-save warning leaves the legendary prize visible', (t) => {
   const install = setup(t);
   install({ setTimeout: () => 0 });
   const state = newCompany(0);
@@ -305,29 +319,53 @@ test('the plot hint follows the ghost and a temporary-save warning leaves the le
   let available = true;
   const ui = villageUI({ state, canSave: () => available, onUpdate() {} }, Promise.resolve('sheet'), {});
   const hud = document.querySelector('#hud');
-  const hint = hud.querySelector('.combo-hint');
-  const preview = { id: 'press', kind: 'press', showRange: true };
+  const preview = { id: 'press', kind: 'press' };
   for (const [x, expected] of [
-    [12.5, ''],
-    [4.5, 'Lucky Lemon nearby'],
+    [12.5, false],
+    [4.5, true],
   ]) {
     preview.plot = [x, 0.5];
     preview.combo = comboPreview(state, preview.id, preview.plot);
     ui.placement(preview, '', false);
     assert.equal(hud.querySelector('#income-changes').children[0].textContent, '+$0.33/s');
     assert.equal(hud.querySelector('#rate').textContent, '$0.67/s');
-    assert.equal(hint.textContent.includes('Lucky Lemon nearby'), !!expected);
+    const labels = hud.querySelector('#income-changes');
+    assert.equal(labels.hidden, false);
+    assert.equal(!!labels.children[0].innerHTML?.includes('icon sparkle'), expected);
+    assert.equal(labels.children[0].children.length, 0);
   }
   ui.placement(null);
   assert.equal(hud.querySelector('#rate').textContent, '$0.33/s');
-  const id = act(state, 'build', 'press', preview.plot, { random: () => 0 });
+  const plot = [12.5, 0.5];
+  const rules = { rollSeed: 'test-2120' };
+  const link = comboPreview(state, 'press', plot, rules);
+  assert.equal(link.luck, 0);
+  assert.equal(link.changes.length, 0);
+  const id = act(state, 'build', 'press', plot, rules);
   available = false;
-  ui.discovery(id);
+  ui.buildNotice(id, link);
   ui.checkSave();
   const notice = document.querySelector('#notice');
-  assert.match(notice.children[0].textContent, /Legendary 100×/);
-  assert.match(notice.textContent, /\$100 per sale/);
+  assert.match(notice.innerHTML, /Legendary 100×.*Show more.*Lemonade Stand 2.*\$100 every 3s/s);
+  assert.doesNotMatch(notice.innerHTML, /undo|Lucky Lemon/i);
   assert.match(notice.children.at(-1).textContent, /temporary/);
+});
+
+test('the construction receipt reveals the real Legendary rate without exposing odds', t => {
+  setup(t)({ setTimeout: () => 0 });
+  const state = newCompany(0);
+  const rules = { rollSeed: 'test-33' };
+  state.coins = 100n;
+  act(state, 'build', 'press', [0.5, 0.5], rules);
+  const plot = [5.5, 0.5];
+  const link = comboPreview(state, 'press', plot, rules);
+  const ui = villageUI({ state, canSave: () => true, onUpdate() {} }, Promise.resolve('sheet'), {});
+  const id = act(state, 'build', 'press', plot, rules);
+  ui.buildNotice(id, link);
+  const receipt = document.querySelector('#notice').innerHTML;
+  assert.match(receipt, /Legendary 10×.*Village .*\+\$3\.33\/s.*Lucky Lemon.*\$10 every 3s/s);
+  assert.match(receipt, /Show more/);
+  assert.doesNotMatch(receipt, /undo|odds|%|\+\$0\.33/i);
 });
 
 function staffed(at) {

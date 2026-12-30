@@ -16,7 +16,6 @@ import {
   upgradeQuote,
 } from '../game/economy.js';
 import { recipes, rollPerks, perks } from '../game/perks.js';
-import { comboHint } from '../game/combo-ui.js';
 import { panelMarkup } from '../game/panels.js';
 import { coachVillage } from './villages.mjs';
 
@@ -115,7 +114,6 @@ test('placement distinguishes a possible perk from a guaranteed shared payout', 
   assert.deepEqual(preview.possible, [perks.localSupply, perks.industrialSupply]);
   assert.deepEqual(preview.candidates, [factory]);
   assert.deepEqual(preview.gained, []);
-  assert.match(comboHint('market', preview), /Possible Local Supply/);
   assert.deepEqual(placementQuote(s, 'market', 1, preview), base);
   const hit = structuredClone(s);
   const owner = build(hit, 'market', plot, 0.99, 0.1);
@@ -264,7 +262,6 @@ test('Industrial Supply discounts other shops once, adds to Morning Edition and 
   const preview = comboPreview(s, 'news', plot);
   assert.equal(preview.construction, 10);
   assert.equal(preview.luck, 50);
-  assert.match(comboHint('news', preview), /−10% build & upgrades.*Lucky Lemon nearby/);
   const offer = placementQuote(s, 'news', 1, preview);
   assert.equal(offer.price, 41n);
   assert.equal(offer.chance, 0.0675);

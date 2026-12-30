@@ -13,7 +13,8 @@ const { trail } = await import('../scenery/stone.js');
 const { settings } = await import('../scenery/settings.js');
 const { coachPath, dayCoach } = await import('../game/objects/coach.js');
 const { residents, isWalker } = await import('../game/residents.js');
-const { guests, outing } = await import('../game/visitors.js');
+const { looks } = await import('../game/actors/appearance.js');
+const { guests, outing, passengers } = await import('../game/visitors.js');
 hooks.deregister();
 
 const road = coachRoad(settings.trail);
@@ -231,7 +232,20 @@ test('visitors can reach a distant shop, navigate a tight western edge and still
     }
 });
 
-test('the first visit creates four reusable rigs, unloads three guests and leaves the driver on board', () => {
+test('coach visits deal the full passenger roster before repeating, including after a seek', () => {
+  const { first, at, next } = coachVillage().rush;
+  const group = i => passengers({ first, at: at + i * (next - at), next: next + i * (next - at) });
+  const roster = Array.from({ length: looks }, (_, i) => group(i)).flat();
+  const variants = roster.map(p => p.variant);
+  assert.equal(new Set(variants.slice(0, looks - 1)).size, looks - 1);
+  assert.ok(!variants.includes(9));
+  for (let i = 0; i < variants.length - 5; i += 3)
+    assert.equal(new Set(variants.slice(i, i + 6)).size, 6);
+  assert.ok(roster.every(p => p.name && p.style));
+  assert.deepEqual(group(7), roster.slice(21, 24));
+});
+
+test('visits reuse the coach and driver, replacing only the three passengers', () => {
   const village = new T.Group();
   const people = residents(village, { material: new T.ShaderMaterial() }, road);
   const state = newCompany(3000);
@@ -253,6 +267,12 @@ test('the first visit creates four reusable rigs, unloads three guests and leave
   const seats = guests.map((name) => people.cast[name]);
   assert.ok(coach.root.visible);
   assert.ok(guests.every(isWalker));
+  const roots = seats.map(a => a.root);
+  const names = seats.map(a => a.who.name);
+  const childCount = village.children.length;
+  let disposed = 0;
+  for (const root of roots)
+    root.children.find(c => c.isSkinnedMesh).geometry.addEventListener('dispose', () => disposed++);
   assert.equal(visitWait(state), 1000);
   // Sample every phase of the trot, including the fully extended legs.
   const body = coach.root.getObjectByName('Chestnut');
@@ -295,7 +315,16 @@ test('the first visit creates four reusable rigs, unloads three guests and leave
   assert.equal(visitWait(state), state.rush.next - state.time);
   assert.equal(people.coach.root.visible, false);
   assert.ok(seats.every((a) => !a.onRoute && !a.root.visible && !a.tour));
+  assert.equal(disposed, 0);
   frame(state.rush.next - first + OPEN);
+  assert.equal(disposed, 3);
+  assert.equal(village.children.length, childCount);
+  assert.equal(seats[3].root, roots[3]);
+  for (const actor of seats.slice(0, 3)) {
+    assert.ok(!names.includes(actor.who.name));
+    assert.equal(actor.root.parent, village);
+    assert.equal(people.cast[actor.key], actor);
+  }
   assert.equal(people.coach, coach);
   assert.equal(people.crew.length, loaded);
   assert.ok(seats.every((a) => a.onRoute && a.root.visible));

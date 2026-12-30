@@ -27,7 +27,6 @@ import {
   LIMIT,
 } from './game/economy.js';
 import { villageUI } from './game/ui.js';
-import { comboNotice } from './game/combo-ui.js';
 import { COMBO_RANGE } from './game/combos.js';
 import { placementLayer } from './game/placement.js';
 
@@ -433,7 +432,7 @@ function showPreview() {
 // Fit the true plot boundary, partner roofs and pins in the part of the
 // screen left by the inspector. Short landscape screens dock it to the side.
 function frameRange() {
-  const { id, kind, plot, combo, group } = preview;
+  const { id, kind, plot, group } = preview;
   preview.camera ??= { view: currentView, point: [target.x, target.z, orthoSize] };
   currentView = null;
   const reach = COMBO_RANGE + catalog[kind].size * Math.SQRT1_2;
@@ -447,13 +446,8 @@ function frameRange() {
     top = Math.min(top, v - roofHeight(town.templates[site.kind].root) * Math.cos(pitch));
     bottom = Math.max(bottom, v + size * scaleY);
   }
-  include(group ? state.sites[id] : preview);
-  for (const other of (group || combo).partners) include(state.sites[other]);
-  if (!group) {
-    for (const provider of combo.providers) include(state.sites[provider.id]);
-    for (const other of combo.candidates) include(state.sites[other]);
-    for (const other of [...combo.lost, ...combo.gained]) if (other !== id) include(state.sites[other]);
-  }
+  include(state.sites[id]);
+  for (const other of group.partners) include(state.sites[other]);
 
   const panel = ui.rangeBounds();
   const side = panel.left > innerWidth / 2;
@@ -497,15 +491,16 @@ function start(id, direct = false, suggested = null) {
   if (!location) return ui.notify('No free plot for this building');
   preview = { id, kind, plot: [...location], direct, home };
   showPreview();
-  // Preserve the drag anchor and only zoom out to show range on request.
-  const reach = 4.35;
+  // Preserve the drag anchor when moving a building directly.
+  const reach = kind === 'vault' ? 4.35 : COMBO_RANGE + catalog[kind].size * Math.SQRT1_2 + 0.5;
+  const fit = Math.max(reach / camera.aspect, reach * Math.sin(pitch) + 1.5);
   if (
     !direct &&
-    (!onscreen(location) || orthoSize > 16 || orthoSize < 5.1 || orthoSize * camera.aspect < reach)
+    (!onscreen(location) || orthoSize > 16 || orthoSize < fit)
   ) {
     preview.camera = { view: currentView, point: [target.x, target.z, orthoSize] };
     currentView = null;
-    frame(location[0] + 0.5, location[1] + 0.5, Math.max(6.5, reach / camera.aspect));
+    frame(location[0] + 0.5, location[1] + 0.5, Math.max(6.5, fit));
   }
 }
 // Forget the drag anchor as well as its ghost. A storage event, Escape, or a
@@ -553,7 +548,7 @@ function confirm() {
   const site = state.sites[placed];
   land(placed);
   if (from) {
-    ui.moveNotice(combo, () => {
+    ui.moveNotice(id, combo, () => {
       if (!business.purchase('place', id, from)) return ui.notify('The original plot is unavailable');
       land(id);
     });
@@ -561,21 +556,13 @@ function confirm() {
     if (home) visit('town');
     if (businesses(state).length === 1 && site.kind === 'press')
       ui.notify('When the coin appears, tap the stand to collect.', null, 5500);
-    else if (combo && (combo.luck || combo.construction || combo.changes.length)) ui.moveNotice(combo, null, placed);
-    else if (Object.keys(site.perks).length) ui.discovery(placed);
-    else ui.notify(comboNotice(combo) || `${site.name} is open!`);
+    else ui.buildNotice(placed, combo);
   }
   ui.checkSave();
 }
 const ui = villageUI(business, sheet, {
   start,
   inspect,
-  range() {
-    if (!preview?.combo || preview.inspect || preview.direct) return;
-    preview.showRange = !preview.showRange;
-    showPreview();
-    if (preview.showRange) frameRange();
-  },
   cancel,
   confirm,
   stop,
@@ -829,8 +816,7 @@ window.addEventListener('keydown', (e) => {
     if (direction) {
       e.preventDefault();
       pointTo(preview.plot[0] + direction[0], preview.plot[1] + direction[1]);
-      if (preview.showRange && preview.combo) frameRange();
-      else if (!onscreen(preview.plot)) {
+      if (!onscreen(preview.plot)) {
         preview.camera ??= { view: currentView, point: [target.x, target.z, orthoSize] };
         currentView = null;
         frame(...preview.plot, orthoSize);
@@ -867,7 +853,7 @@ function resize() {
   fitBuffer(width, height);
   camera.aspect = width / height;
 
-  if (preview?.inspect || (preview?.showRange && preview.combo && !gesture)) return frameRange();
+  if (preview?.inspect) return frameRange();
   if (currentView) return focusView(currentView);
   orthoSize = Math.min(orthoSize, maxOrthoSizeForAspect());
   updateProjection();

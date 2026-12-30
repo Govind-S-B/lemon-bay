@@ -5,7 +5,7 @@ import { TAU, smooth, mix } from '../scenery/core.js';
 import { people, person } from './objects/person.js';
 
 import { locals, neighbours } from './actors/neighbours.js';
-import { guests, passengers, visitor } from './visitors.js';
+import { guests, passengers, reed, visitor } from './visitors.js';
 import { dayCoach } from './objects/coach.js';
 import { GONE, visitAge } from './rush.js';
 import { coachRoad } from '../scenery/road.js';
@@ -274,14 +274,18 @@ export function residents(parent, light, road) {
   const door = new Set();
   const crew = [],
     actors = [];
-  function add(id, profile) {
+  function makeFigure(id, profile) {
     const figure = person(parent, profile?.id || id, light.material, profile);
     // Only the seven original skeletons have a baked vertex study. A
     // neighbour's hairstyle and garment change both the index and its order.
     if (profile) figure.root.children.find((c) => c.isSkinnedMesh).geometry.userData.skySlot = 16;
     figure.root.visible = false;
+    return figure;
+  }
+  function add(id, profile) {
     cast[id] = {
-      ...figure,
+      key: id,
+      ...makeFigure(id, profile),
       delay: 0,
       glance: 0,
       freeIn: 0,
@@ -295,7 +299,26 @@ export function residents(parent, light, road) {
   }
   for (const id in people) add(id);
   animateRigs(crew);
-  let previous, last, sleeping, coach;
+  let previous, last, sleeping, coach, arrival, firstVisit;
+  function seat(slot, profile) {
+    const id = guests[slot];
+    const actor = cast[id];
+    if (actor) {
+      // Replace only this seat's figure. The skin material and shadow
+      // plane are shared by the town, but the rig and shadow shader are private.
+      actor.root.removeFromParent();
+      const mesh = actor.root.children.find(child => child.isSkinnedMesh);
+      mesh.geometry.dispose();
+      mesh.skeleton.dispose();
+      actor.footfall.material.dispose();
+      Object.assign(actor, makeFigure(id, profile));
+      actor.glance = actor.freeIn = 0;
+      actor.hello = -Infinity;
+      actor.tour = null;
+    } else add(id, profile);
+    cast[id].slot = slot;
+    cast[id].footfall = cast[id].root.getObjectByName('Footfall');
+  }
   // A greeting needs short frame steps.
   // After that only the linear recovery of a route delay remains.
   function sleep() {
@@ -320,12 +343,12 @@ export function residents(parent, light, road) {
       if (!coach) {
         road ??= coachRoad(settings.trail);
         coach = dayCoach(parent, light, road);
-        guests.forEach((id, i) => {
-          add(id, passengers[i]);
-          const actor = cast[id];
-          actor.slot = i;
-          actor.footfall = actor.root.getObjectByName('Footfall');
-        });
+      }
+      if (arrival !== state.rush.at || firstVisit !== state.rush.first) {
+        passengers(state.rush).forEach((profile, slot) => seat(slot, profile));
+        if (!cast.reed) seat(3, reed);
+        arrival = state.rush.at;
+        firstVisit = state.rush.first;
       }
       coach.root.visible = true;
       const { bay, shop } = state.rush;

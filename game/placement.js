@@ -79,7 +79,7 @@ export function placementLayer(group) {
     inspecting.value = !!preview?.inspect;
     field.visible = !!preview;
     tile.visible = !!preview && !inspecting.value;
-    reach.value = !error && preview?.kind !== 'vault' && (preview?.showRange || inspecting.value) ? COMBO_RANGE : 0;
+    reach.value = preview && !error && preview.kind !== 'vault' ? COMBO_RANGE : 0;
     if (!preview) return;
     radius.value = catalog[preview.kind].size / 2;
     plotCenter.value.set(...preview.plot);

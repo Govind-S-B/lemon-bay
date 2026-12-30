@@ -470,7 +470,7 @@ export function buildTown(palette, renderer, road) {
         selected = name;
       }
     }
-    for (const { root } of crew) if (root.visible) consider(root, root.name.toLowerCase());
+    for (const { root, key } of crew) if (root.visible) consider(root, key);
     // Workers use shop-local coordinates, including the raised mill floor.
     for (const [id, { employee }] of buildings) {
       if (employee) consider(employee.focus(), 'crew/' + id);

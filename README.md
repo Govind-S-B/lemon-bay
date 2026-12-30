@@ -16,9 +16,11 @@ Place the free Lemonade Stand. Each sale earns $1. After 15 seconds the stand ho
 | Factory | $56,000 | $28,000 every 26 s | $112,000 | $98,000 |
 | Corporate Tower | $365,000 | $220,000 every 40 s | $660,000 | $620,000 |
 
-**Next 3** shows the next three rolls for that design. A dash means no perk. Stacked icons mean several perks. A paid purchase advances the sequence. Moving, cancelling and reloading keep it intact.
+**Next 3** previews perks for the next three buildings of that design. Stacked icons mean several perks. A dash means no visible perk. Any paid build can still reveal a Legendary when you confirm. A paid purchase advances the sequence. Moving, cancelling and reloading keep it intact.
 
-Drag a building to preview income and see which neighbours gain or lose a benefit. **Show range** outlines its reach. Confirm with **Place** or cancel with **Escape**. Pan on open grass, pinch or scroll to zoom, and tap a person to follow them. Press **1** for the [map](http://127.0.0.1:4175/#map), **H** for the village and **I** to toggle the interface.
+Drag a shop to see its golden range ring, projected village income and changes to nearby shops. A sparkle beside a new shop's income means Lucky Lemon is in range. New builds preview income at 1× before any Legendary bonus. Moving an existing shop preserves its actual multiplier. Tap a perk in building details to inspect its partners.
+
+Confirm a purchase with **Build** or a move with **Place**. Only moves offer **Undo**. Press **Escape** to cancel placement. Pan on open grass, pinch or scroll to zoom, and tap a person to follow them. Press **1** for the [map](http://127.0.0.1:4175/#map), **H** for the village and **I** to toggle the interface.
 
 ## Progression and perks
 

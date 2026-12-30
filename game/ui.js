@@ -1,6 +1,6 @@
-import { moneyParts, compactCash, escape, oddsText } from './format.js';
+import { moneyParts, compactCash, escape } from './format.js';
 import { catalog, ids, buildingPerks, siteProduction, saleStats, timeToSale, tillFull, totals, projectedIncome, placementQuote, vaultInfo } from './economy.js';
-import { impactFacts, placementLabels, rowHint, comboHint, comboPins, inspectionMarkup } from './combo-ui.js';
+import { impactFacts, placementLabels, rowHint, comboPins, inspectionMarkup } from './combo-ui.js';
 import { icon } from './art.js';
 import { rushPins, clockText } from './rush-ui.js';
 import { abandonRush, offer as rushOffer } from './rush.js';
@@ -108,10 +108,14 @@ export function villageUI(company, sheet, actions) {
     toast.animate({ opacity: [0, 1], transform: ['translate(-50%, 5px)', 'translate(-50%, 0)'] }, 170);
     noticeTimer = setTimeout(hideToast, duration);
   }
-  function moveNotice(link, reverse, built) {
-    notify('', reverse, 5500);
-    const siteFor = id => state.sites[id] ?? state.sites[built];
+  function moveNotice(siteId, link, reverse) {
+    const site = state.sites[siteId];
+    const title = reverse ? 'Moved ' + site.name : site.name + ' is open!';
+    notify(title, reverse, 5500);
     if (!link || (!link.siteDeltas.size && !link.changes.length)) return;
+    const built = link.newBuild ? siteId : null;
+    if (built) link = { ...link, ...projectedIncome(state, site.kind, link, site) };
+    const siteFor = id => state.sites[id] ?? site;
     toast.classList.add('move-summary');
     const effects = new Map();
     for (const [id, delta] of link.siteDeltas) effects.set(id, { delta, perks: [] });
@@ -139,7 +143,6 @@ export function villageUI(company, sheet, actions) {
       const site = siteFor(id), old = link.before.get(id), next = link.after.get(id);
       const lines = [];
       if (!old) {
-        if (link.luck) lines.push(`<small>Legendary odds <b>${oddsText(link.baseOffer.chance)} → ${oddsText(link.offer.chance)}</b></small>`);
         if (link.construction) lines.push(`<small>Build cost <b>${compactCash(link.baseOffer.price)} → ${compactCash(link.offer.price)}</b></small>`);
         if (next.speed === 1 && !next.sale && !next.sponsorTypes) {
           const stats = saleStats(state, built);
@@ -177,13 +180,17 @@ export function villageUI(company, sheet, actions) {
     const summary = legendary ? 'Legendary ' + legendary + '×' : percentChange(link) || change || costs;
     const direction = link.rateDelta || Number(cheaper) - Number(pricier);
     toast.innerHTML = `<div class="move-actions">
-      <b class="${direction < 0 ? 'loss' : direction ? 'gain' : ''}">${escape(summary)}</b>
+      <div class="move-caption">${reverse ? `<strong>${escape(title)}</strong>` : ''}
+      <b class="${direction < 0 ? 'loss' : direction ? 'gain' : ''}">${reverse && change ? 'Village income ' : ''}${escape(summary)}</b></div>
       <button data-do="move-details" aria-expanded="false" aria-controls="move-effects">Show more</button>
       ${reverse ? '<button data-do="undo">Undo</button>' : '<button data-do="dismiss-notice" aria-label="Dismiss">×</button>'}</div>
       <div id="move-effects" hidden>${change ? `<div>Village <b>${change}</b></div>` : ''}<ul>${rows}</ul></div>`;
   }
-  function discovery(id) {
+  function buildNotice(id, link) {
     const site = state.sites[id];
+    if (link && (site.perks.legendary || link.luck || link.construction || link.changes.length))
+      return moveNotice(id, link);
+    if (!Object.keys(site.perks).length) return notify(`${site.name} is open!`);
     const sale = cash(saleStats(state, id).batch);
     notify(`${site.name} · ${sale} per sale`, null, 5500);
     toast.classList.add('discovery');
@@ -415,7 +422,8 @@ export function villageUI(company, sheet, actions) {
   function checkSave() {
     if (company.canSave()) return;
     const message = 'Progress is temporary in this browser';
-    if (toast.hidden || !toast.classList.contains('discovery')) return notify(message);
+    if (toast.hidden || !(toast.classList.contains('discovery') || toast.classList.contains('move-summary')))
+      return notify(message);
     const warning = create('span');
     warning.textContent = message;
     toast.append(warning);
@@ -555,12 +563,9 @@ export function villageUI(company, sheet, actions) {
     }
     close();
   });
-  const comboLabel = get('.combo-hint');
   const markerLayer = get('#combo-pins');
   const markers = comboPins(markerLayer, state);
   const inspector = get('#combo-inspection');
-  const range = get('[data-do="range"]');
-  const showMarkers = (preview) => preview?.inspect || preview?.showRange;
   const rowTag = get('#row-hint');
   const changes = get('#income-changes');
   const labels = new Map();
@@ -571,7 +576,7 @@ export function villageUI(company, sheet, actions) {
     }
     const rates = link?.siteDeltas;
     const impacts = link ? placementLabels(state, preview) : new Map();
-    changes.hidden = !link || !!preview.showRange;
+    changes.hidden = !link;
     for (const [id, tag] of labels) {
       if (rates?.has(id) || impacts.has(id)) continue;
       tag.remove();
@@ -590,14 +595,17 @@ export function villageUI(company, sheet, actions) {
         changes.append(tag);
       }
       tag.className = delta < 0 ? 'loss' : delta ? 'gain' : 'neutral';
+      const lucky = link.newBuild && id === preview.id && !!link.luck;
       const value = delta ? signedRate(delta) : '';
       const text = [value, ...facts.map(fact => fact.text)].filter(Boolean);
       tag.lines = text.length;
       tag.half = Math.max(...text.map(line => line.length), 1) * 3.75 + 8;
-      const key = text.join('\n') + facts.map(fact => fact.tone).join();
+      if (lucky) tag.half += 9;
+      const key = text.join('\n') + facts.map(fact => fact.tone).join() + lucky;
       if (tag.contentKey === key) continue;
       tag.contentKey = key;
       tag.textContent = value;
+      if (lucky) tag.insertAdjacentHTML('beforeend', '<i role="img" aria-label="Lucky Lemon">' + icon('sparkle') + '</i>');
       for (const fact of facts) {
         const child = create('small');
         child.className = fact.tone;
@@ -611,12 +619,12 @@ export function villageUI(company, sheet, actions) {
     get('.identity').inert = !!preview;
     const valid = preview?.combo && !preview.inspect && !issue;
     updateDeltas(valid ? preview.combo : null, preview);
-    const rowText = !valid || preview.showRange ? '' : rowHint(preview);
+    const rowText = valid ? rowHint(preview) : '';
     rowTag.hidden = !rowText;
     write(rowTag, rowText);
     rowTag.classList.toggle('active', !!rowText && preview.combo.speed > 1);
     lastView = undefined;
-    if (showMarkers(preview)) markers.update(preview);
+    if (preview?.inspect) markers.update(preview);
     hud.classList.toggle('placing', !!preview);
     wallet.inert = !!preview;
     guide.hidden = !preview || !!preview.inspect || !!direct;
@@ -649,19 +657,11 @@ export function villageUI(company, sheet, actions) {
       write(confirm, price ? 'Build ' + compactCash(price) : 'Place free');
       confirm.dataset.price = String(price);
     } else delete confirm.dataset.price;
-    range.hidden = direct || !combo;
-    range.setAttribute('aria-pressed', String(!!preview.showRange));
-    write(range, preview.showRange ? 'Hide range' : 'Show range');
-    const message = combo && preview.showRange ? comboHint(kind, combo, true) : '';
-    comboLabel.hidden = !message;
-    comboLabel.classList.toggle('active', !!combo?.active || !!combo?.luck);
-    comboLabel.classList.toggle('losing', !!combo?.lost.length);
-    write(comboLabel, message);
     guide.classList.toggle('blocked', !!issue);
     const tip = guide.querySelector('.plot-tip');
     tip.hidden = !issue;
     write(tip, issue || '');
-    guide.querySelector('.instructions').hidden = !issue && range.hidden;
+    guide.querySelector('.instructions').hidden = !issue;
     confirm.disabled = !!issue;
   }
   cancel.setAttribute('aria-label', 'Cancel placement');
@@ -725,7 +725,7 @@ export function villageUI(company, sheet, actions) {
     if (hidden && !placing) view = null;
     if (!changed && view === lastView) return;
     lastView = view;
-    markerLayer.hidden = !showMarkers(placing);
+    markerLayer.hidden = !placing?.inspect;
     if (!markerLayer.hidden) markers.position(project, zoom);
     const w = innerWidth,
       h = innerHeight,
@@ -826,12 +826,12 @@ export function villageUI(company, sheet, actions) {
     tapBuilding,
     notify,
     moveNotice,
-    discovery,
+    buildNotice,
     otherWindow,
     checkSave,
     sync,
     placement,
-    rangeBounds: () => (inspector.hidden ? guide : inspector).getBoundingClientRect(),
+    rangeBounds: () => inspector.getBoundingClientRect(),
     panState,
     quiet,
     fillPortraits(draw) {

@@ -6,7 +6,7 @@ import { ids } from './economy.js';
 export const faces = ['press', 'mine', 'drill', 'works'];
 // Link the roster, the shop panel and the figure on the plot by the
 // permanent establishment id. Moving a shop never reassigns its worker.
-const names = [
+export const names = [
   'Pip',
   'Flint',
   'Viola',

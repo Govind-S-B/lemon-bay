@@ -53,8 +53,7 @@ export function interfaceMarkup() {
   <div id="combo-pins"></div>
   <section id="combo-inspection" aria-label="Perk details" hidden></section>
   <div id="placement" hidden>
-    <div class="instructions" role="status"><span class="combo-hint" hidden></span>
-      <span class="plot-tip"></span><button data-do="range" aria-pressed="false" hidden>Show range</button></div>
+    <div class="instructions" role="status" hidden><span class="plot-tip"></span></div>
     <div class="drop-actions">${button('cancel', '', 'ivory', icon('x'))}
       <div><b></b><span class="hint"></span></div> ${button('confirm', '', 'green', '')}
     </div>
@@ -70,11 +69,9 @@ function earnings({ batch, period }) {
 
 function forecast(state, kind, rules) {
   const rolls = upcoming(state, kind, rules);
-  const slots = rolls.map(({ owned, lucky }, i) => {
+  const slots = rolls.map(({ owned }, i) => {
     const keys = Object.keys(owned);
-    const bonus = owned.legendary;
-    const text = keys.map((k) => perks[k].name + (k === 'legendary' ? ' ' + bonus + '×' : '')).join(' + ') || 'Ordinary';
-    const detail = text + (lucky ? ' · Legendary ' + lucky + '× near Lucky Lemon' : '');
+    const detail = keys.map((key) => perks[key].name).join(' + ') || 'No previewed perks';
     const icons = keys.map((key) => badge(perks[key])).join('');
     return `<span class="roll ${keys.length ? 'reward' : 'plain'}" role="img" aria-label="${i + 1}. ${detail}">${icons}</span>`;
   });

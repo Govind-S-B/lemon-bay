@@ -1,5 +1,5 @@
 import { icon } from './art.js';
-import { escape, compactCash, oddsText, rateText } from './format.js';
+import { escape, compactCash, rateText } from './format.js';
 import {
   catalog,
   buildingPerks,
@@ -10,8 +10,6 @@ import {
   siteProduction,
   saleAmount,
   saleStats,
-  quote,
-  placementQuote,
 } from './economy.js';
 import { COMBO_RANGE } from './combos.js';
 import { perks } from './perks.js';
@@ -32,16 +30,17 @@ const metrics = {
   speed: 'speed',
   sale: 'per sale',
   upgrade: 'upgrade cost',
-  luck: 'legendary odds',
   multiplier: 'sales & capacity',
   sponsorship: 'per sale',
 };
 const sponsorStep = 1 + corporateSponsorship.percent / 100;
 function amount({ effect, percent, factor }, types = 0) {
+  if (effect === 'luck') return 'Higher';
   if (effect === 'sponsorship') return Number((sponsorStep ** types).toFixed(2)) + '×';
   return factor ? factor + '×' : (effect === 'upgrade' ? '−' : '+') + percent + '%';
 }
-const effectText = (recipe, types) => amount(recipe, types) + ' ' + metrics[recipe.effect];
+const luckDescription = 'New buildings placed nearby are more likely to be Legendary.';
+const effectText = (recipe, types) => recipe.source ? luckDescription : amount(recipe, types) + ' ' + metrics[recipe.effect];
 export function badge(recipe) {
   const style = recipe.duration
     ? 'timed'
@@ -74,7 +73,7 @@ function coverage(group) {
 }
 function caption(state, id, group) {
   const { recipe, owned, active, partners, providers, serves } = group;
-  if (recipe.source) return 'Applies to new paid builds within ' + range;
+  if (recipe.source) return luckDescription;
   if (recipe === corporateSponsorship) {
     if (!owned) return 'From ' + names(state, partners) + ' · ' + coverage(group);
     const missing = group.missing.map((k) => catalog[k].title);
@@ -168,13 +167,7 @@ export function placementLabels(state, preview) {
       else add(key, from === to ? 'Same sale price' : 'Per sale ' + from + ' → ' + to, tone);
     }
   }
-  const owned = state.sites[id]?.perks ?? link.rolled ?? {};
-  if (!link.newBuild && tags.has(id)) return tags;
-  if (owned.legendary) add(id, 'Legendary ' + owned.legendary + '×');
-  if (owned.rushHour) add(id, 'Rush Hour ' + owned.rushHour.factor + '×');
-  if (owned.luckyLemon) add(id, '+' + perks.luckyLemon.percent + '% Legendary odds nearby');
-  if (link.luck && link.offer)
-    add(id, 'Legendary ' + oddsText(link.baseOffer.chance) + ' → ' + oddsText(link.offer.chance), 'gain');
+  if (!link.newBuild) return tags;
   if (link.construction && link.offer && link.baseOffer.price !== link.offer.price)
     add(id, 'Build ' + compactCash(link.baseOffer.price) + ' → ' + compactCash(link.offer.price), 'gain');
   return tags;
@@ -184,17 +177,9 @@ export function placementLabels(state, preview) {
 // as production, even when a full till masks the income change.
 export function rowHint(preview) {
   if (preview.kind !== 'press' || !preview.combo || preview.inspect) return '';
-  const link = preview.combo;
-  const row = link.groups.find((g) => g.recipe === perks.lemonadeRow);
-  if (row?.active) return `Lemonade Row · ${row.recipe.percent}% faster`;
-  if (row?.owned || row?.partners.length)
-    return `Lemonade Row · ${row.partners.length + 1} of 3 stands`;
-  if (link.changes.some((c) => c.recipe === perks.lemonadeRow && c.lost.includes(preview.id)))
-    return 'Lemonade Row lost';
-  // Three ordinary stands can be in range without any of them owning the perk.
-  if (row && (row.near.length >= 2 || row.near.some((id) =>
-    link.after.get(id).groups.some((g) => g.recipe === perks.lemonadeRow && g.near.length >= 2))))
-    return 'One stand needs Lemonade Row';
+  const change = preview.combo.changes.find((c) => c.recipe === perks.lemonadeRow);
+  if (change?.gained.includes(preview.id)) return `Lemonade Row · ${change.recipe.percent}% faster`;
+  if (change?.lost.includes(preview.id)) return 'Lemonade Row lost';
   return '';
 }
 
@@ -235,8 +220,7 @@ function inspectionFacts(state, id, group) {
   const kind = state.sites[id].kind;
   const row = (key, value) => `<div class="inspect-fact"><span>${key}</span><b>${value}</b></div>`;
   const rule = (text) => `<p>${text}</p>`;
-  if (recipe.source)
-    return row('Example', 'Next ' + catalog[recipe.source].title) + rule('Applies to all paid builds in range.');
+  if (recipe.source) return rule(luckDescription);
   if (recipe === corporateSponsorship) {
     if (!owned)
       return row('From', names(state, partners)) + row('Shop types', coverage(group)) +
@@ -282,16 +266,11 @@ export function inspectionMarkup(state, preview) {
     )
     .join('');
   const { recipe } = group;
-  let detail = result(state, id, group);
-  if (recipe.source) {
-    const base = quote(state, recipe.source);
-    const nearby = placementQuote(state, recipe.source, 1, { luck: recipe.percent });
-    detail = oddsText(base.chance) + ' → ' + oddsText(nearby.chance);
-  }
+  const effect = recipe.source ? '' : `<div class="inspect-effect"><b>${effectText(recipe, group.sponsorTypes)}</b><strong>${result(state, id, group)}</strong></div>`;
   return `<div class="inspect-title"><b>${escape(state.sites[id].name)}</b><span>${range}</span>
     <button class="tool" data-do="cancel" aria-label="Close inspection">${icon('x')}</button></div>
     <div class="inspect-choices">${choices}</div>
-    <div role="status"><div class="inspect-effect"><b>${effectText(recipe, group.sponsorTypes)}</b><strong>${detail}</strong></div>
+    <div role="status">${effect}
     ${inspectionFacts(state, id, group)}</div>`;
 }
 
@@ -302,7 +281,7 @@ export function holdingCombo(state, id) {
         .map(
           ({ recipe, active, sponsorTypes, outgoingOnly }) =>
             recipe.name +
-            (active ? ' ' + amount(recipe, sponsorTypes) + (outgoingOnly ? ' nearby' : '') : ' (inactive)'),
+            (recipe.source ? '' : active ? ' ' + amount(recipe, sponsorTypes) + (outgoingOnly ? ' nearby' : '') : ' (inactive)'),
         )
         .join(' · ')}</strong>`
     : '';
@@ -330,7 +309,7 @@ export function comboLoss(state, id) {
     if (recipe.source)
       warn(
         recipe,
-        `Only this stand gives new paid builds ${effectText(recipe)}. Existing shops keep their multipliers.`,
+        'New buildings nearby will lose their extra chance of becoming Legendary. Existing shops keep their multipliers.',
       );
   }
   const preview = comboPreview(state, id);
@@ -383,28 +362,6 @@ function impact(link, includeSingle = false) {
   return effects;
 }
 
-export function comboHint(kind, link, separateIncome = false) {
-  const effects = [separateIncome ? '' : villageChange(link), ...impact(link)];
-  if (link.rolled?.legendary) effects.push('Legendary ' + link.rolled.legendary + '×');
-  if (link.construction) effects.push('−' + link.construction + '% build & upgrades');
-  for (const group of link.groups) {
-    const { recipe, active, outgoingOnly } = group;
-    if (recipe === corporateSponsorship) {
-      effects.push(`Sponsorship ${amount(recipe, group.sponsorTypes)} · ${coverage(group)}`);
-      if (group.owned && group.missing.length === 1) effects.push('Missing ' + catalog[group.missing[0]].title);
-    } else if (active && !(recipe === industrialSupply && link.construction)) {
-      effects.push(
-        recipe.source ? recipe.name : recipe.name + ' ' + amount(recipe) + (outgoingOnly ? ' nearby' : ''),
-      );
-    } else if (!active && group.owned && !link.lost.length) {
-      effects.push(recipe.name + ' · ' + requirement(kind, group));
-    }
-  }
-  for (const recipe of link.possible) effects.push('Possible ' + recipe.name);
-  for (const { recipe } of link.providers) effects.push(recipe.name + ' nearby');
-  return effects.filter(Boolean).join(' · ');
-}
-
 export function comboNotice(link) {
   if (!link) return '';
   const notices = [];
@@ -422,57 +379,19 @@ export function comboNotice(link) {
   return notices.join(' · ');
 }
 
-// Range and inspection markers leave all gestures to the map.
+// Only the selected perk and its partners appear during inspection.
 export function comboPins(container, state) {
   const pins = new Map();
   return {
-    update(preview) {
-      const link = preview.combo;
-      const next = new Map();
-      function mark(id, marker, groups = []) {
-        next.set(id, { marker, groups });
-      }
-      function highlight(id, group, first = false) {
-        const pin = next.get(id);
-        const list = pin?.marker === 'active' ? pin.groups : [];
-        if (!list.some((g) => g.recipe === group.recipe)) {
-          if (first) list.unshift(group);
-          else list.push(group);
-        }
-        mark(id, 'active', list);
-      }
-      if (preview.inspect) {
-        const { group, id } = preview;
-        mark(id, 'inspected', [group]);
-        for (const partner of group.partners) mark(partner, group.active ? 'active' : 'near', [group]);
-      } else if (link) {
-        for (const g of link.groups) {
-          for (const id of g.partners) {
-            if (g.active) highlight(id, g);
-            else if (!next.has(id)) mark(id, 'near', [g]);
-          }
-        }
-        // A new type can lift a Tower's offer to shops beyond the ghost's
-        // own range. Show those recipients as well as direct partners.
-        for (const { recipe, gained } of link.changes) {
-          for (const id of gained) {
-            if (id !== preview.id)
-              highlight(
-                id,
-                link.after.get(id).groups.find((g) => g.recipe === recipe),
-              );
-          }
-        }
-        for (const id of link.candidates) if (next.get(id)?.marker !== 'active') mark(id, 'possible');
-        for (const { id, recipe } of link.providers) highlight(id, { recipe }, true);
-        for (const id of link.lost) if (id !== preview.id) mark(id, 'losing');
-      }
+    update({ id: selected, group }) {
+      const next = new Map([[selected, 'inspected']]);
+      for (const id of group.partners) next.set(id, group.active ? 'active' : 'near');
       for (const [id, pin] of pins) {
         if (next.has(id)) continue;
         pin.remove();
         pins.delete(id);
       }
-      for (const [id, { marker, groups }] of next) {
+      for (const [id, marker] of next) {
         let pin = pins.get(id);
         if (!pin) {
           pin = document.createElement('button');
@@ -482,25 +401,10 @@ export function comboPins(container, state) {
           container.append(pin);
         }
         pin.className = marker;
-        const label =
-          marker === 'possible'
-            ? 'Possible perk partner'
-            : `Inspect ${state.sites[id].name} · ${groups
-                .map(
-                  ({ recipe, sponsorTypes, outgoingOnly }) =>
-                    recipe.name + ' ' + effectText(recipe, sponsorTypes) + (outgoingOnly ? ' nearby' : ''),
-                )
-                .join(' · ')}`;
-        pin.setAttribute('aria-label', label);
-        const visible = groups.slice(0, 3);
-        const markup =
-          marker === 'possible'
-            ? '?'
-            : marker === 'near'
-              ? '2/3'
-              : marker === 'losing'
-                ? 'At risk'
-                : visible.map(({ recipe }) => badge(recipe)).join('');
+        const { recipe, sponsorTypes, outgoingOnly } = group;
+        const effect = effectText(recipe, sponsorTypes) + (outgoingOnly ? ' nearby' : '');
+        pin.setAttribute('aria-label', `Inspect ${state.sites[id].name} · ${recipe.name} ${effect}`);
+        const markup = marker === 'near' ? '2/3' : badge(recipe);
         if (pin.innerHTML !== markup) pin.innerHTML = markup;
       }
     },

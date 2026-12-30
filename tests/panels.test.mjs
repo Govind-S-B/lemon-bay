@@ -13,6 +13,7 @@ test('the HUD has no settings gear, icon switch or developer controls', () => {
   const hud = interfaceMarkup();
   assert.match(hud, /id="rate"/);
   assert.doesNotMatch(hud, /rate-change/);
+  assert.doesNotMatch(hud, /data-do="range"|Show range|Hide range|combo-hint/i);
   assert.doesNotMatch(hud, /settings|perk-icons|role="switch"/i);
   assert.doesNotMatch(hud, /scientific notation|data-do="saves"|replay|leaderboard/i);
 });

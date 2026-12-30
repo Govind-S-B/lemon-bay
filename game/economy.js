@@ -121,29 +121,28 @@ export function buildingPerks(state, id) {
   return rows;
 }
 
-function paidRoll(kind, ordinal, seed, boost) {
-  return rollPerks(kind, legendaryChance(kind, ordinal, boost), rollStream(seed, kind, ordinal));
+// Consume the usual Legendary draw so all later perk draws stay aligned.
+// Only the purchase uses the real threshold and reveals the multiplier.
+function strategicRoll(kind, ordinal, seed) {
+  return rollPerks(kind, 0, rollStream(seed, kind, ordinal));
 }
 
-export function upcoming(state, kind, { rollSeed, boost = 1 } = {}) {
+export function upcoming(state, kind, { rollSeed } = {}) {
   const free = !quote(state, kind).price;
   let ordinal = state.purchases[kind] || 0;
   return Array.from({ length: 3 }, (_, index) => {
     if (free && !index) return { owned: starterPerks(kind) };
-    const owned = paidRoll(kind, ordinal, rollSeed, boost);
-    const lucky = paidRoll(kind, ordinal, rollSeed, boost * (1 + perks.luckyLemon.percent / 100));
-    ordinal++;
-    return { owned, lucky: lucky.legendary !== owned.legendary ? lucky.legendary : undefined };
+    return { owned: strategicRoll(kind, ordinal++, rollSeed) };
   });
 }
 
 // Compute both rates before display rounding, including neighbours affected
 // indirectly when a Tower gains or loses a trade. Reuse the layout while idle.
-export function projectedIncome(state, id, link) {
+export function projectedIncome(state, id, link, builtSite) {
   const siteDeltas = new Map();
   let before = 0n,
     after = 0n;
-  for (const [key, old] of combos(state)) {
+  for (const [key, old] of link.before) {
     const site = state.sites[key];
     if (tillFull(site)) continue;
     const next = link.after.get(key);
@@ -157,7 +156,8 @@ export function projectedIncome(state, id, link) {
     if (updated !== units) siteDeltas.set(key, displayRate(updated - units));
   }
   if (link.newBuild && link.after.has(id)) {
-    const added = rateUnits({ kind: id, level: 1, perks: link.rolled }, link);
+    // The receipt knows the purchased site. A ghost always earns at 1×.
+    const added = rateUnits(builtSite ?? { kind: id, level: 1 }, link);
     after += added;
     siteDeltas.set(id, displayRate(added));
   }
@@ -175,8 +175,7 @@ export function comboPreview(state, id, plot, { rollSeed, boost = 1 } = {}) {
   if (kind === 'vault') return null;
   let rolled;
   if (rollSeed && plot && !state.sites[id] && quote(state, kind).price) {
-    const { luck } = placementBonuses(state.sites, catalog, kind, plot);
-    rolled = paidRoll(kind, state.purchases[kind] || 0, rollSeed, boost * (1 + luck / 100));
+    rolled = strategicRoll(kind, state.purchases[kind] || 0, rollSeed);
   }
   const link = previewLinks(state.sites, catalog, combos(state), id, plot, rolled);
   link.rolled = rolled;

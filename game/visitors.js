@@ -1,18 +1,41 @@
 import { mix, smooth, TAU } from '../scenery/core.js';
 import { PARK, DEPART } from './rush.js';
 import { ramp, turn } from './actors/steps.js';
-import { appearance } from './actors/appearance.js';
+import { names } from './art.js';
+import { rollStream } from './perks.js';
+import { appearance, looks } from './actors/appearance.js';
 import { neighbours } from './actors/neighbours.js';
 
-// Three day trippers and their driver. Reuse the local tailoring and
-// gait library, with a separate set of faces and travelling clothes.
+// Stable camera keys for the three seats and the driver.
 export const guests = ['iris', 'sol', 'puck', 'reed'];
-export const passengers = [
-  { ...neighbours[3], ...appearance(12), name: 'Iris', coat: 0x4753ac, scarf: 0xffbe35 },
-  { ...neighbours[4], ...appearance(1), name: 'Sol', coat: 0x9a4134, scarf: 0x38b5bc },
-  { ...neighbours[5], ...appearance(15), name: 'Puck', coat: 0x279491, scarf: 0xff9b32, scale: 0.893 },
-  { ...neighbours[2], ...appearance(9), name: 'Reed', coat: 0x25706a, scarf: 0xff9142, scale: 0.983 },
+const driver = 9;
+export const reed = { ...neighbours[2], ...appearance(driver), name: 'Reed', coat: 0x25706a, scarf: 0xff9142, scale: 0.983 };
+const colours = [
+  [0x4753ac, 0xffbe35], [0x9a4134, 0x38b5bc], [0x279491, 0xff9b32],
+  [0xb63d59, 0xffc541], [0xf7ab29, 0x285872], [0x754487, 0xf8c998],
 ];
+
+// Deal three looks per trip from a shuffled roster. The saved timetable
+// identifies the same group after a reload, replay seek or offline jump.
+export function passengers({ first, at, next }) {
+  const random = rollStream(first, 'visitors', 0);
+  const roster = Array.from({ length: looks }, (_, i) => i).filter(i => i !== driver);
+  for (let i = roster.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [roster[i], roster[j]] = [roster[j], roster[i]];
+  }
+  const trip = (at - first) / (next - at);
+  return [0, 1, 2].map(slot => {
+    const variant = roster[(trip * 3 + slot) % roster.length];
+    const [coat, scarf] = colours[(trip + slot * 2) % colours.length];
+    return {
+      ...neighbours[3 + slot], glasses: null, beard: null, brows: false, studs: false, freckles: false,
+      ...appearance(variant), variant, name: names[variant], coat, scarf,
+      ...(slot === 2 && { scale: 0.893 }),
+    };
+  });
+}
+
 const stepTime = 3.12;
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 

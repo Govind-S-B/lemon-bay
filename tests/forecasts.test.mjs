@@ -1,4 +1,6 @@
 import { test, assert } from './fixtures.mjs';
+import { panelMarkup } from '../game/panels.js';
+import { legendaryChance, rollPerks, rollStream } from '../game/perks.js';
 import { company } from '../game/company.js';
 import { memoryStorage } from '../game/storage.js';
 import {
@@ -35,7 +37,9 @@ test('the queue survives cancelled plots, switching UUIDs, demolition, reloading
   await c.saves.load(id);
   assert.deepEqual(queue(c), paid);
   const next = c.purchase('build', 'press', [0.5, 0.5]);
-  assert.deepEqual(c.state.sites[next].perks, paid[0].owned);
+  const { legendary, ...strategic } = c.state.sites[next].perks;
+  assert.deepEqual(strategic, paid[0].owned);
+  const purchased = structuredClone(c.state.sites[next].perks);
   c.purchase('demolish', next);
   assert.deepEqual(queue(c).slice(0, 2), paid.slice(1));
   assert.deepEqual(queue(c, 'pizza'), pizza);
@@ -43,11 +47,11 @@ test('the queue survives cancelled plots, switching UUIDs, demolition, reloading
   const copy = await open();
   assert.deepEqual(queue(copy), queue(c));
   const movie = await copy.saves.replay();
-  assert.deepEqual(movie.step(3).sites[next].perks, paid[0].owned);
+  assert.deepEqual(movie.step(3).sites[next].perks, purchased);
   assert.deepEqual(movie.seek(movie.duration), copy.state);
 });
 
-test('all designs match their three advertised rolls with and without Lucky Lemon, including taper boundaries', () => {
+test('all designs preview strategic rolls only and resolve Legendary on purchase across taper boundaries', () => {
   let improvements = 0;
   for (const kind of shops)
     for (const count of [0, 9, 19, 29, 39]) {
@@ -58,7 +62,11 @@ test('all designs match their three advertised rolls with and without Lucky Lemo
         act(state, 'build', 'press', [0.5, 0.5], rules);
         state.purchases[kind] = count;
         const rolls = upcoming(state, kind, rules);
-        for (const { owned, lucky } of rolls) {
+        for (const { owned } of rolls) {
+          const ordinal = state.purchases[kind];
+          const actualRoll = boost => rollPerks(kind, legendaryChance(kind, ordinal, boost),
+            rollStream(rules.rollSeed, kind, ordinal));
+          const base = actualRoll(rules.boost);
           for (const near of [false, true]) {
             const s = structuredClone(state);
             const plot =
@@ -67,10 +75,14 @@ test('all designs match their three advertised rolls with and without Lucky Lemo
                 : [near ? 6.5 : 18.5, 0.5];
             const preview = comboPreview(s, kind, plot, rules);
             const id = act(s, 'build', kind, plot, rules);
-            const expected = near && lucky ? { ...owned, legendary: lucky } : owned;
-            if (near && lucky) improvements++;
+            const expected = near ? actualRoll(rules.boost * 1.5) : base;
+            if (near && expected.legendary !== base.legendary) improvements++;
             assert.deepEqual(s.sites[id].perks, expected);
-            assert.deepEqual(preview.rolled, expected);
+            assert.equal(owned.legendary, undefined);
+            assert.deepEqual(preview.rolled, owned);
+            assert.equal(projectedIncome(s, kind, preview, s.sites[id]).rate, totals(s).rate);
+            delete s.sites[id].perks.legendary;
+            assert.deepEqual(s.sites[id].perks, owned);
             assert.equal(preview.rate, totals(s).rate);
           }
           state.purchases[kind]++;
@@ -107,4 +119,29 @@ test('projected village rate follows indirect effects, full tills and large bala
   assert.equal(typeof reverse.rate, 'bigint');
   act(s, 'place', pizza, [16, 0]);
   assert.equal(reverse.rate, totals(s).rate);
+});
+
+test('the shop and both income previews conceal a Legendary, including Lucky Lemon tier changes', () => {
+  for (const [rollSeed, far, near] of [['test-33', undefined, 10], ['test-170', 10, 25], ['test-2120', 100, 100]]) {
+    const rules = { rollSeed };
+    const state = newCompany(1);
+    state.coins = 1000n;
+    act(state, 'build', 'press', [0.5, 0.5], rules);
+    const shop = panelMarkup(state, 'shop', null, 1, false, rules);
+    assert.doesNotMatch(shop, /legendary|perk-multiplier|near Lucky Lemon/i);
+    for (const [plot, expected] of [[[14.5, 0.5], far], [[5.5, 0.5], near]]) {
+      const s = structuredClone(state);
+      const preview = comboPreview(s, 'press', plot, rules);
+      assert.equal(preview.rate, 2 / 3);
+      assert.equal(preview.siteDeltas.get('press'), 1 / 3);
+      const id = act(s, 'build', 'press', plot, rules);
+      assert.equal(s.sites[id].perks.legendary, expected);
+      const destination = [plot[0] === 5.5 ? 14.5 : 5.5, 0.5];
+      const move = comboPreview(s, id, destination, rules);
+      assert.equal(move.rate, (1 + (expected ?? 1)) / 3);
+      assert.equal(move.rateDelta, 0);
+      assert.ok(act(s, 'place', id, destination));
+      assert.equal(s.sites[id].perks.legendary, expected);
+    }
+  }
 });

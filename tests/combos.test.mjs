@@ -17,7 +17,7 @@ import {
   upgradeQuote,
 } from '../game/economy.js';
 import { panelMarkup } from '../game/panels.js';
-import { placementLabels, rowHint, comboHint, comboNotice, comboPins, inspectionMarkup } from '../game/combo-ui.js';
+import { placementLabels, rowHint, comboNotice, comboPins, inspectionMarkup } from '../game/combo-ui.js';
 import { perkDistrict, coachVillage } from './villages.mjs';
 
 function village() {
@@ -102,14 +102,14 @@ test('each trade earns its first sale on the correct millisecond, with unchanged
   }
 });
 
-test('map labels distinguish speed, payouts, discounts, purchase odds and attached perks', () => {
+test('map labels distinguish speed, payouts, discounts and build prices', () => {
   const district = perkDistrict();
   const labels = (id, plot, state = district) => {
     const combo = comboPreview(state, id, plot, { rollSeed: 'combos' });
     return placementLabels(state, { id, combo });
   };
   const text = (tags, id) => tags.get(id).map(item => item.text);
-  assert.deepEqual(text(labels('press', [-5.5, -6.5]), 'press'), ['Legendary 5% → 7.5%', 'Build $10 → $9']);
+  assert.deepEqual(text(labels('press', [-5.5, -6.5]), 'press'), ['Build $10 → $9']);
   assert.deepEqual(text(labels('news-7', [-15.5, -13.5]), 'news-7'), ['Upgrade discount 25% → 15%']);
   assert.deepEqual(text(labels('press-2', [-5.5, -7.5]), 'press-1'), ['2s → 3s']);
   assert.deepEqual(text(labels('coffee-5', [-6, -7]), 'pizza-4'), ['6.4s → 8s']);
@@ -117,16 +117,26 @@ test('map labels distinguish speed, payouts, discounts, purchase odds and attach
   assert.deepEqual(text(supply, 'factory-8'), ['Per sale $33,600 → $28,000', 'Upgrade discount 10% → 0%']);
   const edition = labels('news-7', [-2.5, -13.5]);
   assert.deepEqual(text(edition, 'tower-6'), ['Per sale $288,200 → $220,000', 'Upgrade discount 15% → 0%']);
-  const stacked = labels('coffee-4', [-8, -8], coachVillage(0, true));
-  assert.deepEqual(text(stacked, 'coffee-4'), ['Legendary 25×', 'Rush Hour 10×']);
 });
 
-test('three ordinary stands still need a Lemonade Row owner', () => {
+test('unchanged moves stay quiet with Lucky Lemon, Legendary and Rush Hour', () => {
+  const state = coachVillage(0, true);
+  assert.ok(state.sites['press-1'].perks.luckyLemon);
+  const { legendary, rushHour } = state.sites['coffee-4'].perks;
+  assert.ok(legendary && rushHour);
+  for (const [id, plot] of [['coffee-4', [-7, -8]], ['press-1', [-17.5, -0.5]]]) {
+    const combo = comboPreview(state, id, plot);
+    assert.equal(combo.changes.length, 0);
+    assert.equal(placementLabels(state, { id, combo }).size, 0);
+  }
+});
+
+test('moving ordinary stands together never prompts for a missing perk', () => {
   const s = village();
   for (const x of [-7.5, 0.5, 8.5]) act(s, 'build', 'press', [x, 0.5], { random: () => 0.99 });
   const id = 'press-3';
   const combo = comboPreview(s, id, [7.5, 0.5]);
-  assert.equal(rowHint({ id, combo, kind: 'press' }), 'One stand needs Lemonade Row');
+  assert.equal(rowHint({ id, combo, kind: 'press' }), '');
   assert.equal(combo.speed, 1);
 });
 
@@ -392,7 +402,7 @@ test('Lucky Lemon belongs to one stand and only affects a new paid shop inside f
   act(s, 'place', first, [14.5, 10.5]);
   assert.equal(odds(s, [0, -5]), 0.04);
   assert.equal(odds(s, [15, 5]), 0.06);
-  assert.match(panelMarkup(s, first, null, 1, true), /Lucky Lemon.*legendary odds/s);
+  assert.match(panelMarkup(s, first, null, 1, true), /Lucky Lemon.*lose their extra chance of becoming Legendary/s);
   assert.doesNotMatch(panelMarkup(s, other, null, 1, true), /Lucky Lemon/);
   const saved = restore(serialize(s), s.time);
   assert.deepEqual(saved, s);
@@ -420,7 +430,7 @@ test('saved starter perks cannot be duplicated or assigned to the wrong design',
   assert.deepEqual(loaded.sites[c].perks, { localSupply: true, industrialSupply: true });
 });
 
-test('the radius is opt-in during placement, visible on inspection and gone on exit', async () => {
+test('the range ring follows new and existing buildings automatically and remains visible in inspection', async () => {
   const hooks = mapThree();
   const T = await import('three');
   const { placementLayer } = await import('../game/placement.js');
@@ -433,10 +443,14 @@ test('the radius is opt-in during placement, visible on inspection and gone on e
   show(plot);
   assert.equal(field.visible, true);
   assert.equal(tile.visible, true);
-  assert.equal(reach.value, 0);
-  show({ ...plot, showRange: true });
   assert.equal(reach.value, 5);
-  show({ ...plot, showRange: true }, 'Blocked');
+  show({ ...plot, id: 'coffee-1', direct: true, plot: [4, 6] });
+  assert.equal(tile.visible, true);
+  assert.equal(reach.value, 5);
+  const { x, y } = field.material.uniforms.plotCenter.value;
+  assert.deepEqual([x, y], [4, 6]);
+  show(plot, 'Blocked');
+  assert.equal(tile.material.uniforms.blocked.value, true);
   assert.equal(reach.value, 0);
   show({ ...plot, inspect: true });
   assert.equal(inspecting.value, true);
@@ -445,7 +459,7 @@ test('the radius is opt-in during placement, visible on inspection and gone on e
   show(null);
   assert.equal(reach.value, 0);
   assert.equal(field.visible, false);
-  show({ kind: 'vault', plot: [2, 2], showRange: true });
+  show({ kind: 'vault', plot: [2, 2], inspect: true });
   assert.equal(reach.value, 0);
 });
 
@@ -455,7 +469,8 @@ test('inspection shows the right effect, target and live before-and-after values
     const combo = combos(state).get(id);
     return inspectionMarkup(state, { id, combo, group: combo.groups[index] });
   };
-  assert.match(inspect('press-1', 0), /5% → 7.5%/);
+  assert.match(inspect('press-1', 0), /New buildings placed nearby are more likely to be Legendary/);
+  assert.doesNotMatch(inspect('press-1', 0), /%/);
   assert.match(inspect('press-1', 1), /3s → 2s/);
   assert.match(inspect('market-9', 0), /\$3,600 → \$4,320/);
   assert.match(inspect('coffee-5', 1), /\$1,200 → \$1,080/);
@@ -467,7 +482,7 @@ test('inspection shows the right effect, target and live before-and-after values
   assert.match(panelMarkup(state, 'press-3', null, 1, true), /A &amp; &lt;B&gt;/);
 });
 
-test('range and inspection use one marker per roof and stack distinct benefits', (t) => {
+test('inspection marks only the selected perk and partners while drags show remote impacts', (t) => {
   const previous = globalThis.document;
   globalThis.document = {
     createElement: () => ({
@@ -489,15 +504,6 @@ test('range and inspection use one marker per roof and stack distinct benefits',
   const layer = { append: (pin) => pins.set(pin.dataset.id, pin) };
   const markers = comboPins(layer, s);
   const plot = [-3.5, 4.5];
-  const combo = comboPreview(s, 'press', plot);
-  assert.match(comboHint('press', combo), /Lemonade Row.*Lucky Lemon/);
-  markers.update({ id: 'press', combo });
-  assert.equal(pins.get(first).disabled, true);
-  assert.match(pins.get(first).innerHTML, /perk-luck.*perk-speed/);
-  // The release compiler renames private CSS variables in the stylesheet.
-  assert.doesNotMatch(pins.get(first).innerHTML, /style="--/);
-  assert.match(pins.get(first)['aria-label'], /Lucky Lemon.*Lemonade Row/);
-  assert.doesNotMatch(pins.get(first).innerHTML, /%/);
   build(s, 'press', ...plot);
   const row = combos(s).get(first).groups.find((g) => g.recipe.key === 'lemonadeRow');
   markers.update({ id: first, inspect: true, group: row });
@@ -518,12 +524,10 @@ test('range and inspection use one marker per roof and stack distinct benefits',
   assert.match(pins.get(tower).innerHTML, /perk-sponsorship/);
   assert.match(pins.get(remote)['aria-label'], /Corporate Sponsorship 1\.31×/);
   const inside = [9.5, 0.5];
-  pinsInDistrict.update({ id: factory, combo: comboPreview(district, factory, inside) });
-  assert.equal(pins.get(remote).className, 'active');
-  assert.match(pins.get(remote)['aria-label'], /Corporate Sponsorship 1\.72×/);
+  const move = comboPreview(district, factory, inside);
+  assert.ok(move.siteDeltas.get(remote) > 0);
   assert.ok(act(district, 'place', factory, inside));
-  pinsInDistrict.update({ id: factory, combo: comboPreview(district, factory, [15.5, 0.5]) });
-  assert.equal(pins.get(remote).innerHTML, 'At risk');
+  assert.ok(comboPreview(district, factory, [15.5, 0.5]).siteDeltas.get(remote) < 0);
 });
 
 test('moving the Factory into the 14×14 district completes both Towers and raises all fourteen payouts', () => {
@@ -560,7 +564,6 @@ test('moving the Factory into the 14×14 district completes both Towers and rais
   assert.equal(move.sponsorTypes, 6);
   assert.deepEqual(move.gained, ids);
   assert.deepEqual(move.lost, []);
-  assert.match(comboHint('factory', move), /Village \+\$17,825\.5\/s.*14 shops.*5\.05×/);
   assert.match(comboNotice(move), /Village \+\$17,825\.5\/s.*Stronger for 14 shops/);
   assert.equal(serialize(s), before);
   assert.equal(combos(s), old);
@@ -578,7 +581,7 @@ test('moving the Factory into the 14×14 district completes both Towers and rais
   const reverse = comboPreview(s, factory, [15.5, 4.5]);
   assert.equal(reverse.rateDelta, -move.rateDelta);
   assert.deepEqual(reverse.lost, ids);
-  assert.match(comboHint('factory', reverse), /Village −\$17,825\.5\/s.*14 shops/);
+  assert.match(comboNotice(reverse), /Village −\$17,825\.5\/s.*14 shops/);
   assert.ok(act(s, 'place', factory, [15.5, 4.5]));
   assert.equal(serialize(s), before);
 });
@@ -654,11 +657,11 @@ test('large placement gains use signed rates and ignore currently full shops', (
   const move = comboPreview(s, press, [9.5, 0.5]);
   assert.equal(typeof move.rateDelta, 'bigint');
   assert.ok(move.rateDelta > 0n);
-  assert.match(comboHint('press', move), /Village \+\$.*\/s/);
+  assert.match(comboNotice(move), /Village \+\$.*\/s/);
   assert.ok(act(s, 'place', press, [9.5, 0.5]));
   const reverse = comboPreview(s, press, [10.5, 0.5]);
   assert.equal(reverse.rateDelta, -move.rateDelta);
-  assert.match(comboHint('press', reverse), /Village −\$.*\/s/);
+  assert.match(comboNotice(reverse), /Village −\$.*\/s/);
   s.sites[tower].till = saleStats(s, tower).capacity;
   assert.equal(comboPreview(s, press, [10.5, 0.5]).rateDelta, 0);
 });
