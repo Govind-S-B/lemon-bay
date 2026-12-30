@@ -1,6 +1,8 @@
 # Lemon Bay
 
-Run `npm start` or `python3 serve.py` and open [the village](http://127.0.0.1:4175/). Glade is the only landscape. The game needs WebGL 2 and loads its code, models and fonts locally. Playing from source requires no package installation.
+[**Play Lemon Bay**](https://govind-s-b.github.io/lemon-bay/)
+
+Grow a village in the Glade, starting with one free lemonade stand. Arrange businesses to share perks, hire a crew and upgrade the Vault. The game runs in a WebGL 2 browser and saves each village on that device.
 
 ## Play
 
@@ -20,7 +22,7 @@ Place the free Lemonade Stand. Each sale earns $1. After 15 seconds the stand ho
 
 Drag a shop to see its golden range ring, projected village income and changes to nearby shops. A sparkle beside a new shop's income means Lucky Lemon is in range. New builds preview income at 1× before any Legendary bonus. Moving an existing shop preserves its actual multiplier. Tap a perk in building details to inspect its partners.
 
-Confirm a purchase with **Build** or a move with **Place**. Only moves offer **Undo**. Press **Escape** to cancel placement. Pan on open grass, pinch or scroll to zoom, and tap a person to follow them. Press **1** for the [map](http://127.0.0.1:4175/#map), **H** for the village and **I** to toggle the interface.
+Confirm a purchase with **Build** or a move with **Place**. Only moves offer **Undo**. Press **Escape** to cancel placement. Pan on open grass, pinch or scroll to zoom, and tap a person to follow them. Press **1** for the map, **H** for the village and **I** to toggle the interface.
 
 ## Progression and perks
 
@@ -82,20 +84,34 @@ If IndexedDB fails to open within 30 seconds or a save cannot be read, the game 
 
 Active time counts up to 60 seconds after opening the village, returning to its tab or interacting with it while visible. The rest of the running clock counts as passive time. Multiple open tabs share progress, so their overlapping activity is an estimate. Use one tab for timing a run.
 
-## Test and ship
+## Run locally
 
-Run `npm test` with Node.js 24 or later. To measure a running village, use `await lemonDebug.start()`, `lemonDebug.snapshot()` and `lemonDebug.stop()` in the console.
+With Python 3 installed, run `python3 serve.py` and open [the village](http://127.0.0.1:4175/). You can also run `npm start`. Playing from source requires no package installation.
 
-To build a static release, run these commands from the project root. Choose an output directory that does not yet exist.
+The live site, local source and build preview each have separate saves. To measure a running village, use `await lemonDebug.start()`, `lemonDebug.snapshot()` and `lemonDebug.stop()` in the console.
+
+## Test and build
+
+Use Node.js 24 or later. Run these commands from the project root.
 
 ```sh
-npm install --prefix ship --no-package-lock --no-fund --no-audit
-node ship/pack.mjs . dist
+npm ci --ignore-scripts
+npm test
+npm run build
+npm run preview
 ```
 
-Publish the **contents of `dist/`** together on GitHub Pages. All URLs are relative, including the terrain worker, so a repository subpath works. The game runs entirely in the browser. The build reports raw sizes and gzip and Brotli estimates for the initial load and complete site. The host controls transfer compression.
+Open the [build preview](http://127.0.0.1:4197/). The packer creates `dist/` and reports the initial and total sizes. Move an existing `dist/` aside before rebuilding, or choose a fresh output directory with `node ship/pack.mjs . another-directory`.
 
-For a [local preview](http://127.0.0.1:4197/), run `python3 -m http.server 4197 --bind 127.0.0.1 --directory dist`. A change of port gives this preview its own saves.
+## GitHub Pages
+
+The [Pages workflow](.github/workflows/pages.yml) tests and builds pull requests to `main`. On pushes to `main`, it also deploys the contents of `dist/` after both checks pass. You can rerun it from the [Actions tab](https://github.com/Govind-S-B/lemon-bay/actions/workflows/pages.yml). Generated files stay out of Git.
+
+For a fork, set **Settings → Pages → Source** to **GitHub Actions** and run the workflow on `main`. All game URLs are relative, including the terrain worker.
+
+## Source guide
+
+[`main.js`](main.js) starts the game. [`game/`](game/) contains the simulation, interface, storage and replay code. [`engine.js`](engine.js) renders the village, and [`field.js`](field.js) runs the terrain worker. Tests live in [`tests/`](tests/) and the static packer lives in [`ship/`](ship/).
 
 [Glade](scenery/glade.js) generates the landscape. Terrain generation runs locally on the main thread when a worker is unavailable. The [grain kernel](kernels/grain.wat) is embedded in [raster.js](scenery/raster.js) with a [JavaScript fallback](scenery/fallback.js). After editing the kernel, run `node kernels/rebuild.mjs` with WABT 1.0.39 installed. Add `--check` to verify the embedded bytes.
 
