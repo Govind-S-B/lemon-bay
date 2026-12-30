@@ -1,5 +1,5 @@
 // node ship/pack.mjs [source-dir] [new-output-dir]
-import { globSync, realpathSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { cpSync, globSync, realpathSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve, relative, join, sep } from 'node:path';
 import { gzipSync, brotliCompressSync, constants as z } from 'node:zlib';
 import { parse } from 'acorn';
@@ -624,9 +624,12 @@ for (const [file, data] of files) {
   };
 }
 console.table(sizes);
-for (const [label, paths] of [['Initial', startup], ['Complete site', files.keys()]]) {
+for (const [label, paths] of [['Initial', startup], ['Complete game', files.keys()]]) {
   const names = [...paths].filter(Boolean);
   const sum = (key) => names.reduce((n, path) => n + sizes[path][key], 0);
   console.log(label, names.length + ' files,', sum('raw') + ' raw,',
     sum('gzip6') + ' gzip6,', sum('br11') + ' br11 bytes');
 }
+
+// The wiki is a separate static site. Keep it out of the game graph and size totals.
+cpSync(join(root, 'wiki'), join(dir, 'wiki'), { recursive: true });

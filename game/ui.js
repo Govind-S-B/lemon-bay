@@ -56,7 +56,7 @@ export function villageUI(company, sheet, actions) {
     '#first-stand', '#placement', '.hint', '#combo-pins', '#combo-inspection', '#row-hint', '#income-changes',
     '.plot-tip', '.instructions', '#placement b', '.identity',
   ].map(get);
-  const [pan, map, confirm, cancel] = ['pan', 'map', 'confirm', 'cancel'].map(id => get(control(id)));
+  const [map, confirm, cancel] = ['map', 'confirm', 'cancel'].map(id => get(control(id)));
   label(cancel, 'Cancel placement');
   const bubbles = new Map();
   let page = null,
@@ -825,10 +825,6 @@ export function villageUI(company, sheet, actions) {
     }
     return false;
   }
-  function panState(enabled) {
-    pan.setAttribute('aria-pressed', String(enabled));
-  }
-  panState(true);
   checkSave();
   return {
     ready,
@@ -843,7 +839,6 @@ export function villageUI(company, sheet, actions) {
     sync,
     placement,
     rangeBounds: () => inspector.getBoundingClientRect(),
-    panState,
     quiet: () => !numbersDue && !panel.open,
     fillPortraits(draw) {
       if (portraits?.length && panel.open) draw(portraits, page === 'crew');

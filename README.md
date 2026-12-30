@@ -1,6 +1,6 @@
 # Lemon Bay
 
-[**Play Lemon Bay**](https://govind-s-b.github.io/lemon-bay/)
+[**Play Lemon Bay**](https://govind-s-b.github.io/lemon-bay/) · [Wiki](https://govind-s-b.github.io/lemon-bay/wiki/)
 
 Grow a village in the Glade, starting with one free lemonade stand. Arrange businesses to share perks, hire a crew and upgrade the Vault. The game runs in a WebGL 2 browser and saves each village on that device.
 
@@ -22,7 +22,7 @@ Place the free Lemonade Stand. Each sale earns $1. After 15 seconds the stand ho
 
 Drag a shop to see its golden range ring, projected village income and changes to nearby shops. A sparkle beside a new shop's income means Lucky Lemon is in range. New builds preview income at 1× before any Legendary bonus. Moving an existing shop preserves its actual multiplier. Tap a perk in building details to inspect its partners.
 
-Confirm a purchase with **Build** or a move with **Place**. Only moves offer **Undo**. Press **Escape** to cancel placement. Pan on open grass, pinch or scroll to zoom, and tap a person to follow them. Press **1** for the map, **H** for the village and **I** to toggle the interface.
+Confirm a purchase with **Build** or a move with **Place**. Only moves offer **Undo**. Press **Escape** to cancel placement. Open the book to read the wiki in a separate tab. Pan on open grass, pinch or scroll to zoom, and tap a person to follow them. Press **1** for the map, **H** for the village and **I** to toggle the interface.
 
 ## Progression and perks
 
@@ -108,6 +108,10 @@ Open the [build preview](http://127.0.0.1:4197/). The packer creates `dist/` and
 The [Pages workflow](.github/workflows/pages.yml) tests and builds pull requests to `main`. On pushes to `main`, it also deploys the contents of `dist/` after both checks pass. You can rerun it from the [Actions tab](https://github.com/Govind-S-B/lemon-bay/actions/workflows/pages.yml). Generated files stay out of Git.
 
 For a fork, set **Settings → Pages → Source** to **GitHub Actions** and run the workflow on `main`. All game URLs are relative, including the terrain worker.
+
+## Wiki
+
+Edit the pages in [`wiki/`](wiki/) directly. The build copies this folder unchanged to `dist/wiki/`. Opening the book loads the wiki separately. The game and wiki share no runtime code.
 
 ## Source guide
 

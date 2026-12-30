@@ -23,6 +23,8 @@ function shopRows(state) {
 test('the HUD has no settings gear, icon switch or developer controls', () => {
   const hud = interfaceMarkup();
   match(hud, /id="rate"/);
+  match(hud, /<a [^>]*href="\.\/wiki\/"[^>]*target="_blank"[^>]*rel="noopener"/);
+  doesNotMatch(hud, /data-do="pan"/);
   for (const excluded of [
     /rate-change/,
     /data-do="range"|Show range|Hide range|combo-hint/i,

@@ -195,11 +195,10 @@ const pointers = new Map();
 let gesture = null,
   pinch = null,
   preview = null,
-  panEnabled = true,
   flight = null;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function cursor(shape) {
-  canvas.style.cursor = shape || (panEnabled ? 'grab' : 'default');
+  canvas.style.cursor = shape || 'grab';
 }
 const moving = () => preview?.inspect ? null : preview;
 function stop() {
@@ -534,12 +533,6 @@ const ui = villageUI(business, sheet, {
   map: () => visit('map'),
   in: () => changeZoom(1 / 1.21),
   out: () => changeZoom(1.21),
-  pan() {
-    panEnabled = !panEnabled;
-    stop();
-    ui.panState(panEnabled);
-    cursor();
-  },
 });
 cursor();
 
@@ -605,8 +598,8 @@ onCanvas('pointerdown', (event) => {
     hit: id && hit.clone(),
     when: event.timeStamp,
   };
-  cursor(id ? 'move' : panEnabled && 'grabbing');
-  if (panEnabled && !id && !preview) draw.prime();
+  cursor(id ? 'move' : 'grabbing');
+  if (!id && !preview) draw.prime();
 });
 
 function dragBuilding(event) {
@@ -629,9 +622,9 @@ onCanvas('pointermove', (event) => {
   if (pointers.has(pointerId)) pointers.set(pointerId, event);
   if (pointers.size > 1) {
     const pair = pinchData();
-    const before = panEnabled && pickPanPoint(pinch).clone();
+    const before = pickPanPoint(pinch).clone();
     changeZoom(pinch.distance / pair.distance, pair);
-    if (before) anchorCamera(before, pair);
+    anchorCamera(before, pair);
     pinch = pair;
     return;
   }
@@ -650,7 +643,7 @@ onCanvas('pointermove', (event) => {
   if (gesture.id) {
     if (!preview) start(gesture.id, true);
     dragBuilding(event);
-  } else if (panEnabled) {
+  } else {
     const { x: prevX, z: prevZ } = target;
     panBy(dx, dy);
     const now = event.timeStamp;
@@ -704,7 +697,7 @@ onCanvas('wheel', e => {
 }, { passive: false });
 
 function edgePan(dt) {
-  if (!gesture?.id || !gesture.moved || !preview || !panEnabled) return;
+  if (!gesture?.id || !gesture.moved || !preview) return;
   const e = pointers.get(gesture.pointerId);
   if (!e) return;
   const push = (n, length) =>
@@ -892,7 +885,7 @@ function animate() {
       aim.z += (worker.position.z - inset - aim.z) * ease;
       if (!flight) syncCamera();
     }
-    const panning = panEnabled && gesture?.moved && !gesture.id && !preview && now - gesture.when < 45;
+    const panning = gesture?.moved && !gesture.id && !preview && now - gesture.when < 45;
     quiet = draw(!preview && worker, panning, !!pinch);
   }
   if (film && !rush) film.locate(bubblePosition, screen);
