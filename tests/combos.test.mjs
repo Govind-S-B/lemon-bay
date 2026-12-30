@@ -17,7 +17,7 @@ import {
   upgradeQuote,
 } from '../game/economy.js';
 import { panelMarkup } from '../game/panels.js';
-import { comboHint, comboNotice, comboPins, inspectionMarkup } from '../game/combo-ui.js';
+import { placementLabels, rowHint, comboHint, comboNotice, comboPins, inspectionMarkup } from '../game/combo-ui.js';
 import { showcase } from '../atelier/showcase.js';
 
 function village() {
@@ -100,6 +100,34 @@ test('each trade earns its first sale on the correct millisecond, with unchanged
       assert.equal(solo.sites[id].till, base.batch);
     }
   }
+});
+
+test('map labels distinguish speed, payouts, discounts, purchase odds and attached perks', () => {
+  const demo = showcase('combos');
+  const labels = (id, plot, game = demo) => {
+    const combo = comboPreview(game.state, id, plot, game);
+    return placementLabels(game.state, { id, combo });
+  };
+  const text = (tags, id) => tags.get(id).map(item => item.text);
+  assert.deepEqual(text(labels('press', [-5.5, -6.5]), 'press'), ['Legendary 5% → 7.5%', 'Build $10 → $9']);
+  assert.deepEqual(text(labels('news-7', [-15.5, -13.5]), 'news-7'), ['Upgrade discount 25% → 15%']);
+  assert.deepEqual(text(labels('press-2', [-5.5, -7.5]), 'press-1'), ['2s → 3s']);
+  assert.deepEqual(text(labels('coffee-5', [-6, -7]), 'pizza-4'), ['6.4s → 8s']);
+  const supply = labels('market-9', [-6, -7]);
+  assert.deepEqual(text(supply, 'factory-8'), ['Per sale $33,600 → $28,000', 'Upgrade discount 10% → 0%']);
+  const edition = labels('news-7', [-2.5, -13.5]);
+  assert.deepEqual(text(edition, 'tower-6'), ['Per sale $288,200 → $220,000', 'Upgrade discount 15% → 0%']);
+  const stacked = labels('coffee-4', [-8, -8], showcase('perks'));
+  assert.deepEqual(text(stacked, 'coffee-4'), ['Legendary 25×', 'Rush Hour 10×']);
+});
+
+test('three ordinary stands still need a Lemonade Row owner', () => {
+  const s = village();
+  for (const x of [-7.5, 0.5, 8.5]) act(s, 'build', 'press', [x, 0.5], { random: () => 0.99 });
+  const id = 'press-3';
+  const combo = comboPreview(s, id, [7.5, 0.5]);
+  assert.equal(rowHint({ id, combo, kind: 'press' }), 'One stand needs Lemonade Row');
+  assert.equal(combo.speed, 1);
 });
 
 test('a row boosts both ends, detects a third stand from either end, and never stacks', () => {
@@ -551,7 +579,7 @@ test('moving the Factory into the 14×14 district completes both Towers and rais
   const link = combos(s).get(tower);
   const group = link.groups.find((g) => g.recipe.effect === 'sponsorship');
   const inspection = inspectionMarkup(s, { id: tower, group, combo: link });
-  assert.match(inspection, /6\/6 types · All types nearby.*1\.31×.*strongest Tower/s);
+  assert.match(inspection, /6\/6 types.*1\.31×.*strongest Tower/s);
   const reverse = comboPreview(s, factory, [15.5, 4.5]);
   assert.equal(reverse.rateDelta, -move.rateDelta);
   assert.deepEqual(reverse.lost, ids);

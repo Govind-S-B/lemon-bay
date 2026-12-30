@@ -5,7 +5,7 @@ import { buildScenery } from './scenery/index.js';
 
 import { portraitCanvas } from './game/portraits.js';
 import { isWalker, localTrips } from './game/residents.js';
-import { buildTown, designs } from './game/town.js';
+import { buildTown, designs, PREVIEW_LIFT } from './game/town.js';
 import { roofHeight, roofAnchor } from './game/sight.js';
 import { company } from './game/company.js';
 import { developerSaves, libraryDialog, playback } from './game/library.js';
@@ -432,7 +432,7 @@ function screen([x, z], height) {
   projected.set(x, height, z).project(camera);
   return [(1 + projected.x) * 0.5 * root.clientWidth, (1 - projected.y) * 0.5 * root.clientHeight];
 }
-function bubblePosition(id) {
+function bubblePosition(id, ghost) {
   if (id === 'lot') {
     const { x, z } = town.lot.position;
     return screen([x, z], 2.96);
@@ -440,9 +440,10 @@ function bubblePosition(id) {
   const {
     kind,
     plot: [x, z],
-  } = state.sites[id];
-  const { offset, top } = roofAnchor(town.templates[kind].root);
-  return screen([x + offset, z - offset], top);
+  } = ghost ?? state.sites[id];
+  const root = town.templates[kind].root;
+  const { offset, top } = roofAnchor(root);
+  return screen([x + offset, z - offset], ghost ? roofHeight(root) + PREVIEW_LIFT : top);
 }
 function onscreen(plot) {
   const [x, y] = screen(plot, 1.2);
@@ -460,7 +461,7 @@ function pointTo(x, z) {
 function showPreview() {
   const moving = preview && !preview.inspect;
   const error = moving ? obstruction(state, preview.id, preview.plot) : '';
-  if (moving) preview.combo = error ? null : comboPreview(state, preview.id, preview.plot);
+  if (moving) preview.combo = error ? null : comboPreview(state, preview.id, preview.plot, business);
   highlight(preview, error);
   ui.placement(preview, error, preview?.direct);
   canvas.style.cursor = moving ? 'move' : panEnabled ? 'grab' : 'default';
@@ -487,6 +488,7 @@ function frameRange() {
   if (!group) {
     for (const provider of combo.providers) include(state.sites[provider.id]);
     for (const other of combo.candidates) include(state.sites[other]);
+    for (const other of [...combo.lost, ...combo.gained]) if (other !== id) include(state.sites[other]);
   }
 
   const panel = ui.rangeBounds();
@@ -587,15 +589,15 @@ function confirm() {
   const site = state.sites[placed];
   land(placed);
   if (from) {
-    ui.notify(comboNotice(combo) || `${site.name} moved`, () => {
+    ui.moveNotice(combo, () => {
       if (!business.purchase('place', id, from)) return ui.notify('The original plot is unavailable');
       land(id);
-      ui.notify('Move undone');
     });
   } else {
     if (home) visit('town');
     if (businesses(state).length === 1 && site.kind === 'press')
       ui.notify('When the coin appears, tap the stand to collect.', null, 5500);
+    else if (combo && (combo.luck || combo.construction || combo.changes.length)) ui.moveNotice(combo, null, placed);
     else if (Object.keys(site.perks).length) ui.discovery(placed);
     else ui.notify(comboNotice(combo) || `${site.name} is open!`);
   }
@@ -863,6 +865,12 @@ window.addEventListener('keydown', (e) => {
     if (direction) {
       e.preventDefault();
       pointTo(preview.plot[0] + direction[0], preview.plot[1] + direction[1]);
+      if (preview.showRange && preview.combo) frameRange();
+      else if (!onscreen(preview.plot)) {
+        preview.camera ??= { view: currentView, point: [target.x, target.z, orthoSize] };
+        currentView = null;
+        frame(...preview.plot, orthoSize);
+      }
     } else if (e.key === 'Enter' && !e.repeat && document.activeElement?.tagName !== 'BUTTON') confirm();
     return;
   }

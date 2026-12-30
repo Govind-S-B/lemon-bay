@@ -221,6 +221,8 @@ test('malformed multipliers and purchase counts are rejected', () => {
 test('a stale tab refreshes the saved legendary without consuming a second roll', async (t) => {
   let time = 0;
   const options = { store: memoryStorage(), now: () => time };
+  // This village's first paid stand is 100× with Lemonade Row.
+  t.mock.method(crypto, 'randomUUID', () => '00000000-0000-4000-8000-000000011681', { times: 1 });
   const draw = t.mock.method(Math, 'random', () => 0);
   const a = await company(options);
   const free = a.purchase('build', 'press', starter);
@@ -234,7 +236,7 @@ test('a stale tab refreshes the saved legendary without consuming a second roll'
   assert.equal(b.state.sites[id].perks.legendary, 100);
   assert.equal(b.state.purchases.press, 1);
   assert.equal((await company(options)).state.sites[id].perks.legendary, 100);
-  assert.equal(draw.mock.callCount(), 2);
+  assert.equal(draw.mock.callCount(), 0);
 });
 
 test('only the isolated legendary preview boosts new rolls', () => {
@@ -269,14 +271,16 @@ test('the optional Tower preview has one 100× sale with two sponsored types rea
   assert.equal(preview.canSave(), false);
 });
 
-test('shop and crew stay neutral while the business shows the actual perk and loss', () => {
+test('shop forecasts rolls separately from base stats while crew stays neutral', () => {
   const plain = (html) => html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
   const s = village();
   for (const state of [newCompany(0), s, showcase('perks').state]) {
     const shop = panelMarkup(state, 'shop');
     assert.doesNotMatch(plain(shop), /legendary|synerg|Avg sale|\bbase\b|%|odds/i);
     assert.equal(shop.match(/class="capacity"/g).length, shops.length);
-    assert.doesNotMatch(shop, /<details|legendary-odds|shop-guides/);
+    assert.equal(shop.match(/<div class="rolls"/g).length, shops.length);
+    assert.equal(shop.match(/class="roll /g).length, 3 * shops.length);
+    assert.doesNotMatch(shop, /legendary-odds|shop-guides|<details|roll-details/);
   }
   const id = act(s, 'build', 'press', lot, { random: () => 0 });
   const detail = plain(panelMarkup(s, id));

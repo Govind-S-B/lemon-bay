@@ -1,4 +1,5 @@
 import { Shape, Scatter, noise, random, smooth, mix, visibleInstances } from '../../../scenery/core.js';
+import { windField } from './wind.js';
 
 // The exposed ground continues the shape of the wind-combed leaves. Warp the
 // crosswind coordinate before sampling the small strokes to keep them in drifts.
@@ -158,7 +159,16 @@ function spray(s, r, level, collar) {
     if (level === 2 && i % 2) continue;
     if (level === 0) stalk(s, hook, [0, 0.33, 0.67, 1], 0.023, true);
     const start = level ? [x, y, z] : hook(1);
-    husk(s, start, tilt + (level ? arc : 0), -drop, depth * 0.34, [0.058, 0.068, 0.076][level], level, pigment);
+    husk(
+      s,
+      start,
+      tilt + (level ? arc : 0),
+      -drop,
+      depth * 0.34,
+      [0.058, 0.068, 0.076][level],
+      level,
+      pigment,
+    );
   }
 }
 
@@ -189,8 +199,10 @@ const breeze = `
       U*=vec2(.86,0.);
     }
     vec3 root=(modelMatrix*instanceMatrix[3]).xyz;
+    vec4 habit;
+    vec4 gust=meadowWind(root.xz,time-.235,habit);
     float phase=dot(root.xz,vec2(-.81,.54))+time*1.51;
-    float pulse=.088*sin(phase+.63*sin(root.x+time*.34))+.027*sin(phase*1.83+root.z*.61);
+    float pulse=.18*(gust.r-.26)+.043*gust.b+.056*sin(phase+.63*sin(root.x+time*.34));
     float bow=pulse*U.x*U.x*im[1].y;
     P+=vec3(.707,-.32,-.707)*bow;
   #endif`;
@@ -202,7 +214,9 @@ export function panicles({ air, pal, land }, { collar = false } = {}) {
 
 export function meadow({ late, air, pal, land, collar = false }) {
   const blades = late && new Scatter(late, pal.paint(silk), 'Oats • rolled blades', true);
-  const tassels = new Scatter(air, pal.paint(silk, {}, breeze), 'Oats • hanging sprays', true);
+  const earsMaterial = pal.paint(silk, {}, breeze);
+  earsMaterial.vertexShader = windField + earsMaterial.vertexShader;
+  const tassels = new Scatter(air, earsMaterial, 'Oats • hanging sprays', true);
   const leaves = Array.from({ length: blades ? 4 : 0 }, (_, i) => model(1684 + 4579 * i, fan));
   function ear(s, r, level) {
     spray(s, r, level, collar);
@@ -237,7 +251,12 @@ export function meadow({ late, air, pal, land, collar = false }) {
       if (blades) {
         const bank = y - land.ground(x - 0.139, z - 0.584);
         const light =
-          0.84 + 0.103 * drift + 0.051 * tuft + 0.16 * band + r(-0.024, 0.024) + 0.168 * Math.tanh(2.55 * bank);
+          0.84 +
+          0.103 * drift +
+          0.051 * tuft +
+          0.16 * band +
+          r(-0.024, 0.024) +
+          0.168 * Math.tanh(2.55 * bank);
         const color = [
           Math.min(0.949, tone[0] * light * (1 - 0.038 * gold)),
           Math.min(0.832, tone[1] * light * (1 - 0.047 * gold)),

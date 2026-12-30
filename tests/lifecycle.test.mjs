@@ -4,6 +4,7 @@ import { registerHooks } from 'node:module';
 import { act, advance, comboPreview, combos, newCompany } from '../game/economy.js';
 import { rushPins } from '../game/rush-ui.js';
 import { OPEN, DEPART, RUSH_TIME } from '../game/rush.js';
+import { showcase } from '../atelier/showcase.js';
 import { villageUI } from '../game/ui.js';
 
 // The actual app, including its camera, renderer scheduling and town, runs
@@ -161,7 +162,7 @@ test('roof perks ignore the old on preference and appear only for range or inspe
   ui.placement(offer);
   sync(true);
   assert.equal(layer.hidden, true);
-  assert.match(hud.querySelector('.combo-hint').textContent, /Lucky Lemon nearby/);
+  assert.equal(hud.querySelector('.combo-hint').hidden, true);
   offer.showRange = true;
   ui.placement(offer);
   sync(true);
@@ -193,6 +194,108 @@ test('roof perks stay hidden without storage and full collection coins remain vi
   assert.equal(ui.overCoin(200, 290), true);
 });
 
+test('drag income follows the proposed roof even with a stationary camera and hides on blocked plots', (t) => {
+  setup(t);
+  const state = newCompany(0);
+  const id = act(state, 'build', 'press', [0.5, 0.5]);
+  const ui = villageUI({ state, canSave: () => true, onUpdate() {} }, Promise.resolve('sheet'), {});
+  const layer = document.querySelector('#hud').querySelector('#income-changes');
+  const ghost = { id, kind: 'press', direct: true };
+  const project = (key, proposal) => proposal ? [200 + proposal.plot[0] * 10, 300] : [100, 100];
+  const positions = new Set();
+  for (const x of [4.5, 6.5]) {
+    ghost.plot = [x, 0.5];
+    ghost.combo = comboPreview(state, id, ghost.plot);
+    ui.placement(ghost, '', true);
+    ui.sync(0, project, 8, true, 0);
+    assert.equal(layer.children.length, 1);
+    assert.match(layer.children[0].children[0].textContent, /Legendary odds nearby/);
+    assert.equal(document.querySelector('#hud').querySelector('#placement').hidden, true);
+    ghost.combo.siteDeltas.set(id, -1.5);
+    ui.placement(ghost, '', true);
+    ui.sync(0, project, 8, true, 0);
+    const tag = layer.children[0];
+    assert.equal(tag.textContent, '−$1.5/s');
+    positions.add(tag.style.transform);
+  }
+  assert.equal(positions.size, 2);
+  ui.placement(ghost, 'Blocked', true);
+  assert.equal(layer.children.length, 0);
+  ui.placement(null);
+  assert.equal(layer.children.length, 0);
+});
+
+test('the income rate follows the village total and crowded roof labels stay apart', (t) => {
+  setup(t)({ innerWidth: 390, innerHeight: 844 });
+  const { state } = showcase('combos');
+  const ui = villageUI({ state, canSave: () => true, onUpdate() {} }, Promise.resolve('sheet'), {});
+  const hud = document.querySelector('#hud');
+  const rate = hud.querySelector('#rate');
+  const move = (id, plot) => {
+    const combo = comboPreview(state, id, plot);
+    ui.placement({ id, kind: state.sites[id].kind, plot, combo, direct: true }, '', true);
+    ui.sync(0, () => [195, 455], 8, true, 0);
+  };
+  move('press-2', [-5.5, -7.5]);
+  assert.equal(rate.textContent, '$8,800.7/s');
+  move('press-1', [-19.5, -9.5]);
+  assert.equal(rate.textContent, '$11,035.2/s');
+  const tags = hud.querySelector('#income-changes').children;
+  assert.equal(tags.length, 5);
+  const boxes = tags.map(tag => {
+    const y = Number(tag.style.transform.match(/, (\d+)px/)[1]);
+    return [y, y + tag.lines * 15 + 4];
+  }).sort(([a], [b]) => a - b);
+  for (let i = 1; i < boxes.length; i++) assert.ok(boxes[i][0] > boxes[i - 1][1]);
+  move('news-7', [-15.5, -13.5]);
+  assert.equal(rate.textContent, '$8,801.2/s');
+  assert.equal(tags.length, 1);
+  ui.placement(null);
+  assert.equal(tags.length, 0);
+});
+
+test('Lemonade Row remains visible during a drag and explains a speed change with full tills', (t) => {
+  setup(t)({ setTimeout: () => 0 });
+  const state = newCompany(0);
+  state.coins = 1000n;
+  const build = x => act(state, 'build', 'press', [x, 0.5], { random: () => 0.12 });
+  build(-7.5);
+  const id = build(0.5);
+  build(8.5);
+  advance(state, 15000);
+  const ui = villageUI({ state, canSave: () => true, onUpdate() {} }, Promise.resolve('sheet'), {});
+  const tag = document.querySelector('#hud').querySelector('#row-hint');
+  for (const [plot, text] of [[[0.5, 0.5], '50% faster'], [[-5.5, 5.5], '2 of 3'], [[0.5, 15.5], '1 of 3']]) {
+    const combo = comboPreview(state, id, plot);
+    ui.placement({ id, kind: 'press', plot, combo }, '', true);
+    assert.ok(tag.textContent.includes(text));
+    assert.equal(combo.rateDelta, 0);
+  }
+  ui.placement(null);
+  assert.equal(tag.hidden, true);
+  const combo = comboPreview(state, id, [0.5, 15.5]);
+  act(state, 'place', id, [0.5, 15.5]);
+  ui.moveNotice(combo, () => {});
+  const html = document.querySelector('#notice').innerHTML;
+  assert.match(html, /Lost Lemonade Row.*Show more.*Time per sale.*2s → 3s.*Till full/s);
+  assert.equal(html.match(/Time per sale/g).length, 3);
+});
+
+test('move notifications distinguish lost discounts from income changes and respect price rounding', (t) => {
+  setup(t)({ setTimeout: () => 0 });
+  const { state } = showcase('combos');
+  const ui = villageUI({ state, canSave: () => true, onUpdate() {} }, Promise.resolve('sheet'), {});
+  const toast = document.querySelector('#notice');
+  const preview = (id, plot) => {
+    ui.moveNotice(comboPreview(state, id, plot), () => {});
+    return toast.innerHTML;
+  };
+  const costOnly = preview('news-7', [-15.5, -13.5]);
+  assert.match(costOnly, /Higher upgrade cost.*Show more.*Industrial Supply.*25% → 15%.*\$29 → \$33/s);
+  assert.match(preview('market-9', [-6, -13]), /10% → 0%.*\$8 \(unchanged\)/s);
+  assert.match(preview('news-7', [-1.5, -17.5]), /Morning Edition.*\$242,250 → \$285,000.*\$29 → \$35/s);
+});
+
 test('the plot hint follows the ghost and a temporary-save warning leaves the legendary prize visible', (t) => {
   const install = setup(t);
   install({ setTimeout: () => 0 });
@@ -203,7 +306,7 @@ test('the plot hint follows the ghost and a temporary-save warning leaves the le
   const ui = villageUI({ state, canSave: () => available, onUpdate() {} }, Promise.resolve('sheet'), {});
   const hud = document.querySelector('#hud');
   const hint = hud.querySelector('.combo-hint');
-  const preview = { id: 'press', kind: 'press' };
+  const preview = { id: 'press', kind: 'press', showRange: true };
   for (const [x, expected] of [
     [12.5, ''],
     [4.5, 'Lucky Lemon nearby'],
@@ -211,17 +314,19 @@ test('the plot hint follows the ghost and a temporary-save warning leaves the le
     preview.plot = [x, 0.5];
     preview.combo = comboPreview(state, preview.id, preview.plot);
     ui.placement(preview, '', false);
-    assert.match(hint.textContent, /Village \+\$0\.33\/s before rolls/);
+    assert.equal(hud.querySelector('#income-changes').children[0].textContent, '+$0.33/s');
+    assert.equal(hud.querySelector('#rate').textContent, '$0.67/s');
     assert.equal(hint.textContent.includes('Lucky Lemon nearby'), !!expected);
   }
   ui.placement(null);
+  assert.equal(hud.querySelector('#rate').textContent, '$0.33/s');
   const id = act(state, 'build', 'press', preview.plot, { random: () => 0 });
   available = false;
   ui.discovery(id);
   ui.checkSave();
   const notice = document.querySelector('#notice');
   assert.match(notice.children[0].textContent, /Legendary 100×/);
-  assert.match(notice.textContent, /earns \$100 per sale/);
+  assert.match(notice.textContent, /\$100 per sale/);
   assert.match(notice.children.at(-1).textContent, /temporary/);
 });
 

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { windField } from './wind.js';
 import { Shape, Scatter, random, noise, smooth, clamp, mix } from '../../../scenery/core.js';
 
 export const surface = `{
@@ -112,19 +113,17 @@ const wind = `
   float t=U.y;
   vec3 root=instanceMatrix[3].xyz+modelMatrix[3].xyz;
   vec2 axis=vec2(.707107,-.707107);
-  vec2 q=vec2(dot(root.xz,axis),-.707107*(root.x+root.z));
   float seed=fract(dot(root.xz,vec2(14.83,27.21)));
-  vec4 habit=textureLod(grain,q*vec2(.011,.019),0.)-.5;
-  vec2 flow=vec2(q.x+.29*q.y+3.4*habit.a-1.79*time, q.y+.57*habit.b);
-  vec4 gust=textureLod(grain,flow*vec2(.012,.009),0.)-.5;
-  float strength=gust.a+.39*gust.b+.21*gust.g;
+  vec4 habit;
+  vec4 gust=meadowWind(root.xz,time-.146,habit);
+  float strength=.56*gust.a+.30*gust.b+.132*gust.g+.27*(gust.r-.276);
   float radius=instanceMatrix[1].y;
   // Ease the quadratic crown and curl into the simplified grid before
   // the intermediate rows and columns disappear at village height.
   float linear=abs(side)-side*side;
   P.y-=radius*.241*t*linear*(1.-detail);
   P.xz+=instanceMatrix[0].xz*(1.-detail)*side*.063*t*(t-1.)*(1.-.105*skirt*skirt);
-  float roll=.423+.475*habit.a+.836*habit.b+.856*strength+.161*(seed-.5);
+  float roll=.423+.749*habit.a+.515*habit.b+.856*strength+.161*(seed-.5);
   float bow=clamp(roll,-.62,1.07)*(.861-.216*side);
   float flutter=gust.g*.046+.029*habit.g;
   vec2 z=instanceMatrix[2].xz;
@@ -200,7 +199,8 @@ export function meadow({ air, pal, land }, { accent = false } = {}) {
     `
     varying vec2 brush;
     varying vec3 arch;
-    uniform sampler2D grain,heights,sunMap;
+    ${windField}
+    uniform sampler2D heights,sunMap;
     uniform vec2 sun;
     uniform float detail;
     float shelterAt(vec2 uv,float y){

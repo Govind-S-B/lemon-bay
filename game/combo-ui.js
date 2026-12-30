@@ -16,6 +16,7 @@ import {
 } from './economy.js';
 import { COMBO_RANGE } from './combos.js';
 import { perks } from './perks.js';
+import { levelPrice } from './progression.js';
 import { clockText, bolt } from './rush-ui.js';
 
 const { corporateSponsorship, lunchRush, industrialSupply } = perks;
@@ -42,7 +43,7 @@ function amount({ effect, percent, factor }, types = 0) {
   return factor ? factor + '×' : (effect === 'upgrade' ? '−' : '+') + percent + '%';
 }
 const effectText = (recipe, types) => amount(recipe, types) + ' ' + metrics[recipe.effect];
-function badge(recipe, numbers = false, types) {
+export function badge(recipe, numbers = false, types) {
   const style = recipe.duration
     ? 'timed'
     : recipe === corporateSponsorship
@@ -120,26 +121,156 @@ function result(state, id, group, count) {
   }
 }
 
+// One comparison feeds both the map and the expanded receipt. The rate is
+// separate because a full till stops income without cancelling the perk.
+export function impactFacts(site, old, next) {
+  const facts = [];
+  function compare(title, a, b, format, lower = false) {
+    const from = format(a), to = format(b);
+    const tone = a === b ? '' : (lower ? b < a : b > a) ? 'gain' : 'loss';
+    facts.push({ title, from, to, tone });
+  }
+  if (old.speed !== next.speed) {
+    const { period } = siteProduction(site);
+    compare('Time per sale', period / old.speed, period / next.speed, ms => ms / 1000 + 's', true);
+  }
+  if (old.sale !== next.sale || old.sponsorTypes !== next.sponsorTypes) {
+    const { batch } = siteProduction(site);
+    compare('Per sale', saleAmount(batch, old), saleAmount(batch, next), compactCash);
+  }
+  if (old.upgrade !== next.upgrade) {
+    const price = pct => levelPrice(catalog[site.kind], site.level + 1, pct);
+    compare('Discount', old.upgrade, next.upgrade, pct => pct + '%');
+    compare('Next upgrade', price(old.upgrade), price(next.upgrade), compactCash, true);
+  }
+  return facts;
+}
+
+export function placementLabels(state, preview) {
+  const { combo: link, id } = preview;
+  const tags = new Map();
+  function add(key, text, tone = '') {
+    if (!tags.has(key)) tags.set(key, []);
+    tags.get(key).push({ text, tone });
+  }
+  for (const key of new Set([...link.gained, ...link.lost])) {
+    const site = state.sites[key], next = link.after.get(key);
+    if (!site) {
+      if (next.speed > 1 && key !== 'press') add(key, '+' + Math.round(100 * (next.speed - 1)) + '% speed', 'gain');
+      if (next.sponsorTypes) add(key, amount(corporateSponsorship, next.sponsorTypes) + ' per sale', 'gain');
+      if (next.sale) add(key, '+' + next.sale + '% per sale', 'gain');
+      if (next.upgrade && next.upgrade !== link.construction) add(key, 'Upgrades −' + next.upgrade + '%', 'gain');
+      continue;
+    }
+    for (const { title, from, to, tone } of impactFacts(site, link.before.get(key), next)) {
+      if (title === 'Next upgrade') continue;
+      if (title === 'Discount') add(key, 'Upgrade discount ' + from + ' → ' + to, tone);
+      else if (title === 'Time per sale') add(key, from + ' → ' + to, tone);
+      else add(key, from === to ? 'Same sale price' : 'Per sale ' + from + ' → ' + to, tone);
+    }
+  }
+  const owned = state.sites[id]?.perks ?? link.rolled ?? {};
+  if (!link.newBuild && tags.has(id)) return tags;
+  if (owned.legendary) add(id, 'Legendary ' + owned.legendary + '×');
+  if (owned.rushHour) add(id, 'Rush Hour ' + owned.rushHour.factor + '×');
+  if (owned.luckyLemon) add(id, '+' + perks.luckyLemon.percent + '% Legendary odds nearby');
+  if (link.luck && link.offer)
+    add(id, 'Legendary ' + oddsText(link.baseOffer.chance) + ' → ' + oddsText(link.offer.chance), 'gain');
+  if (link.construction && link.offer && link.baseOffer.price !== link.offer.price)
+    add(id, 'Build ' + compactCash(link.baseOffer.price) + ' → ' + compactCash(link.offer.price), 'gain');
+  return tags;
+}
+
+// A stand can complete the row at either end. Use the same resolved groups
+// as production, even when a full till masks the income change.
+export function rowHint(preview) {
+  if (preview.kind !== 'press' || !preview.combo || preview.inspect) return '';
+  const link = preview.combo;
+  const row = link.groups.find((g) => g.recipe === perks.lemonadeRow);
+  if (row?.active) return `Lemonade Row · ${row.recipe.percent}% faster`;
+  if (row?.owned || row?.partners.length)
+    return `Lemonade Row · ${row.partners.length + 1} of 3 stands`;
+  if (link.changes.some((c) => c.recipe === perks.lemonadeRow && c.lost.includes(preview.id)))
+    return 'Lemonade Row lost';
+  // Three ordinary stands can be in range without any of them owning the perk.
+  if (row && (row.near.length >= 2 || row.near.some((id) =>
+    link.after.get(id).groups.some((g) => g.recipe === perks.lemonadeRow && g.near.length >= 2))))
+    return 'One stand needs Lemonade Row';
+  return '';
+}
+
+function perkStatus(group) {
+  const { recipe, active, owned, outgoingOnly } = group;
+  if (recipe === corporateSponsorship) return coverage(group);
+  if (recipe === perks.lemonadeRow && !active) return `${group.partners.length + 1} of 3 stands`;
+  if (recipe.source) return 'New paid builds';
+  if (outgoingOnly) return 'Helps nearby shops';
+  if (!active) return 'Inactive';
+  if (owned) return 'Active';
+  return 'From a nearby shop';
+}
+
 export function perkSection(state, id, count) {
   const cards = buildingPerks(state, id).map((group) => {
-    const { recipe, active, owned, until, index, sponsorTypes } = group;
-    if (recipe.factor) {
-      const duration = until ? `<time data-rush-time>${clockText(until - state.time)}</time> left` : 'Permanent';
-      return `<div class="combo-card linked multiplier${until ? ' timed' : ''}">
-        ${badge(recipe)}<span><b>${recipe.name}</b><small>${duration}</small></span>
-        <span><b>${amount(recipe)}</b><small>Sales &amp; capacity</small></span></div>`;
-    }
-    const source = owned && !recipe.source && recipe !== corporateSponsorship ? 'Owned · ' : '';
-    const detail = caption(state, id, group);
-    return `<button class="combo-card${active ? ' linked' : ''}" data-do="inspect" data-id="${id}" data-n="${index}">
-      ${badge(recipe)}
-      <span><b>${recipe.name}</b><small>${source}${detail}</small></span>
-      <span><b>${effectText(recipe, sponsorTypes)}</b><small>${result(state, id, group, count)}</small></span>
-      ${icon('focus')}<span class="sr">Inspect perk</span>
-    </button>`;
+    const { recipe, until, index, sponsorTypes } = group;
+    const fixed = !!recipe.factor;
+    const tag = fixed ? 'div' : 'button';
+    const action = fixed ? '' : `data-do="inspect" data-id="${id}" data-n="${index}"`;
+    const status = until ? `<time data-rush-time>${clockText(until - state.time)}</time>`
+      : fixed ? 'Permanent' : perkStatus(group);
+    const metric = recipe.effect === 'upgrade' ? 'Upgrade cost'
+      : recipe.effect === 'luck' ? 'Legendary odds'
+      : fixed ? 'Sales &amp; capacity' : recipe.effect === 'speed' ? 'Speed' : 'Per sale';
+    const detail = fixed ? '' : `<span class="sr">Inspect perk. ${caption(state, id, group)}. ${result(state, id, group, count)}</span>`;
+    return `<${tag} class="combo-card${fixed || group.active ? ' linked' : ''}${fixed ? ' multiplier' : ''}${until ? ' timed' : ''}" ${action}>
+      ${badge(recipe)}<span><b>${recipe.name}</b><small>${status}</small></span>
+      <span><b>${amount(recipe, sponsorTypes)}</b><small>${metric}</small></span>
+      ${fixed ? '' : icon('focus')}${detail}</${tag}>`;
   });
   return `<section class="perks" aria-label="Perks"><h3>Perks</h3>
-    ${cards.join('') || '<small>No perks yet. Move near a matching shop to share its bonus.</small>'}</section>`;
+    ${cards.join('') || '<small>No perks yet.</small>'}</section>`;
+}
+
+function inspectionFacts(state, id, group) {
+  const { recipe, owned, partners, providers, serves, active, outgoingOnly } = group;
+  const kind = state.sites[id].kind;
+  const row = (key, value) => `<div class="inspect-fact"><span>${key}</span><b>${value}</b></div>`;
+  const rule = (text) => `<p>${text}</p>`;
+  if (recipe.source)
+    return row('Example', 'Next ' + catalog[recipe.source].title) + rule('Applies to all paid builds in range.');
+  if (recipe === corporateSponsorship) {
+    if (!owned)
+      return row('From', names(state, partners)) + row('Shop types', coverage(group)) +
+        rule('Only the strongest Tower bonus applies.');
+    const missing = group.missing.map((key) => catalog[key].title);
+    return row('Shop types', coverage(group)) +
+      (missing.length ? row('Missing', missing.join(', ')) : '') +
+      rule(`Each different shop type multiplies sales by ${sponsorStep}×. Shops use their strongest Tower bonus.`);
+  }
+  if (recipe === industrialSupply) {
+    return (providers.length ? row('From', names(state, providers)) : '') +
+      (owned ? row('Serving', shops(partners.length)) : '') +
+      rule(`Nearby builds and upgrades cost ${recipe.percent}% less. Only one supplier counts.`);
+  }
+  let facts = '';
+  if (!active || outgoingOnly) {
+    if (recipe.kinds.length === 2) facts = row('Needs', catalog[recipe.kinds.find((key) => key !== kind)].title);
+    else facts = row('Stands', (partners.length + 1) + '/3');
+  } else {
+    const sources = serves ? group.near : partners;
+    facts = row(owned ? 'With' : 'From', names(state, owned ? sources : sources.filter((key) => state.sites[key].perks[recipe.key])));
+  }
+  if (recipe === lunchRush) {
+    if (serves?.length) facts += row('Boosts', names(state, serves));
+    return facts + rule('Pizza and Coffee speed each other up. A shop with this perk also speeds up nearby Factories and Towers.');
+  }
+  if (recipe === perks.lemonadeRow) {
+    const status = active ? row('In this row', names(state, partners)) : row('Stands in range', (partners.length + 1) + ' of 3');
+    return status + rule('One stand must be within 5 tiles of two others. Only one needs the perk. A straight line is optional.');
+  }
+  return facts + rule(recipe === perks.morningEdition
+    ? 'Place a Newspaper Stall near a Tower. Both cost less to upgrade.'
+    : 'Pair a Supermarket with a Factory. Both earn more per sale.');
 }
 
 export function inspectionMarkup(state, preview, boost) {
@@ -153,23 +284,16 @@ export function inspectionMarkup(state, preview, boost) {
     .join('');
   const { recipe } = group;
   let detail = result(state, id, group);
-  let text = caption(state, id, group);
-  if (recipe.effect === 'luck') {
+  if (recipe.source) {
     const base = quote(state, recipe.source, boost);
     const nearby = placementQuote(state, recipe.source, boost, { luck: recipe.percent });
     detail = oddsText(base.chance) + ' → ' + oddsText(nearby.chance);
-    text = 'For new paid builds · Example for your next ' + catalog[recipe.source].title;
-  } else if (recipe === corporateSponsorship) {
-    text += `<br>Each different shop type gives the Tower ${sponsorStep}× sales. Nearby shops share their strongest Tower’s bonus once.`;
-  } else if (recipe === lunchRush) {
-    text += '<br>Pair Pizza with Coffee to speed up both. Either owner can boost Factories and Towers on its own.';
-  } else if (recipe === industrialSupply) {
-    text += '<br>Suppliers discount other shops’ construction and upgrades. Multiple suppliers give one discount.';
   }
   return `<div class="inspect-title"><b>${escape(state.sites[id].name)}</b><span>${range}</span>
     <button class="tool" data-do="cancel" aria-label="Close inspection">${icon('x')}</button></div>
     <div class="inspect-choices">${choices}</div>
-    <div role="status"><div class="inspect-effect"><b>${effectText(recipe, group.sponsorTypes)}</b><strong>${detail}</strong></div>${text}</div>`;
+    <div role="status"><div class="inspect-effect"><b>${effectText(recipe, group.sponsorTypes)}</b><strong>${detail}</strong></div>
+    ${inspectionFacts(state, id, group)}</div>`;
 }
 
 export function holdingCombo(state, id) {
@@ -260,8 +384,9 @@ function impact(link, includeSingle = false) {
   return effects;
 }
 
-export function comboHint(kind, link) {
-  const effects = [villageChange(link), ...impact(link)];
+export function comboHint(kind, link, separateIncome = false) {
+  const effects = [separateIncome ? '' : villageChange(link), ...impact(link)];
+  if (link.rolled?.legendary) effects.push('Legendary ' + link.rolled.legendary + '×');
   if (link.construction) effects.push('−' + link.construction + '% build & upgrades');
   for (const group of link.groups) {
     const { recipe, active, outgoingOnly } = group;

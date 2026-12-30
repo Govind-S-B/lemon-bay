@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { windField } from './wind.js';
 import { Shape, Scatter, clamp, noise, random, smooth } from '../../../scenery/core.js';
 
 // The small gaps between clumps follow the direction of the longer grass.
@@ -17,36 +18,43 @@ const tileSize = 192;
 // blades from back to front, encoding fold, height and bloom in RGB.
 // Premultiplication preserves their fine pale edges in the distant mips.
 function paintGrass() {
-  const r = random(64137), n = tileSize, width = 4 * n;
+  const r = random(64137),
+    n = tileSize,
+    width = 4 * n;
   const bytes = new Uint8Array(4 * width * width);
   for (let i = 0; i < 16; i++) {
-    const ox = (i % 4) * n, oy = (i >> 2) * n;
-    const part = r(.32, .68);
+    const ox = (i % 4) * n,
+      oy = (i >> 2) * n;
+    const part = r(0.32, 0.68);
     for (let b = 0; b < 47; b++) {
       const behind = b < 24;
       const tall = b >= 45;
-      const x = r(.21, .79), y = r(.02, .13);
+      const x = r(0.21, 0.79),
+        y = r(0.02, 0.13);
       const extent = x - part;
-      const end = clamp(x + r(-.092, .11) + extent * .26, .074, .926);
-      const curl = r(-.055, .047);
-      const tip = tall ? r(.866, .996) : r(.703, .968) - Math.abs(extent) * .17 - (behind ? 0 : r(.025, .18));
-      const half = n * (tall ? r(.0135, .022) : behind ? r(.009, .025) : r(.021, .047));
-      const ivory = r() < .16;
-      const tone = r(.328, .61) + (ivory ? .084 : 0);
-      const face = r() < .5 ? -1 : 1;
+      const end = clamp(x + r(-0.092, 0.11) + extent * 0.26, 0.074, 0.926);
+      const curl = r(-0.055, 0.047);
+      const tip = tall
+        ? r(0.866, 0.996)
+        : r(0.703, 0.968) - Math.abs(extent) * 0.17 - (behind ? 0 : r(0.025, 0.18));
+      const half = n * (tall ? r(0.0135, 0.022) : behind ? r(0.009, 0.025) : r(0.021, 0.047));
+      const ivory = r() < 0.16;
+      const tone = r(0.328, 0.61) + (ivory ? 0.084 : 0);
+      const face = r() < 0.5 ? -1 : 1;
       for (let j = Math.ceil(n * y); j < n * tip; j++) {
         const t = (j / n - y) / (tip - y);
-        const center = n * (x + (end - x) * t * (.44 + .56 * t) + 4 * curl * t * (1 - t));
-        const w = half * Math.sqrt(1 - t) * (.89 + .49 * smooth(.08, .71, t));
-        const glow = smooth(.48, .976, t);
+        const center = n * (x + (end - x) * t * (0.44 + 0.56 * t) + 4 * curl * t * (1 - t));
+        const w = half * Math.sqrt(1 - t) * (0.89 + 0.49 * smooth(0.08, 0.71, t));
+        const glow = smooth(0.48, 0.976, t);
         for (let k = Math.ceil(center - w - 1); k <= center + w + 1; k++) {
-          const edge = k - center, u = face * edge / (w + .4);
-          const fold = .088 * (1 - Math.abs(u)) + .032 * u - .103 * u * u;
-          const a = smooth(-1, 1, w - Math.abs(edge)) * smooth(0, .21, t);
+          const edge = k - center,
+            u = (face * edge) / (w + 0.4);
+          const fold = 0.088 * (1 - Math.abs(u)) + 0.032 * u - 0.103 * u * u;
+          const a = smooth(-1, 1, w - Math.abs(edge)) * smooth(0, 0.21, t);
           const p = ((j + oy) * width + k + ox) * 4;
           bytes[p] = 255 * (tone + fold) * a + bytes[p] * (1 - a);
           bytes[p + 1] = 255 * t * a + bytes[p + 1] * (1 - a);
-          bytes[p + 2] = 255 * (tall ? glow : ivory ? .44 * glow : 0) * a + bytes[p + 2] * (1 - a);
+          bytes[p + 2] = 255 * (tall ? glow : ivory ? 0.44 * glow : 0) * a + bytes[p + 2] * (1 - a);
           bytes[p + 3] = 255 * a + bytes[p + 3] * (1 - a);
         }
       }
@@ -66,11 +74,9 @@ function paintGrass() {
 const bend = `
   vec3 base=instanceMatrix[3].xyz+modelMatrix[3].xyz;
   vec2 across=vec2(.707107,-.707107);
-  vec2 q=vec2(dot(across,base.xz),-.707107*(base.x+base.z));
-  vec4 tuft=textureLod(grain,q*vec2(.014,.018),0.)-.5;
-  vec2 drift=vec2(q.x+.38*q.y+tuft.a*4.3-time*2.27,q.y+tuft.b*.58);
-  vec4 wind=textureLod(grain,drift*vec2(.017,.0068),0.)-.5;
-  float gust=smoothstep(-.14,.46,wind.a+.27*wind.b);
+  vec4 tuft;
+  vec4 wind=meadowWind(base.xz,time,tuft);
+  float gust=wind.r;
   float seed=fract(dot(base.xz,vec2(39.291,18.405)));
   float curl=clamp(.334+.53*tuft.b+.83*tuft.a+.373*gust+.115*wind.b+.132*(seed-.5),-.41,.95);
   float t=U.y;
@@ -135,15 +141,16 @@ const silk = `
   }`;
 
 export function meadow({ air, pal, land }, { drift } = {}) {
-  const bow = { value: 1 }, arch = { value: 1 };
-  const material = pal.paint(
-    silk,
-    { grass: { value: paintGrass() }, bow, arch },
-    bend,
-    { blending: T.CustomBlending, blendAlpha: .397 },
-  );
-  material.vertexShader = `
-    uniform sampler2D grain,heights,sunMap;
+  const bow = { value: 1 },
+    arch = { value: 1 };
+  const material = pal.paint(silk, { grass: { value: paintGrass() }, bow, arch }, bend, {
+    blending: T.CustomBlending,
+    blendAlpha: 0.397,
+  });
+  material.vertexShader =
+    `
+    ${windField}
+    uniform sampler2D heights,sunMap;
     uniform vec2 sun;
     uniform float bow,arch;
     float shadow(vec2 at,float y){
@@ -154,9 +161,9 @@ export function meadow({ air, pal, land }, { drift } = {}) {
     varying float wave;
   ` + material.vertexShader;
   const strip = new Shape();
-  for (const t of [0, .56, 1])
-    for (const u of [0, .5, 1]) {
-      const j = strip.point(u - .5, t, 0, undefined, u, t);
+  for (const t of [0, 0.56, 1])
+    for (const u of [0, 0.5, 1]) {
+      const j = strip.point(u - 0.5, t, 0, undefined, u, t);
       if (t && u) strip.quad(j - 4, j - 3, j, j - 1);
     }
   const full = strip.index.length;
@@ -171,29 +178,29 @@ export function meadow({ air, pal, land }, { drift } = {}) {
   // the camera axis. An irrational row offset breaks up recurrent gaps.
   const limit = 83.7 * Math.SQRT2;
   for (let j = -590; j <= 590; j++) {
-    const v = j * .201;
+    const v = j * 0.201;
     const side = limit - Math.abs(v);
-    const offset = (j * .618034) % 1;
-    for (let i = -Math.floor(side / .357); i <= side / .357; i++) {
-      const u = (i + offset + r(-.59, .59)) * .357;
-      const roll = noise(u * .52 + 8.32, v * .87) - .5;
-      const d = v + r(-.189, .189) + .31 * roll;
+    const offset = (j * 0.618034) % 1;
+    for (let i = -Math.floor(side / 0.357); i <= side / 0.357; i++) {
+      const u = (i + offset + r(-0.59, 0.59)) * 0.357;
+      const roll = noise(u * 0.52 + 8.32, v * 0.87) - 0.5;
+      const d = v + r(-0.189, 0.189) + 0.31 * roll;
       const x = clamp((u + d) * Math.SQRT1_2, -83.99, 83.99);
       const z = clamp((d - u) * Math.SQRT1_2, -83.99, 83.99);
       if (Math.max(Math.abs(x), Math.abs(z)) < 23) continue;
       const { height, growth, tone, lean, gold } = land.field(x, z);
-      if (growth < .06 || r() > growth * 1.17) continue;
-      const w = (.361 + .425 * height) * r(.87, 1.21);
-      const h = height * r(.854, 1.18) * (1 + .406 * roll) * (drift ? 1 - .35 * drift(x,z,gold) : 1);
+      if (growth < 0.06 || r() > growth * 1.17) continue;
+      const w = (0.361 + 0.425 * height) * r(0.87, 1.21);
+      const h = height * r(0.854, 1.18) * (1 + 0.406 * roll) * (drift ? 1 - 0.35 * drift(x, z, gold) : 1);
       const tile = Math.floor(d / 10) * 128 + Math.floor(u / 10);
-      const contact = .63 + .37 * land.contact(x, z);
+      const contact = 0.63 + 0.37 * land.contact(x, z);
       tone[0] = Math.min(1, tone[0] * contact);
       tone[1] *= contact;
       tone[2] *= contact;
-      field.put(g, x, land.ground(x, z) - .021, z, w, h, w, lean, tone, tile);
+      field.put(g, x, land.ground(x, z) - 0.021, z, w, h, w, lean, tone, tile);
     }
   }
-  for (const m of field.build()) m.boundingSphere.radius += .81;
+  for (const m of field.build()) m.boundingSphere.radius += 0.81;
   g.setDrawRange(0, full);
   return {
     update(zoom) {

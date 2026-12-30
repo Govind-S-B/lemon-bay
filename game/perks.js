@@ -80,7 +80,21 @@ export function starterPerks(kind) {
   return owned;
 }
 
-// Only a successful paid placement draws. One sample selects both rarity
+// One deterministic stream per village, design and paid purchase number.
+// Opening the shop, moving a ghost and loading a save never advance it.
+// Lucky Lemon changes the threshold on the same draw.
+export function rollStream(seed, kind, ordinal) {
+  let x = 2166136261;
+  for (const c of seed + '/' + kind + '/' + ordinal) x = Math.imul(x ^ c.charCodeAt(0), 16777619);
+  return () => {
+    x = (x + 0x6d2b79f5) | 0;
+    let t = Math.imul(x ^ (x >>> 15), x | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// One sample selects both rarity
 // and tier. Neighbour effects each get an independent draw after that.
 export function rollPerks(kind, chance, random) {
   const owned = {};

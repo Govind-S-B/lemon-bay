@@ -1,5 +1,14 @@
 import * as T from 'three';
-import { Shape, Scatter, visibleInstances, random, noise, clamp, smooth, pack } from '../../../scenery/core.js';
+import {
+  Shape,
+  Scatter,
+  visibleInstances,
+  random,
+  noise,
+  clamp,
+  smooth,
+  pack,
+} from '../../../scenery/core.js';
 
 // Sixteen brushes. Rasterize from the back of each lock towards the viewer
 // so the hairs crossing its shoulder run almost the full length of the stem.
@@ -7,9 +16,11 @@ import { Shape, Scatter, visibleInstances, random, noise, clamp, smooth, pack } 
 // three-pixel silhouette in the village overview.
 function fibres() {
   const r = random(71932);
-  const side = 128, size = 4 * side, rgba = new Uint8Array(size * size * 4);
+  const side = 128,
+    size = 4 * side,
+    rgba = new Uint8Array(size * size * 4);
   for (let i = 0; i < 16; i++) {
-    const base = (i % 4 + (i >> 2) * size) * side;
+    const base = ((i % 4) + (i >> 2) * size) * side;
     const crest = r(-0.2, 0.2);
     for (let j = 0; j < 13; j++) {
       const root = r(-0.38, 0.38);
@@ -151,11 +162,13 @@ export function meadow({ late, air, pal, land }) {
   const step = 0.208;
   for (let i = -84; i < 84; i += step) {
     for (let j = -84; j < 84; j += step) {
-      const x = i + step * r(-0.15, 1.15), z = j + step * r(-0.15, 1.15);
+      const x = i + step * r(-0.15, 1.15),
+        z = j + step * r(-0.15, 1.15);
       if (Math.max(Math.abs(x), Math.abs(z)) < 23) continue;
       const { growth, lean, tone, gold, height } = land.field(x, z);
       if (growth < 0.04 || r() > 1.23 * growth) continue;
-      const u = (x - z) * Math.SQRT1_2, v = (x + z) * Math.SQRT1_2;
+      const u = (x - z) * Math.SQRT1_2,
+        v = (x + z) * Math.SQRT1_2;
       const roll = noise(u * 0.226 + 0.127 * v, v * 0.418 + 0.272 * Math.sin(u * 0.715));
       const rise = noise(0.73 * u + roll, 1.39 * v - roll);
       const ridge = smooth(0.08, 0.89, roll * 0.64 + 0.36 * rise);

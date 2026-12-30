@@ -232,11 +232,11 @@ function differences(before, after) {
   return [...changes.values()];
 }
 
-export function previewLinks(sites, catalog, before, id, plot) {
+export function previewLinks(sites, catalog, before, id, plot, rolled) {
   const newBuild = !sites[id];
   const kind = sites[id]?.kind ?? id;
   const free = newBuild && kind === 'press' && !Object.values(sites).some((site) => site.kind === kind);
-  const ghost = { kind, plot, perks: free ? starterPerks(kind) : sites[id]?.perks };
+  const ghost = { kind, plot, perks: free ? starterPerks(kind) : rolled ?? sites[id]?.perks };
   const layout = { ...sites };
   if (plot) layout[id] = ghost;
   else delete layout[id];
@@ -257,7 +257,7 @@ export function previewLinks(sites, catalog, before, id, plot) {
     // No dice are drawn on drag. Neighbour perks are independent, so one
     // all-hits layout identifies every potential gain, including those
     // that benefit only the new shop's neighbours.
-    if (next.near.length) {
+    if (!rolled && next.near.length) {
       const eligible = recipes.filter((rule) => rule.odds[kind]);
       const wins = Object.fromEntries(eligible.map((rule) => [rule.key, true]));
       const hit = resolve({ ...layout, [id]: { ...ghost, perks: wins } }, catalog, edges);
@@ -275,6 +275,7 @@ export function previewLinks(sites, catalog, before, id, plot) {
   }
   return {
     ...next,
+    before,
     after,
     newBuild,
     free,

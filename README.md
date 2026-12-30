@@ -26,6 +26,10 @@ The first purchase of each design uses the prices below. Additional copies cost 
 | Factory | $56,000 | $28,000 every 26 s | $112,000 | $98,000 |
 | Corporate Tower | $365,000 | $220,000 every 40 s | $660,000 | $620,000 |
 
+**Next 3** on a Shop card shows upcoming builds from left to right. A dash means an ordinary roll. Stacked icons indicate multiple perks. Each village has a stable sequence per design. Only a successful purchase advances it. The free stand appears in sequence without consuming a paid roll.
+
+While you drag, each shop whose income changes shows its own gain or loss per second. Green numbers show gains and red numbers show losses. This includes the shop you move or build. The top left shows projected village income per second. Roof labels show changes in sale time, sale value and upgrade discounts. Full tills pause sales until you collect. Lemonade Row counts nearby stands even when income is paused. The shop lists regular prices. A qualifying plot shows the discounted build price and any change in Legendary odds. Blocked plots clear the numbers. After moving a business, choose **Show more** to review income and perk changes, or **Undo** to restore its position.
+
 ## Vault and shop progression
 
 Open **Vault** to see stored cash, remaining space, crew income and the next fee. Expand the upgrade details to compare all seven shop limits. Paying the fee raises storage and unlocks purchases. Shops keep their current levels until you pay for those upgrades.
@@ -150,7 +154,7 @@ Perk icons stay hidden during ordinary play. Inspect a perk in a business panel 
 
 **Lucky Lemon belongs to one stand.** Moving that stand moves its area of influence. Demolishing it removes the perk without passing it to another stand. If you have no stands left, the next free stand gets the perk.
 
-Use **Show range** during placement to see the boundary. A question mark indicates a possible match. Active neighbours show the bonus they provide. **At risk** marks neighbours that would lose a benefit. The demolition dialog names the affected shops and perks before you confirm. Discounted prices round up to whole dollars per level. Choose **Move instead** to try another plot before giving up a benefit.
+Use **Show range** during placement to see the boundary. Active neighbours show the bonus they provide. **At risk** marks neighbours that would lose a benefit. The demolition dialog names the affected shops and perks before you confirm. Discounted prices round up to whole dollars per level. Choose **Move instead** to try another plot before giving up a benefit.
 
 Tap a business to see its partners and sale interval, or open **Vault** for a list. Moving or removing a partner keeps work already done toward the next sale. The remaining work runs at the new speed, including while you’re away.
 

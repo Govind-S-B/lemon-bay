@@ -16,6 +16,7 @@ import { press } from './objects/press.js';
 import { hall as vault } from './objects/hall.js';
 import { signpost } from './objects/lot.js';
 import { news, pizza, coffee, market, factory, tower } from './objects/businesses.js';
+export const PREVIEW_LIFT = 0.24;
 export const designs = { press, news, pizza, coffee, market, factory, tower, vault };
 
 // The shop preview, active models and gallery all use the same normalized
@@ -445,7 +446,7 @@ export function buildTown(palette, factories = designs, renderer, exhibit, road)
         elapsed >= 0 && elapsed < 0.46
           ? Math.max(0, 1 - elapsed / 0.46) * Math.abs(Math.sin(elapsed * 13))
           : 0;
-      root.position.set(x, moving ? 0.24 : 0.18 * bounce, z);
+      root.position.set(x, moving ? PREVIEW_LIFT : 0.18 * bounce, z);
     }
     // Pedestrians yield to the employees' positions in this frame.
     const pose = preview ? null : walkers.update(t, state, plan, true, traffic);

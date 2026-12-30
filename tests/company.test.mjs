@@ -9,6 +9,8 @@ async function setup(t, start = 1000) {
   let now = start;
   const store = memoryStorage();
   const open = () => company({ store, now: () => now });
+  // This village's first paid stand is 100× with Lemonade Row.
+  t.mock.method(crypto, 'randomUUID', () => '00000000-0000-4000-8000-000000011681', { times: 1 });
   const game = await open();
   const first = () => game.purchase('build', 'press', [-0.5, 0.5]);
   function wait(dt) {
@@ -24,7 +26,6 @@ async function setup(t, start = 1000) {
     assert.ok(game.purchase('hire', id));
     return id;
   }
-  t.mock.method(Math, 'random', () => 0.98);
   return { game, saves: game.saves, first, hire, store, open, wait, now: () => now };
 }
 async function verify(saves, id = saves.id) {
@@ -170,7 +171,6 @@ test('compressed pages, perk rolls, snapshots, filtered decisions and seeking al
   const { game, wait, saves, hire, open, store } = await setup(t);
   const id = hire();
   wait(300000);
-  Math.random.mock.mockImplementation(() => 0);
   const rare = game.purchase('build', 'press', [4.5, 0.5]);
   assert.deepEqual(game.state.sites[rare].perks, { legendary: 100, lemonadeRow: true });
   assert.ok(game.purchase('invest', rare, 5));
@@ -185,7 +185,6 @@ test('compressed pages, perk rolls, snapshots, filtered decisions and seeking al
   wait(60000);
   const lost = structuredClone(game.state.sites[rare]);
   game.purchase('demolish', rare);
-  Math.random.mock.mockImplementation(() => 0.99);
   const rebuilt = game.purchase('build', 'press', lost.plot);
   assert.deepEqual(game.state.sites[rebuilt].perks, {});
   assert.equal(game.state.purchases.press, 2);

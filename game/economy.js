@@ -3,6 +3,7 @@ import {
   perks,
   legendaryChance,
   rollPerks,
+  rollStream,
   starterPerks,
   restorePerks,
   productionFactor,
@@ -120,25 +121,70 @@ export function buildingPerks(state, id) {
   return rows;
 }
 
-// A ghost replaces its original plot. Omitting the new plot previews
-// demolition. Include neighbours that lose a bonus even on a partner swap.
-export function comboPreview(state, id, plot) {
-  const kind = state.sites[id]?.kind ?? id;
-  if (kind === 'vault') return null;
-  const link = previewLinks(state.sites, catalog, combos(state), id, plot);
-  let delta = 0n;
+function paidRoll(kind, ordinal, seed, boost) {
+  return rollPerks(kind, legendaryChance(kind, ordinal, boost), rollStream(seed, kind, ordinal));
+}
+
+export function upcoming(state, kind, { rollSeed, boost = 1 } = {}) {
+  const free = !quote(state, kind).price;
+  let ordinal = state.purchases[kind] || 0;
+  return Array.from({ length: 3 }, (_, index) => {
+    if (free && !index) return { owned: starterPerks(kind) };
+    const owned = paidRoll(kind, ordinal, rollSeed, boost);
+    const lucky = paidRoll(kind, ordinal, rollSeed, boost * (1 + perks.luckyLemon.percent / 100));
+    ordinal++;
+    return { owned, lucky: lucky.legendary !== owned.legendary ? lucky.legendary : undefined };
+  });
+}
+
+// Compute both rates before display rounding, including neighbours affected
+// indirectly when a Tower gains or loses a trade. Reuse the layout while idle.
+export function projectedIncome(state, id, link) {
+  const siteDeltas = new Map();
+  let before = 0n,
+    after = 0n;
   for (const [key, old] of combos(state)) {
     const site = state.sites[key];
-    const next = link.after.get(key);
     if (tillFull(site)) continue;
-    if (next && old.speed === next.speed && old.sale === next.sale && old.sponsorTypes === next.sponsorTypes)
-      continue;
-    delta -= rateUnits(site, old);
-    if (next) delta += rateUnits(site, next);
+    const next = link.after.get(key);
+    const units = rateUnits(site, old);
+    before += units;
+    if (!next) continue;
+    const updated = old.speed === next.speed && old.sale === next.sale && old.sponsorTypes === next.sponsorTypes
+      ? units
+      : rateUnits(site, next);
+    after += updated;
+    if (updated !== units) siteDeltas.set(key, displayRate(updated - units));
   }
-  if (plot && !state.sites[id]) delta += rateUnits({ kind, level: 1 }, link);
-  link.rateDelta = displayRate(delta);
-  return link;
+  if (link.newBuild && link.after.has(id)) {
+    const added = rateUnits({ kind: id, level: 1, perks: link.rolled }, link);
+    after += added;
+    siteDeltas.set(id, displayRate(added));
+  }
+  const delta = after - before;
+  return {
+    siteDeltas,
+    rate: displayRate(after),
+    rateDelta: displayRate(delta),
+    tenths: before ? (delta * 1000n) / before : null,
+  };
+}
+
+export function comboPreview(state, id, plot, { rollSeed, boost = 1 } = {}) {
+  const kind = state.sites[id]?.kind ?? id;
+  if (kind === 'vault') return null;
+  let rolled;
+  if (rollSeed && plot && !state.sites[id] && quote(state, kind).price) {
+    const { luck } = placementBonuses(state.sites, catalog, kind, plot);
+    rolled = paidRoll(kind, state.purchases[kind] || 0, rollSeed, boost * (1 + luck / 100));
+  }
+  const link = previewLinks(state.sites, catalog, combos(state), id, plot, rolled);
+  link.rolled = rolled;
+  if (link.newBuild && plot) {
+    link.baseOffer = quote(state, kind, boost);
+    link.offer = placementQuote(state, kind, boost, link);
+  }
+  return Object.assign(link, projectedIncome(state, id, link));
 }
 
 // Only a new build can benefit from nearby luck and construction discounts.
@@ -430,7 +476,7 @@ function openSite(kind, plot, name, perks) {
   return { kind, plot: [...plot], name, perks, level: 1, manager: false, auto: false, till: 0n, elapsed: 0 };
 }
 
-export function act(state, action, id, data, { random = Math.random, boost = 1 } = {}) {
+export function act(state, action, id, data, { random, boost = 1, rollSeed } = {}) {
   if (action === 'build') {
     if (!shops.includes(id) || obstruction(state, id, data)) return false;
     const { price, chance } = placementQuote(
@@ -440,7 +486,8 @@ export function act(state, action, id, data, { random = Math.random, boost = 1 }
       placementBonuses(state.sites, catalog, id, data),
     );
     if (price > state.coins) return false;
-    const perks = price ? rollPerks(id, chance, random) : starterPerks(id);
+    const draw = random ?? (rollSeed ? rollStream(rollSeed, id, state.purchases[id] || 0) : Math.random);
+    const perks = price ? rollPerks(id, chance, draw) : starterPerks(id);
     const title = catalog[id].title;
     let name = title;
     const taken = new Set(Object.values(state.sites).map((s) => s.name));

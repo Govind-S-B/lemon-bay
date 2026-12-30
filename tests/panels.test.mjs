@@ -11,6 +11,8 @@ function stand() {
 
 test('the HUD has no settings gear, icon switch or developer controls', () => {
   const hud = interfaceMarkup();
+  assert.match(hud, /id="rate"/);
+  assert.doesNotMatch(hud, /rate-change/);
   assert.doesNotMatch(hud, /settings|perk-icons|role="switch"/i);
   assert.doesNotMatch(hud, /scientific notation|data-do="saves"|replay|leaderboard/i);
 });
@@ -128,7 +130,8 @@ test('Industrial Supply lets the player enter placement with just the discounted
   assert.ok(state.sites[supplier].perks.industrialSupply);
   state.coins = 234n;
   const card = panelMarkup(state, 'shop').split('</article>')[0];
-  assert.match(card, /near Industrial Supply/);
+  assert.doesNotMatch(card, /near Industrial Supply|shop-discount|From /);
+  assert.match(card, /Build <span class="cost" aria-label="\$260"/);
   assert.match(card, /data-id="pizza"[^>]*data-price="234"/);
   assert.equal(act(state, 'build', 'pizza', [-12, -12]), false);
   assert.ok(act(state, 'build', 'pizza', [12, 8]));

@@ -93,13 +93,14 @@ export function showcase(mode = 'businesses', luck, options = new URLSearchParam
     state,
     tick,
     preview: true,
+    rollSeed: mode,
     boost,
     canSave: () => false,
     refresh: () => false,
     onUpdate() {},
     purchase(action, id, value) {
       tick();
-      return act(state, action, id, value, { boost });
+      return act(state, action, id, value, { boost, rollSeed: mode });
     },
   };
 }

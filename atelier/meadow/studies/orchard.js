@@ -1,4 +1,13 @@
-import { Shape, Scatter, visibleInstances, clamp, smooth, noise, random, TAU } from '../../../scenery/core.js';
+import {
+  Shape,
+  Scatter,
+  visibleInstances,
+  clamp,
+  smooth,
+  noise,
+  random,
+  TAU,
+} from '../../../scenery/core.js';
 import { plantGeometry } from '../../../scenery/plants.js';
 
 // A blade stands up first, then opens into a shallow arch and curls down
@@ -201,7 +210,12 @@ export function meadow({ late, air, pal, land }) {
   const tops = [tuft(15313, true), tuft(73134, true)];
   const uniforms = { foldLight: { value: 1 }, distanceFade: { value: 0 } };
   const sprays = new Scatter(late, pal.paint(paint, uniforms, volume), 'Orchard • meadow fans', true);
-  const breaths = new Scatter(air, pal.paint(paint, uniforms, volume + ripple), 'Orchard • wind ripples', true);
+  const breaths = new Scatter(
+    air,
+    pal.paint(paint, uniforms, volume + ripple),
+    'Orchard • wind ripples',
+    true,
+  );
   const r = random(521644);
   const breeze = random(37109);
   const step = 0.274;

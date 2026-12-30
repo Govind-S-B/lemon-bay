@@ -4,7 +4,8 @@ import { clamp } from '../../scenery/core.js';
 // The turf inside the original board keeps the village's tile scale,
 // grain and edge shading. The wild grass takes over in a broken fringe.
 function paint(pal, surface) {
-  const material = pal.paint(`
+  const material = pal.paint(
+    `
   uniform sampler2D blades;
   varying vec4 habitat;
   varying float foot;
@@ -68,91 +69,110 @@ function paint(pal, surface) {
     color=mix(color,lit,smoothstep(15.,20.,edge));
     gl_FragColor=vec4(color*foot,mix(.57,.207,border));
   }`,
-  {blades: pal.blades},
-  'U*=1./1024.; habitat=growthMask; foot=contact;',
-  {defines: {SOFT_GROUND: 1}});
-  material.vertexShader = 'attribute vec4 growthMask; attribute float contact; varying vec4 habitat; varying float foot;\n'
-    + material.vertexShader;
+    { blades: pal.blades },
+    'U*=1./1024.; habitat=growthMask; foot=contact;',
+    { defines: { SOFT_GROUND: 1 } },
+  );
+  material.vertexShader =
+    'attribute vec4 growthMask; attribute float contact; varying vec4 habitat; varying float foot;\n' +
+    material.vertexShader;
   return material;
 }
 
 // Every tile reads its neighbours' heights for identical seam normals. Double
 // the sampling through the lake on both axes without introducing T-junctions.
-function axis(from,to) {
+function axis(from, to) {
   const a = [];
-  for(let i=-84; i<84; i+=i>=from && i<to ? .125 : .25) a.push(i);
+  for (let i = -84; i < 84; i += i >= from && i < to ? 0.125 : 0.25) a.push(i);
   a.push(84);
   return a;
 }
-export function terrain(group,pal,land,surface='') {
-  const material=paint(pal,surface);
-  const xs=axis(-16,20), zs=axis(-50,-26), stride=xs.length;
-  const relief=new Float32Array(stride*zs.length);
-  for(let j=0; j<zs.length; j++)
-    for(let i=0; i<xs.length; i++) relief[j*stride+i]=land.ground(xs[i],zs[j]);
+export function terrain(group, pal, land, surface = '') {
+  const material = paint(pal, surface);
+  const xs = axis(-16, 20),
+    zs = axis(-50, -26),
+    stride = xs.length;
+  const relief = new Float32Array(stride * zs.length);
+  for (let j = 0; j < zs.length; j++)
+    for (let i = 0; i < xs.length; i++) relief[j * stride + i] = land.ground(xs[i], zs[j]);
 
   const grids = new Map();
-  function grid(w,h) {
-    const key=w*128+h;
-    if(!grids.has(key)) {
-      const index = new Uint16Array(6*w*h);
-      let k=0;
-      for(let j=0;j<h;j++)
-        for(let i=0;i<w;i++){
-          const a=j*(w+1)+i,b=a+w+1;
-          index[k++]=a;index[k++]=b;index[k++]=a+1;
-          index[k++]=b;index[k++]=b+1;index[k++]=a+1;
+  function grid(w, h) {
+    const key = w * 128 + h;
+    if (!grids.has(key)) {
+      const index = new Uint16Array(6 * w * h);
+      let k = 0;
+      for (let j = 0; j < h; j++)
+        for (let i = 0; i < w; i++) {
+          const a = j * (w + 1) + i,
+            b = a + w + 1;
+          index[k++] = a;
+          index[k++] = b;
+          index[k++] = a + 1;
+          index[k++] = b;
+          index[k++] = b + 1;
+          index[k++] = a + 1;
         }
-      grids.set(key,new T.BufferAttribute(index,1));
+      grids.set(key, new T.BufferAttribute(index, 1));
     }
     return grids.get(key);
   }
-  function patch(i0,j0,w,h) {
-    const count=(w+1)*(h+1);
-    const x0=xs[i0],z0=zs[j0];
-    const pos=new Int16Array(count*3), normals=new Int8Array(count*3),
-      colors=new Uint8Array(count*3), habitat=new Uint8Array(count*4),
-      paths=new Int16Array(count*2), contacts=new Uint8Array(count);
-    for (let j=j0,k=0; j<=j0+h; j++) {
-      const a=Math.max(j-1,0), b=Math.min(j+1,zs.length-1), z=zs[j];
-      for (let i=i0; i<=i0+w; i++,k++) {
-        const x=xs[i], y=relief[j*stride+i], l=Math.max(i-1,0), r=Math.min(i+1,stride-1);
-        const dx=(relief[j*stride+l]-relief[j*stride+r])/(xs[r]-xs[l]);
-        const dz=(relief[a*stride+i]-relief[b*stride+i])/(zs[b]-zs[a]);
-        const unit=127/Math.sqrt(1+dx*dx+dz*dz);
-        const bank=land.shore(x,z), track=land.path(x,z);
-        const f=land.field(x,z,bank,track);
-        pos[3*k]=(x-x0)*2048;
-        pos[3*k+1]=Math.round(y*2048);
-        pos[3*k+2]=(z-z0)*2048;
-        normals[3*k]=Math.round(dx*unit);
-        normals[3*k+1]=Math.round(unit);
-        normals[3*k+2]=Math.round(dz*unit);
-        for(let c=0;c<3;c++) colors[3*k+c]=Math.round(255*clamp(f.tone[c]));
-        habitat[4*k]=Math.round(255*f.gold);
-        habitat[4*k+1]=Math.round(255*f.growth);
-        habitat[4*k+2]=Math.round(255*f.wood);
-        habitat[4*k+3]=Math.round(255*f.height);
-        paths[2*k]=Math.round(bank*1024);
-        paths[2*k+1]=Math.round(Math.min(10,track)*1024);
-        contacts[k]=Math.round(land.contact(x,z)*255);
+  function patch(i0, j0, w, h) {
+    const count = (w + 1) * (h + 1);
+    const x0 = xs[i0],
+      z0 = zs[j0];
+    const pos = new Int16Array(count * 3),
+      normals = new Int8Array(count * 3),
+      colors = new Uint8Array(count * 3),
+      habitat = new Uint8Array(count * 4),
+      paths = new Int16Array(count * 2),
+      contacts = new Uint8Array(count);
+    for (let j = j0, k = 0; j <= j0 + h; j++) {
+      const a = Math.max(j - 1, 0),
+        b = Math.min(j + 1, zs.length - 1),
+        z = zs[j];
+      for (let i = i0; i <= i0 + w; i++, k++) {
+        const x = xs[i],
+          y = relief[j * stride + i],
+          l = Math.max(i - 1, 0),
+          r = Math.min(i + 1, stride - 1);
+        const dx = (relief[j * stride + l] - relief[j * stride + r]) / (xs[r] - xs[l]);
+        const dz = (relief[a * stride + i] - relief[b * stride + i]) / (zs[b] - zs[a]);
+        const unit = 127 / Math.sqrt(1 + dx * dx + dz * dz);
+        const bank = land.shore(x, z),
+          track = land.path(x, z);
+        const f = land.field(x, z, bank, track);
+        pos[3 * k] = (x - x0) * 2048;
+        pos[3 * k + 1] = Math.round(y * 2048);
+        pos[3 * k + 2] = (z - z0) * 2048;
+        normals[3 * k] = Math.round(dx * unit);
+        normals[3 * k + 1] = Math.round(unit);
+        normals[3 * k + 2] = Math.round(dz * unit);
+        for (let c = 0; c < 3; c++) colors[3 * k + c] = Math.round(255 * clamp(f.tone[c]));
+        habitat[4 * k] = Math.round(255 * f.gold);
+        habitat[4 * k + 1] = Math.round(255 * f.growth);
+        habitat[4 * k + 2] = Math.round(255 * f.wood);
+        habitat[4 * k + 3] = Math.round(255 * f.height);
+        paths[2 * k] = Math.round(bank * 1024);
+        paths[2 * k + 1] = Math.round(Math.min(10, track) * 1024);
+        contacts[k] = Math.round(land.contact(x, z) * 255);
       }
     }
-    const g=new T.BufferGeometry();
-    g.setAttribute('position',new T.BufferAttribute(pos,3));
-    g.setAttribute('normal',new T.BufferAttribute(normals,3,true));
-    g.setAttribute('color',new T.BufferAttribute(colors,3,true));
-    g.setAttribute('growthMask',new T.BufferAttribute(habitat,4,true));
-    g.setAttribute('contact',new T.BufferAttribute(contacts,1,true));
-    g.setAttribute('uv',new T.BufferAttribute(paths,2));
-    g.setIndex(grid(w,h));
-    const mesh=new T.Mesh(g,material);
-    mesh.position.set(x0,0,z0);
-    mesh.scale.setScalar(1/2048);
-    mesh.name='Pasture • turf and folded hills';
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new T.BufferAttribute(normals, 3, true));
+    g.setAttribute('color', new T.BufferAttribute(colors, 3, true));
+    g.setAttribute('growthMask', new T.BufferAttribute(habitat, 4, true));
+    g.setAttribute('contact', new T.BufferAttribute(contacts, 1, true));
+    g.setAttribute('uv', new T.BufferAttribute(paths, 2));
+    g.setIndex(grid(w, h));
+    const mesh = new T.Mesh(g, material);
+    mesh.position.set(x0, 0, z0);
+    mesh.scale.setScalar(1 / 2048);
+    mesh.name = 'Pasture • turf and folded hills';
     group.add(mesh);
   }
-  for(let i=0;i<xs.length-1;i+=56)
-    for(let j=0;j<zs.length-1;j+=56)
-      patch(i,j,Math.min(56,xs.length-i-1),Math.min(56,zs.length-j-1));
+  for (let i = 0; i < xs.length - 1; i += 56)
+    for (let j = 0; j < zs.length - 1; j += 56)
+      patch(i, j, Math.min(56, xs.length - i - 1), Math.min(56, zs.length - j - 1));
 }

@@ -182,7 +182,7 @@ export async function company(options = {}) {
     input();
     const cash = state.coins,
       oldLevel = state.sites[id]?.level;
-    const result = act(state, action, id, value);
+    const result = act(state, action, id, value, { rollSeed: run.id });
     if (!result) return result;
     const levels = action === 'invest' ? state.sites[id].level - oldLevel : 0;
     const completed = afterAction(run, state, action, cash, levels);
@@ -342,6 +342,7 @@ export async function company(options = {}) {
   };
   if (channel) channel.onmessage = () => flush().then(refresh).catch(failed);
   return {
+    get rollSeed() { return run.id; },
     get peakBalance() {
       return run.lifetime.peakBalance;
     },

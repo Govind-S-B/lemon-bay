@@ -1,9 +1,9 @@
 import {
   catalog, shops, businesses, upgradeQuote, production, saleStats, placementQuote,
-  vaultInfo,
+  vaultInfo, upcoming,
 } from './economy.js';
 import { icon, employeeFor } from './art.js';
-import { perkSection, comboLoss, holdingCombo } from './combo-ui.js';
+import { badge, perkSection, comboLoss, holdingCombo } from './combo-ui.js';
 import { rushCard } from './rush-ui.js';
 
 import { vaultTerms, levelLimit, nextMilestone } from './progression.js';
@@ -48,6 +48,8 @@ export function interfaceMarkup() {
   <button class="launch corner" id="shop" data-do="open" data-id="shop">
     <span class="medal">${icon('press')}</span><span class="label">Shop</span>
   </button>
+  <span id="row-hint" role="status" hidden></span>
+  <div id="income-changes" hidden></div>
   <div id="combo-pins"></div>
   <section id="combo-inspection" aria-label="Perk details" hidden></section>
   <div id="placement" hidden>
@@ -66,39 +68,55 @@ function earnings({ batch, period }) {
   return `<span class="earnings">${icon('coin')}<b aria-label="${cash(batch)}">${compactCash(batch)}</b><span><span aria-hidden="true">/ </span><span class="sr"> every </span>${seconds}s</span></span>`;
 }
 
-function store(state) {
+function forecast(state, kind, rules) {
+  const rolls = upcoming(state, kind, rules);
+  const slots = rolls.map(({ owned, lucky }, i) => {
+    const keys = Object.keys(owned);
+    const bonus = owned.legendary;
+    const text = keys.map((k) => perks[k].name + (k === 'legendary' ? ' ' + bonus + '×' : '')).join(' + ') || 'Ordinary';
+    const detail = text + (lucky ? ' · Legendary ' + lucky + '× near Lucky Lemon' : '');
+    const icons = keys.map((key) => badge(perks[key])).join('');
+    return `<span class="roll ${keys.length ? 'reward' : 'plain'}" role="img" aria-label="${i + 1}. ${detail}">${icons}</span>`;
+  });
+  return `<div class="rolls"><b>Next 3</b>${slots.join('')}</div>`;
+}
+
+function store(state, rules) {
   // Pick once on open so passive income never moves a button during a tap.
   // Let someone with just enough for a discounted plot enter placement.
   // The preview and final purchase both reprice against the chosen plot.
   const supplier = Object.values(state.sites).some((site) => site.perks?.industrialSupply);
   const offerArea = supplier ? { construction: perks.industrialSupply.percent } : null;
-  const offers = shops.map((kind) => ({ kind, ...placementQuote(state, kind, 1, offerArea) }));
+  const offers = shops.map((kind) => {
+    const { count, price } = placementQuote(state, kind);
+    const minimum = supplier ? placementQuote(state, kind, 1, offerArea).price : price;
+    return { kind, price, count, minimum };
+  });
   const featured = offers.reduce((best, offer) => {
-    if (best.price > state.coins) return offer.price < best.price ? offer : best;
-    return offer.price <= state.coins && offer.price > best.price ? offer : best;
+    if (best.minimum > state.coins) return offer.minimum < best.minimum ? offer : best;
+    return offer.minimum <= state.coins && offer.price > best.price ? offer : best;
   });
   const ordered = [featured, ...offers.filter((offer) => offer !== featured)];
-  const cards = ordered.map(({ kind, price, count }) => {
+  const cards = ordered.map(({ kind, price, count, minimum }) => {
     const spec = catalog[kind];
     const stats = production(kind);
     const title = spec.title;
-    const priceLabel = price ? (supplier ? 'From ' : 'Build ') + cost(price) : 'Build free';
-    const near = supplier && price ? ' near Industrial Supply' : '';
+    const priceLabel = price ? 'Build ' + cost(price) : 'Build free';
     return `<article class="product ${spec.color}${kind === featured.kind ? ' featured' : ''}">
       <div class="artboard">${icon(kind)}</div>
       <div class="product-name">
         <h3>${title}</h3>
-        <small>${spec.size}×${spec.size} tiles${count ? ' · ' + count + ' built' : ''}</small>
+        <small>${spec.size}×${spec.size} tiles${count ? '<span>' + count + ' built</span>' : ''}</small>
       </div>
       <div class="shop-stats">
         ${earnings(stats)}
         <span class="capacity">Capacity <b>${cash(stats.capacity)}</b></span>
       </div>
-      ${button('build', kind, 'green', priceLabel, price, 'Build ' + title + (price ? ' for ' + cash(price) + near : ' for free'))}
+      ${button('build', kind, 'green', priceLabel, minimum, 'Build ' + title + (price ? ' for ' + cash(price) : ' for free'))}
+      ${forecast(state, kind, rules)}
     </article>`;
   });
-  const hint = supplier ? '<p class="shop-discount">Build near Industrial Supply for the prices shown.</p>' : '';
-  return hint + `<div class="storefront">${cards.join('')}</div>`;
+  return `<div class="storefront">${cards.join('')}</div>`;
 }
 
 function employee(state, id, small = false) {
@@ -268,7 +286,7 @@ function menuTabs(page) {
     .join('')}</nav>`;
 }
 
-export function panelMarkup(state, page, back, count = 1, removing = false) {
+export function panelMarkup(state, page, back, count = 1, removing = false, rules = {}) {
   const site = state.sites[page];
   const business = site && page !== 'vault';
   const header = business
@@ -278,7 +296,7 @@ export function panelMarkup(state, page, back, count = 1, removing = false) {
   const body = removing
     ? demolition(state, page)
     : page === 'shop'
-      ? store(state)
+      ? store(state, rules)
       : page === 'crew'
         ? roster(state)
         : page === 'vault'
