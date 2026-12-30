@@ -1,14 +1,14 @@
 import { test, equal, deepEqual, ok, throws, T, mockGL } from './scene.mjs';
-import { knots } from '../game/knots.js';
-import { canopyModels, canopyTransfer, atlasSize } from '../scenery/canopy.js';
-import { hash, mix, noise, random, smooth, Shape } from '../scenery/core.js';
-import { palette } from '../scenery/materials.js';
-import { fieldData, finishField } from '../scenery/meadow/field.js';
-import { surface } from '../scenery/meadow/grass.js';
-import { landscape } from '../scenery/meadow/land.js';
-import { terrain } from '../scenery/meadow/terrain.js';
-import { raster } from '../scenery/raster.js';
-import { settings, pitch } from '../scenery/settings.js';
+import { knots } from '../src/rendering/knots.js';
+import { canopyModels, canopyTransfer, atlasSize } from '../src/scenery/canopy.js';
+import { hash, mix, noise, random, smooth, Shape } from '../src/scenery/core.js';
+import { palette } from '../src/scenery/materials.js';
+import { fieldData, finishField } from '../src/scenery/meadow/field.js';
+import { surface } from '../src/scenery/meadow/grass.js';
+import { landscape } from '../src/scenery/meadow/land.js';
+import { terrain } from '../src/scenery/meadow/terrain.js';
+import { raster } from '../src/scenery/raster.js';
+import { settings, pitch } from '../src/scenery/settings.js';
 
 test('neighboring lattice samples and seeded colors retain unsigned arithmetic across wraparound', () => {
   function direct(x, z) {

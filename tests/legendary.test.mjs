@@ -8,8 +8,8 @@ import {
   production, projectedIncome, quote, saleStats, shops, siteProduction, tillFull, totals,
   townLot, upcoming, vaultTerms,
 } from './villages.mjs';
-import { panelMarkup } from '../game/panels.js';
-import { legendaryChance, rollPerks, rollStream } from '../game/perks.js';
+import { panelMarkup } from '../src/ui/panels.js';
+import { legendaryChance, rollPerks, rollStream } from '../src/simulation/perks.js';
 
 const starter = [-10.5, -10.5];
 const lot = [0.5, 0.5];
@@ -471,7 +471,7 @@ test('shop forecasts rolls separately from base stats while crew stays neutral',
 });
 
 test('legendary shops use perk pins and have no particle meshes', async () => {
-  const { buildTown, workshopState } = await import('../game/town.js');
+  const { buildTown, workshopState } = await import('../src/rendering/town.js');
   const town = buildTown({});
   const [s, id] = paid('press', lot, 0);
   advance(s, 6000);

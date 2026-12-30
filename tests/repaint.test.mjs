@@ -1,4 +1,4 @@
-import { attach } from '../game/objects/kit.js';
+import { attach } from '../src/buildings/kit.js';
 import {
   test, equal, deepEqual, ok, T, rendererFor, ortho, cameraAt, markerFixture, boxTown,
   frameGL, pitch, aimCamera, resizeView, viewProjection, mapView, watchPass,

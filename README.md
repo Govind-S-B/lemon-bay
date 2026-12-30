@@ -26,7 +26,7 @@ Confirm a purchase with **Build** or a move with **Place**. Only moves offer **U
 
 ## Progression and perks
 
-Each of the first eight Vault levels unlocks five shop levels. From Vault 9 on, the limit is the cost of each upgrade after discounts. Upgrading the Vault increases storage and raises that limit. The [progression formulas](game/progression.js) continue beyond level 40. Money uses whole-dollar BigInts. The [formatter](game/format.js) displays named amounts such as **$1.234 Million**.
+Each of the first eight Vault levels unlocks five shop levels. From Vault 9 on, the limit is the cost of each upgrade after discounts. Upgrading the Vault increases storage and raises that limit. The [progression formulas](src/simulation/progression.js) continue beyond level 40. Money uses whole-dollar BigInts. The [formatter](src/ui/format.js) displays named amounts such as **$1.234 Million**.
 
 Neighbour perks reach up to five tiles between plot edges. One owner can activate a pair or a row. A benefit applies once per shop, and different perks can combine.
 
@@ -40,13 +40,13 @@ Neighbour perks reach up to five tiles between plot edges. One owner can activat
 | Corporate Sponsorship | Tower near different non-Tower businesses | Guaranteed on every Tower | Tower sales multiply by 1.31 per different type. Each neighbour receives its strongest nearby Tower multiplier once |
 | Lucky Lemon | Free stand + new paid build | Guaranteed on the free stand only | 50% higher legendary chance |
 
-**Legendary** gives 10×, 25× or 100× sales. Only Legendary odds halve after every 10 paid purchases of that design, up to four times. [Perk rules](game/perks.js) define the odds and multipliers.
+**Legendary** gives 10×, 25× or 100× sales. Only Legendary odds halve after every 10 paid purchases of that design, up to four times. [Perk rules](src/simulation/perks.js) define the odds and multipliers.
 
 **Rush Hour** starts with a visiting coach. Tap the clock over the chosen business to play its mini-game. Scoring 2,000 points earns that business 10× sales and till capacity for ten minutes. Each additional 200 points adds 1×, up to 100×.
 
 ## Local saves and replay
 
-Each village has a UUID. IndexedDB stores the current snapshot, summary, Vault records and a [compressed action history](game/journal.js). Recording runs silently. Inactive villages catch up when loaded. Archived villages stay frozen until resumed.
+Each village has a UUID. IndexedDB stores the current snapshot, summary, Vault records and a [compressed action history](src/persistence/journal.js). Recording runs silently. Inactive villages catch up when loaded. Archived villages stay frozen until resumed.
 
 Open the browser console and run `lemonDebug.saves.open()` to manage villages, compare local runs and watch replays. These controls are available only through the console.
 
@@ -86,7 +86,7 @@ Active time counts up to 60 seconds after opening the village, returning to its 
 
 ## Run locally
 
-With Python 3 installed, run `python3 serve.py` and open [the village](http://127.0.0.1:4175/). You can also run `npm start`. Playing from source requires no package installation.
+With Python 3 installed, run `python3 build/serve.py` and open [the village](http://127.0.0.1:4175/). You can also run `npm start`. Playing from source requires no package installation.
 
 The live site, local source and build preview each have separate saves. To measure a running village, use `await lemonDebug.start()`, `lemonDebug.snapshot()` and `lemonDebug.stop()` in the console.
 
@@ -101,7 +101,7 @@ npm run build
 npm run preview
 ```
 
-Open the [build preview](http://127.0.0.1:4197/). The packer creates `dist/` and reports the initial and total sizes. Move an existing `dist/` aside before rebuilding, or choose a fresh output directory with `node ship/pack.mjs . another-directory`.
+Open the [build preview](http://127.0.0.1:4197/). The packer creates `dist/` and reports the initial and total sizes. Move an existing `dist/` aside before rebuilding, or choose a fresh output directory with `node build/pack.mjs . another-directory`.
 
 ## GitHub Pages
 
@@ -115,9 +115,23 @@ Edit the pages in [`wiki/`](wiki/) directly. The build copies the pages and imag
 
 ## Source guide
 
-[`main.js`](main.js) starts the game. [`game/`](game/) contains the simulation, interface, storage and replay code. [`engine.js`](engine.js) renders the village, and [`field.js`](field.js) runs the terrain worker. Tests live in [`tests/`](tests/) and the static packer lives in [`ship/`](ship/).
+[`src/core/main.js`](src/core/main.js) starts the game. The source is grouped by responsibility.
 
-[Glade](scenery/glade.js) generates the landscape. Terrain generation runs locally on the main thread when a worker is unavailable. The [grain kernel](kernels/grain.wat) is embedded in [raster.js](scenery/raster.js) with a [JavaScript fallback](scenery/fallback.js). After editing the kernel, run `node kernels/rebuild.mjs` with WABT 1.0.39 installed. Add `--check` to verify the embedded bytes.
+| Directory | Contents |
+| --- | --- |
+| [core](src/core/) | Startup, game loop and village sessions |
+| [simulation](src/simulation/) | Economy, progression, perks, combinations, visitors and Rush Hour |
+| [rendering](src/rendering/) | WebGL engine, town rendering, lighting and portraits |
+| [scenery](src/scenery/) | Glade, terrain worker and WebAssembly kernel |
+| [actors](src/actors/) and [buildings](src/buildings/) | Characters, movement and models |
+| [arcade](src/arcade/) | Rush Hour mini-games |
+| [ui](src/ui/) | Panels, placement, formatting and styles |
+| [persistence](src/persistence/) | IndexedDB, snapshots, records and journal |
+| [developer](src/developer/) | Diagnostics, save management and replay |
+
+The game and wiki share [icons](art/) and [fonts](vendor/fonts/). [Tests](tests/) run against the source. The [static packer](build/pack.mjs) builds both sites into `dist/`.
+
+[Glade](src/scenery/glade.js) generates the landscape. Terrain generation runs locally on the main thread when a worker is unavailable. The [grain kernel](src/scenery/kernels/grain.wat) is embedded in [raster.js](src/scenery/raster.js) with a [JavaScript fallback](src/scenery/fallback.js). After editing the kernel, run `node src/scenery/kernels/rebuild.mjs` with WABT 1.0.39 installed. Add `--check` to verify the embedded bytes.
 
 The local Three.js subset supports the three Euler rotation orders used in Glade (XYZ, YXZ and ZXY).
 

@@ -7,9 +7,9 @@ import {
 } from './session.mjs';
 import { registerHooks } from 'node:module';
 import { beforeEach } from 'node:test';
-import { rushPins } from '../game/rush-ui.js';
-import { OPEN, DEPART, RUSH_TIME } from '../game/rush.js';
-import { villageUI } from '../game/ui.js';
+import { rushPins } from '../src/ui/rush-ui.js';
+import { OPEN, DEPART, RUSH_TIME } from '../src/simulation/rush.js';
+import { villageUI } from '../src/ui/ui.js';
 
 // Exercise the real app and camera with a manual clock, DOM and GL context.
 class Tokens extends Set {
@@ -148,7 +148,7 @@ function rushScreen(winDelay) {
 }
 
 test('closed save dialogs release rows and ignore pending reads without clearing a reopened list', async () => {
-  const { libraryDialog } = await import('../game/management.js');
+  const { libraryDialog } = await import('../src/developer/management.js');
   const { promise, resolve } = Promise.withResolvers();
   const rows = [[], promise, []];
   const library = libraryDialog({ rows: () => rows.shift(), legacy: () => [] }, true);
@@ -539,10 +539,10 @@ test('a sleeping dry view resumes quickly on a flick, hidden tab recovery and a 
   const root = document.querySelector('#scene-root');
   root.clientWidth = innerWidth;
   root.clientHeight = innerHeight;
-  const entry = import.meta.resolve('../main.js');
+  const entry = import.meta.resolve('../src/core/main.js');
   const hooks = registerHooks({
     resolve(spec, context, next) {
-      if (context.parentURL === entry && (spec === './game/company.js' || spec === './scenery/glade.js'))
+      if (context.parentURL === entry && (spec === './company.js' || spec === '../scenery/glade.js'))
         return {
           url: 'data:text/javascript,export const {company,buildGlade}=globalThis.testModules',
           shortCircuit: true,

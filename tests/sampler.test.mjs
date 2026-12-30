@@ -3,8 +3,8 @@ import {
   unculled, uniform, shader, pixel,
 } from './graphics.mjs';
 import { funded, build, townLot, buildTown } from './town.mjs';
-import { groundContact } from '../game/actors/feet.js';
-import { glow } from '../game/objects/effects.js';
+import { groundContact } from '../src/actors/feet.js';
+import { glow } from '../src/buildings/effects.js';
 
 test('each paint sampler reads its own unit in every link order, across meshes and frames', () => {
   for (const order of [

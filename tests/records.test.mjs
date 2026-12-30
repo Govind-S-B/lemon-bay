@@ -5,14 +5,14 @@ import {
   act, advance, production, vaultInfo, newCompany, siteProduction, VERSION, build, hire, invest, collect,
   populate, upgradeQuote, checkDiscount,
 } from './villages.mjs';
-import { reader, put, putBig, putText } from '../game/bytes.js';
-import { decisions, decode, newJournal, record, timeline } from '../game/journal.js';
+import { reader, put, putBig, putText } from '../src/persistence/bytes.js';
+import { decisions, decode, newJournal, record, timeline } from '../src/persistence/journal.js';
 import {
   VAULT_BUCKET, allVaults, appendRecord, readVault, afterAction, createRun, lifetimeCounters, packCounters,
   packRow, summary, unpackCounters, unpackRow, vaultShops,
-} from '../game/records.js';
-import { schedule } from '../game/rush.js';
-import { packRun, unpackRun } from '../game/snapshot.js';
+} from '../src/persistence/records.js';
+import { schedule } from '../src/simulation/rush.js';
+import { packRun, unpackRun } from '../src/persistence/snapshot.js';
 
 function upgradeVault(run, cash = run.snapshot.coins) {
   const state = run.snapshot;

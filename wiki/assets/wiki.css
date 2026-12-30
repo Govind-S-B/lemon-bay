@@ -137,7 +137,7 @@ footer .ico{margin-left:2px}
 .perk-upgrade .icon{stroke-width:4;filter:drop-shadow(0 5px #fffcea);transform:translateY(-3px)}
 .fact-art .perk-upgrade .icon{filter:drop-shadow(0 10px #fffcea);transform:translateY(-5px)}
 .perk-sale{--hi:#fff090;--lo:#fa9118}
-.badge .coin{width:87%;height:87%;background:url(../../game/mint.svg) center/contain no-repeat}
+.badge .coin{width:87%;height:87%;background:url(../../art/mint.svg) center/contain no-repeat}
 .perk-luck{--hi:#47ceef;--lo:#2467b9}
 .perk-luck .icon{stroke-width:1;color:#ffef95;fill:currentColor}
 .perk-multiplier{--hi:#ffd963;--lo:#e58112}

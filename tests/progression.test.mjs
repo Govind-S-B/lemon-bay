@@ -1,7 +1,7 @@
 import { test, equal, deepEqual, ok } from './fixtures.mjs';
-import { catalog, shops } from '../game/economy.js';
-import { cash, compactCash, denomination, escape, moneyParts, rateText } from '../game/format.js';
-import { levelBatch, levelLimit, levelPrice, nextMilestone, vaultTerms } from '../game/progression.js';
+import { catalog, shops } from '../src/simulation/economy.js';
+import { cash, compactCash, denomination, escape, moneyParts, rateText } from '../src/ui/format.js';
+import { levelBatch, levelLimit, levelPrice, nextMilestone, vaultTerms } from '../src/simulation/progression.js';
 
 const specs = shops.map(kind => catalog[kind]);
 const discounts = [0, 10, 15, 25];

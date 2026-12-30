@@ -1,5 +1,5 @@
 import { test, equal, install, mockGL, checkFields, dispatch } from './session.mjs';
-import { diagnostics } from '../game/debug.js';
+import { diagnostics } from '../src/developer/debug.js';
 
 function setup(t, supported = true) {
   let now = 0;

@@ -1,11 +1,11 @@
 import { equal, deepEqual, ok } from './fixtures.mjs';
 import {
   act, advance, combos, comboPreview, freePlot, newCompany, placementQuote, saleStats, townLot, upgradeQuote,
-} from '../game/economy.js';
-import { OPEN, schedule, visitClock } from '../game/rush.js';
+} from '../src/simulation/economy.js';
+import { OPEN, schedule, visitClock } from '../src/simulation/rush.js';
 
-export * from '../game/economy.js';
-export { vaultTerms } from '../game/progression.js';
+export * from '../src/simulation/economy.js';
+export { vaultTerms } from '../src/simulation/progression.js';
 
 // Use the suggested lot and the ordinary roll.
 export const openShop = (s, kind = 'press') => act(s, 'build', kind, townLot(s, kind));

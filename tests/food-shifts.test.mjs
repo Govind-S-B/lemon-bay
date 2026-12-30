@@ -1,11 +1,11 @@
 import { test, equal, deepEqual, ok, T } from './scene.mjs';
 import { workshop } from './workshop.mjs';
-import { coffeeShift } from '../game/actors/coffee.js';
-import { marketShift } from '../game/actors/market.js';
-import { pizzaShift } from '../game/actors/pizza.js';
-import { faces } from '../game/art.js';
-import { coffee, pizza } from '../game/objects/cafes.js';
-import { market } from '../game/objects/market.js';
+import { coffeeShift } from '../src/actors/coffee.js';
+import { marketShift } from '../src/actors/market.js';
+import { pizzaShift } from '../src/actors/pizza.js';
+import { faces } from '../src/ui/art.js';
+import { coffee, pizza } from '../src/buildings/cafes.js';
+import { market } from '../src/buildings/market.js';
 
 test('every barista docks the same pot, reaches the steam valve and pours into the terrace cup', () => {
   const { update: serve, workers, part } = workshop(coffee, coffeeShift, 'coffee');

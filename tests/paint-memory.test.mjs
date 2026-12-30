@@ -1,5 +1,5 @@
 import { test, equal, deepEqual, ok, T, ids, newCompany, buildTown } from './town.mjs';
-import { packRig, swatches, weldCorners } from '../game/pack.js';
+import { packRig, swatches, weldCorners } from '../src/rendering/pack.js';
 
 const town = buildTown({});
 const state = newCompany(0);

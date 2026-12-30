@@ -1,9 +1,9 @@
 import {
   test, equal, deepEqual, notEqual, ok, T, shader, testBlock, ortho, aimCamera, passRenderer, villageLight,
 } from './scene.mjs';
-import { workshopLight } from '../game/light.js';
-import { roofAnchor } from '../game/sight.js';
-import { skylight } from '../game/skylight.js';
+import { workshopLight } from '../src/rendering/light.js';
+import { roofAnchor } from '../src/rendering/sight.js';
+import { skylight } from '../src/rendering/skylight.js';
 
 function shadowTarget(renderer) {
   const target = renderer.getRenderTarget();

@@ -1,5 +1,5 @@
-import { WebGLRenderer } from '../engine.js';
-import { sceneRenderer } from '../scenery/render.js';
+import { WebGLRenderer } from '../src/rendering/engine.js';
+import { sceneRenderer } from '../src/scenery/render.js';
 import { T, canvasFor, mockGL, ok, sceneryFixture } from './scene.mjs';
 
 export * from './scene.mjs';

@@ -3,10 +3,10 @@ import {
   mockRenderer, uniform, shader, villageLight, viewRay, passRenderer,
 } from './graphics.mjs';
 import { villageWith, newCompany, act, starterLot, buildTown } from './town.mjs';
-import { weldPicks } from '../game/pack.js';
-import { lanes } from '../game/lanes.js';
-import { roofHeight, roofOpacity } from '../game/sight.js';
-import { Scatter, instanceSheet, visibleInstances, Shape } from '../scenery/core.js';
+import { weldPicks } from '../src/rendering/pack.js';
+import { lanes } from '../src/rendering/lanes.js';
+import { roofHeight, roofOpacity } from '../src/rendering/sight.js';
+import { Scatter, instanceSheet, visibleInstances, Shape } from '../src/scenery/core.js';
 
 const scatter = (name, parent = new T.Group()) => new Scatter(parent, shader(), name);
 const low = word => (word << 16) >> 16;

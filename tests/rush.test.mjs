@@ -5,10 +5,10 @@ import {
   act, advance, newCompany, siteProduction, saleStats, tillFull, totals, timeToSale, EARLY_LIMIT,
   obstruction, production, upgradeQuote, vaultTerms,
 } from './villages.mjs';
-import { clockPosition } from '../game/rush-ui.js';
+import { clockPosition } from '../src/ui/rush-ui.js';
 import {
   OPEN, LAST_CALL, DEPART, GONE, RUSH_TIME, ROUND_LIMIT, offer, schedule, rushFactor, abandonRush, visitAge,
-} from '../game/rush.js';
+} from '../src/simulation/rush.js';
 
 const early = 200000;
 const reward = (s, id) => s.sites[id].perks.rushHour;

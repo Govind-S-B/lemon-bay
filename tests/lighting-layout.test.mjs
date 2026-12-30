@@ -2,8 +2,8 @@ import {
   test, equal, deepEqual, ok, T, ortho, mockGL, rendererFor, mockRenderer, trackedHandles, bandView,
   triangleGeometry, unculled, uniform,
 } from './graphics.mjs';
-import { Scatter, instanceSheet, visibleInstances } from '../scenery/core.js';
-import { palette } from '../scenery/materials.js';
+import { Scatter, instanceSheet, visibleInstances } from '../src/scenery/core.js';
+import { palette } from '../src/scenery/materials.js';
 
 const lighting = () => palette({ x: -0.25, z: 0.75, strength: 1 });
 

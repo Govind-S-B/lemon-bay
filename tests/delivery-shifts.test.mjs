@@ -1,12 +1,12 @@
 import { test, equal, deepEqual, ok, T, catalog, hire, funded, openShop, buildTown } from './town.mjs';
 import { workshop } from './workshop.mjs';
-import { people } from '../game/actors/cast.js';
-import { newsShift } from '../game/actors/news.js';
-import { towerShift } from '../game/actors/tower.js';
-import { employeeFor, faces } from '../game/art.js';
-import { tower } from '../game/objects/industry.js';
-import { loadingBay } from '../game/objects/mill.js';
-import { news } from '../game/objects/news.js';
+import { people } from '../src/actors/cast.js';
+import { newsShift } from '../src/actors/news.js';
+import { towerShift } from '../src/actors/tower.js';
+import { employeeFor, faces } from '../src/ui/art.js';
+import { tower } from '../src/buildings/industry.js';
+import { loadingBay } from '../src/buildings/mill.js';
+import { news } from '../src/buildings/news.js';
 
 const { Group, Vector3 } = T;
 

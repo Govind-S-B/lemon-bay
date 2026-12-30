@@ -1,8 +1,8 @@
 import { test, equal, ok, T, ortho, mockRenderer, pitch, aimCamera, resizeView, mapView } from './graphics.mjs';
-import { buildGlade } from '../scenery/glade.js';
-import { shot, views, constrain } from '../scenery/meadow/camera.js';
-import { down, landscape } from '../scenery/meadow/land.js';
-import { woodland, setback, stands } from '../scenery/meadow/woods.js';
+import { buildGlade } from '../src/scenery/glade.js';
+import { shot, views, constrain } from '../src/scenery/meadow/camera.js';
+import { down, landscape } from '../src/scenery/meadow/land.js';
+import { woodland, setback, stands } from '../src/scenery/meadow/woods.js';
 
 test('the playable Glade sleeps over the empty board and wakes on the meadow', async () => {
   const renderer = mockRenderer(4096);

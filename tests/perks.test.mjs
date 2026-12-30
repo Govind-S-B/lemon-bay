@@ -7,12 +7,12 @@ import {
   act, advance, buildingPerks, combos, comboPreview, newCompany, placementQuote, quote, shops,
 } from './villages.mjs';
 import { readFileSync } from 'node:fs';
-import { recipes, rollPerks, perks } from '../game/perks.js';
-import { panelMarkup } from '../game/panels.js';
+import { recipes, rollPerks, perks } from '../src/simulation/perks.js';
+import { panelMarkup } from '../src/ui/panels.js';
 
 test('release property mangling preserves perk IDs, icon lookups and animation keys', () => {
   const mangled = new Set(
-    readFileSync(new URL('../ship/three-properties.txt', import.meta.url), 'utf8').split(/\s+/),
+    readFileSync(new URL('../build/three-properties.txt', import.meta.url), 'utf8').split(/\s+/),
   );
   for (const key of ['scale', 'delay', 'translate', 'transform', 'opacity', 'offset',
     'duration', 'easing', 'fill', 'backgroundColor']) ok(!mangled.has(key), key);

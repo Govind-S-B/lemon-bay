@@ -2,12 +2,12 @@ import {
   test, equal, deepEqual, ok, villageWith, funded, act, businesses, openShop, shops, advance,
   buildTown, demolish, hire,
 } from './town.mjs';
-import { looks as wardrobeSize } from '../game/actors/appearance.js';
-import { duty } from '../game/actors/duty.js';
-import { population, locals } from '../game/actors/neighbours.js';
-import { uniform } from '../game/actors/uniform.js';
-import { employeeFor } from '../game/art.js';
-import { streets } from '../game/routes.js';
+import { looks as wardrobeSize } from '../src/actors/appearance.js';
+import { duty } from '../src/actors/duty.js';
+import { population, locals } from '../src/actors/neighbours.js';
+import { uniform } from '../src/actors/uniform.js';
+import { employeeFor } from '../src/ui/art.js';
+import { streets } from '../src/actors/routes.js';
 import { Raycaster, Vector3 } from '../vendor/three.module.js';
 
 const trafficVillage = () => funded({ coins: 1_000_000n, level: 1 });

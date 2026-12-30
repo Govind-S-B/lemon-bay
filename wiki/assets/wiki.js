@@ -6,7 +6,7 @@
   // Articles carry their own content and fallback links. Share the controls across pages.
   $('#mast').innerHTML=`<div class="topbar">
       <button class="button nav-toggle" aria-expanded="false" aria-label="Browse articles" aria-controls="browse"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
-      <a href="${root}index.html" class="brand"><img class="art " src="${root}../game/crest.svg?v=3" width="40" height="40" alt=""><span>Lemon Bay <b>Wiki</b></span></a>
+      <a href="${root}index.html" class="brand"><img class="art " src="${root}../art/crest.svg?v=3" width="40" height="40" alt=""><span>Lemon Bay <b>Wiki</b></span></a>
       <form id="search" role="search" autocomplete="off" action="${root}articles/all-pages.html">
         <div class="search-box"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/></svg><input type="search" id="query" name="q" spellcheck="false" aria-label="Search the wiki" placeholder="Search the wiki" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="matches" maxlength="120"><kbd>/</kbd>
         <button type="button" aria-label="Close search" class="search-close"><svg class="ico " aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>

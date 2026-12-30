@@ -8,9 +8,9 @@ import {
   act, advance, combos, comboFor, comboPreview, investment, EARLY_LIMIT, production, saleStats,
   timeToSale, totals, upgradeQuote,
 } from './villages.mjs';
-import { panelMarkup } from '../game/panels.js';
-import { signedRate } from '../game/format.js';
-import { placementLabels, rowHint, comboPins, inspectionMarkup } from '../game/combo-ui.js';
+import { panelMarkup } from '../src/ui/panels.js';
+import { signedRate } from '../src/ui/format.js';
+import { placementLabels, rowHint, comboPins, inspectionMarkup } from '../src/ui/combo-ui.js';
 
 const perkRoll = 0.12;
 const arrange = layouts({}, perkRoll), plain = layouts();
@@ -368,7 +368,7 @@ test('saved starter perks cannot be duplicated or assigned to the wrong design',
 
 test('the range ring follows new and existing buildings automatically and remains visible in inspection', async () => {
   const T = await import('../vendor/three.module.js');
-  const { placementLayer } = await import('../game/placement.js');
+  const { placementLayer } = await import('../src/ui/placement.js');
   const group = new T.Group();
   const show = placementLayer(group);
   const [field, tile] = group.children;

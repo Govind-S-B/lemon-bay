@@ -1,8 +1,8 @@
 import { act, advance, funded, restoreState } from './villages.mjs';
-import { createRun, packRow, unpackRow, summary } from '../game/records.js';
-import { packRun, unpackRun } from '../game/snapshot.js';
-import { company } from '../game/company.js';
-import { memoryStorage } from '../game/storage.js';
+import { createRun, packRow, unpackRow, summary } from '../src/persistence/records.js';
+import { packRun, unpackRun } from '../src/persistence/snapshot.js';
+import { company } from '../src/core/company.js';
+import { memoryStorage } from '../src/persistence/storage.js';
 import { equal, ok } from './fixtures.mjs';
 
 export * from './fixtures.mjs';

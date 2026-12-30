@@ -3,10 +3,10 @@ import {
   test, equal, deepEqual, ok, fail, T, shader, mockGL, rendererFor, ortho, aimCamera, cameraAt, resizeView,
   viewProjection, depthTarget, msaa,
 } from './graphics.mjs';
-import { lanes } from '../game/lanes.js';
-import { streets } from '../game/routes.js';
-import { plot } from '../game/objects/details.js';
-import { batch } from '../game/objects/kit.js';
+import { lanes } from '../src/rendering/lanes.js';
+import { streets } from '../src/actors/routes.js';
+import { plot } from '../src/buildings/details.js';
+import { batch } from '../src/buildings/kit.js';
 
 function checkPoints(bounds, index, read, failure) {
   const center = new T.Vector3(), point = new T.Vector3();
