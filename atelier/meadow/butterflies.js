@@ -207,6 +207,15 @@ export function butterflies(air, pal, land, pollen = [], waving = false) {
     visits.push({ insect, spot, arc, seed });
   }
   return {
+    bounds(include) {
+      // Between these samples the centres interpolate linearly. Include
+      // wingbeats, flower sway, the small vertical bob and the moving shadow.
+      for (const { arc } of visits)
+        for (const { p, shade } of arc) {
+          include(p, 1);
+          include(shade, 1);
+        }
+    },
     update(zoom, time) {
       for (const { insect, spot, arc, seed } of visits) {
         const age = (time / (4.8 + 0.54 * Math.sin(seed)) + seed) % 3,

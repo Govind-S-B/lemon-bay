@@ -502,7 +502,10 @@ export class WebGLRenderer {
     const attributes = [];
     function layout(o, g, p, m) {
       const instances = o.userData.instances;
-      const owner = instances?.slot || o.isInstancedMesh ? o : g;
+      // The meadow reuses a different visible instance list per viewport
+      // strip. Its vertex binding follows that list between frames.
+      const slot = instances?.slot;
+      const owner = slot?.strip ? slot : slot || o.isInstancedMesh ? o : g;
       let layoutsForMesh = layouts.get(owner);
       if (!layoutsForMesh) {
         if (g.attributes.skinIndex) {

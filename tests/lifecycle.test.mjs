@@ -466,9 +466,9 @@ test('a sleeping dry view resumes quickly on a flick, hidden tab recovery and a 
     }`,
       ],
       [
-        'scenery/index.js',
+        'scenery/glade.js',
         `import * as T from 'three';
-      export const buildScenery = () => ({
+      export const buildGlade = () => ({
         light:{time:{value:0},sun:{value:new T.Vector2(.43,.39)}},
         water:new T.Group(), cull(){}, bedDepth:{crop:{},page:{}}, update(){}
       });`,

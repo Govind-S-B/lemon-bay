@@ -242,6 +242,9 @@ export function sceneRenderer(
     }`,
     true,
   );
+  // Unlike the stream, moving plants use the depth test without sampling
+  // cached depth. Stationary buildings can stay in the painted backdrop.
+  const motion = water.userData.motion;
   // On the fixed camera a point projects down to z - .623 y.
   // Keep a margin around the full playable field and its tallest roof.
   // The river shader may read cached depth only outside that envelope.
@@ -293,20 +296,19 @@ export function sceneRenderer(
   const lit = rectangles(),
     live = rectangles(),
     old = rectangles();
-  // In a locked camera the same resolved pixels also survive between
-  // frames of the moving water. Bounds include the entire animation,
-  // including all droplets. Clip the sloping beach to each band.
+  // A stationary camera only needs to redraw the area reached by the
+  // windblown meadow or the stream, including the full range of motion.
   const wet = rectangles();
   let stamp, ready, bounded, waterOnly, dry;
-  function projectWater() {
-    const { channel, waterline, littoral } = water.userData;
+  function projectMotion() {
+    const { waterline, littoral } = water.userData;
+    const channel = motion ? motion.patches : water.userData.channel;
     const { x: w, y: h } = size,
       stride = page.value.y;
     const m = vp.elements;
     if (
       !channel ||
-      !littoral ||
-      waterline == null ||
+      (!motion && (!littoral || waterline == null)) ||
       m[0] <= 0 ||
       m[1] >= 0 ||
       m[5] <= 0 ||
@@ -325,22 +327,24 @@ export function sceneRenderer(
       box[0] = w;
       box[1] = h;
       box[2] = box[3] = 0;
-      // A visible vertex satisfies x-z >= left and z >= the local
-      // coastline. Find the lowest x+z under those constraints. Further
-      // columns cannot improve it once x+waterline passes that minimum.
-      const left = (o - 2 - x0) / ax;
-      let sum = Infinity;
-      for (let j = Math.max(0, Math.floor(2 * (84 + left + waterline))); j < littoral.length; j++) {
-        const x = j * 0.5 - 84,
-          z = littoral[j];
-        if (x + waterline >= sum) break;
-        if (x + 0.5 >= left + z) sum = Math.min(sum, Math.max(x + z, left + 2 * z));
-      }
-      const top = Math.ceil(y0 + ay * sum - 0.068 * up) + 2;
-      if (top > 0) {
-        box[0] = box[1] = 0;
-        box[2] = n;
-        box[3] = top;
+      if (!motion) {
+        // A visible vertex satisfies x-z >= left and z >= the local
+        // coastline. Find the lowest x+z under those constraints. Further
+        // columns cannot improve it once x+waterline passes that minimum.
+        const left = (o - 2 - x0) / ax;
+        let sum = Infinity;
+        for (let j = Math.max(0, Math.floor(2 * (84 + left + waterline))); j < littoral.length; j++) {
+          const x = j * 0.5 - 84,
+            z = littoral[j];
+          if (x + waterline >= sum) break;
+          if (x + 0.5 >= left + z) sum = Math.min(sum, Math.max(x + z, left + 2 * z));
+        }
+        const top = Math.ceil(y0 + ay * sum - 0.068 * up) + 2;
+        if (top > 0) {
+          box[0] = box[1] = 0;
+          box[2] = n;
+          box[3] = top;
+        }
       }
       for (const [l, r, b, t, low, high] of channel) {
         const a = Math.floor(x0 + ax * l) - o - 2,
@@ -620,10 +624,11 @@ export function sceneRenderer(
     if (moved) {
       last.copy(vp);
       flowing = water.children.some((m) => m.visible && (!m.isMesh || frustum.intersectsObject(m)));
-      bounded = flowing && projectWater();
-      // A wide culling sphere can straddle dry land. When every tile
-      // misses all water even at full swell, retain the settled frame.
+      bounded = flowing && projectMotion();
+      // A single wide sphere can straddle the village even when every
+      // moving patch misses the screen. Let that view go to sleep.
       dry = !flowing || (bounded && wet.every((box) => box[2] <= box[0]));
+      if (motion && dry) flowing = false;
     }
     // Keep fractional zoom reuse and two-finger translation on their
     // original path. Even a slow pinch must not rebuild a full atlas.
@@ -746,7 +751,7 @@ export function sceneRenderer(
     }
     if (prime) return;
     if (light && !paintedLight && !pan && (!repaint || repaintLight) &&
-      (!flowing || (bounded && separated && camera.top >= 9 && size.y > 8 * camera.top))) {
+      (!flowing || motion || (bounded && separated && camera.top >= 9 && size.y > 8 * camera.top))) {
       // Add the static colour and depth to the existing illustration.
       // Only the time-independent casters are present in the baked light.
       cache.resolveDepthBuffer = true;
@@ -816,11 +821,17 @@ export function sceneRenderer(
         paint(paintedLight ? restore : screen);
         layer.value = -1;
         renderer.autoClear = false;
-        if (flowing) {
+        const patch = motion && bounded && cache.band && wet[origin / page.value.y];
+        if (flowing && (!patch || patch[2] > patch[0])) {
           const uv = offset.value,
             x = uv.x;
           uv.x += (origin * uv.z) / cache.width;
-          renderer.render(overlay, camera);
+          if (motion) {
+            frustum.setFromProjectionMatrix(vp);
+            if (cache.band) renderer.clipBand(frustum);
+            motion.cull(frustum, origin / page.value.y);
+            renderer.render(overlay, camera, null, frustum);
+          } else renderer.render(overlay, camera);
           uv.x = x;
         }
         if (showTown && focus) town.drawFollowing(renderer, camera, focus);

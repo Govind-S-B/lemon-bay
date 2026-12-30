@@ -223,7 +223,9 @@ export function meadow({ air, pal, land }, { accent = false } = {}) {
       const x = (v + u) * Math.SQRT1_2,
         z = (v - u) * Math.SQRT1_2;
       if (Math.max(Math.abs(x), Math.abs(z)) < 23) continue;
-      const { height, growth, tone, gold, lean } = land.field(x, z);
+      const tuftData = land.planting(x, z);
+      if (!tuftData) continue;
+      const { height, growth, tone, gold, lean } = tuftData;
       if (growth < 0.07 || r() > 1.39 * growth) continue;
       const patch = accent ? drift(x, z, gold) : 1;
       if (accent && (patch < 0.054 || select() > 0.947 * patch)) continue;
@@ -258,7 +260,10 @@ export function meadow({ air, pal, land }, { accent = false } = {}) {
       tussocks.put(g, x, base - 0.027, z, width, h, width, turn, tint, tile);
     }
   }
-  for (const m of tussocks.build()) m.boundingSphere.radius += 1.23;
+  for (const m of tussocks.build()) {
+    m.userData.sway = 1.23;
+    m.boundingSphere.radius += m.userData.sway;
+  }
   return {
     update(zoom) {
       detail.value = smooth(21, 14, zoom);

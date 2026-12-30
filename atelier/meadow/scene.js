@@ -6,11 +6,10 @@ import { plantMaterial, meadow as verge, sod } from '../../scenery/plants.js';
 import { undergrowth } from '../../scenery/ground.js';
 import { masonry, trail } from '../../scenery/stone.js';
 import { cascade } from '../../scenery/ravine.js';
+import { meadowMotion } from './motion.js';
 import { landscape } from './land.js';
 import { terrain } from './terrain.js';
 import { groves } from './groves.js';
-import { bank } from './bank.js';
-import { lake } from './lake.js';
 import { fringe } from './fringe.js';
 import { flowers } from './flowers.js';
 
@@ -19,7 +18,7 @@ export function buildMeadow(scene, renderer, study = {}) {
     late = new T.Group(),
     air = new T.Group(),
     water = new T.Group();
-  model.name = 'Lemon Bay • summer pasture';
+  model.name = study.woods ? 'Lemon Bay • Glade' : 'Lemon Bay • summer pasture';
   late.name = 'Meadow • ground cover';
   air.name = 'Meadow • breeze';
   scene.add(model);
@@ -41,7 +40,7 @@ export function buildMeadow(scene, renderer, study = {}) {
   study.headlands?.(model, pal, land, rock, grass);
   trail(model, pal, land, rock, settings.trail);
   const wood = groves(model, pal, land, glade, rock, grass, renderer, study.firs);
-  bank(land, rock);
+  if (land.rim) study.bank(land, rock);
   const stones = granite.finish();
   const shadePlants = fringe(model, pal, land, wood.stems, grass);
   const trim = verge(late, pal, land, grass, settings.verge);
@@ -53,17 +52,22 @@ export function buildMeadow(scene, renderer, study = {}) {
   terrain(model, pal, land, study.surface);
   model.add(late, air);
   late.visible = air.visible = false;
+  if (land.woods) water.userData.motion = meadowMotion(air, insects);
   pal.uniforms.records.value = instanceSheet(model, renderer.stream);
   pal.bake(renderer, scene);
   const extra = study.water?.reflection?.({ scene, model, renderer, pal, land });
   late.visible = air.visible = true;
   scene.add(water);
-  const bedDepth = lake(water, pal, land, study.minnows, study.water, extra);
+  // The renderer also uses this live pass for windblown grass on dry land.
+  const bedDepth = land.rim
+    ? study.lake(water, pal, land, study.minnows, study.water, extra)
+    : { value: null, crop: { value: null } };
   if (air.children.length) {
     water.add(air);
     // Grass tips move outside the lake's projected scissor rectangles.
     delete water.userData.channel;
   }
+  let lastZoom;
   return {
     light: { ...pal.uniforms, blades: pal.blades },
     road: land.road,
@@ -80,11 +84,16 @@ export function buildMeadow(scene, renderer, study = {}) {
     },
     update(time, zoom) {
       pal.uniforms.time.value = time;
-      wood.update(zoom);
-      shadePlants.update(zoom);
-      growth(zoom);
-      garden.update(zoom);
-      tall?.update?.(zoom, time);
+      // Wind uses the shader clock. Only a change of scale needs new
+      // draw ranges for the trees, wildflowers and grass.
+      if (zoom !== lastZoom) {
+        lastZoom = zoom;
+        wood.update(zoom);
+        shadePlants.update(zoom);
+        growth(zoom);
+        garden.update(zoom);
+        tall?.update?.(zoom, time);
+      }
       insects?.update?.(zoom, time);
     },
   };

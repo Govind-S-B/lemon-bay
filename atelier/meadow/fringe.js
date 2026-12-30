@@ -51,7 +51,8 @@ export function fringe(model, pal, land, stems, sod) {
     }
   }
   for (const { x, z, w } of stems) {
-    if (Math.max(Math.abs(x), Math.abs(z)) > 64 || (x < -44 && r() < 0.82)) continue;
+    const edge = Math.max(Math.abs(x), Math.abs(z));
+    if (edge > 64 || ((land.woods ? edge > 45 : x < -44) && r() < 0.82)) continue;
     const start = r(0.24, 1.61);
     for (let i = 0; i < 3; i++) {
       const a = start + i * 2.12,
@@ -62,7 +63,7 @@ export function fringe(model, pal, land, stems, sod) {
   // The grass overhangs calm banks except for a few worn pebbly gaps.
   const cut = rgb(0x669535),
     sun = rgb(0xb9cd45);
-  for (let i = 0; i < 920; i++) {
+  for (let i = 0; land.rim && i < 920; i++) {
     const t = i / 920;
     const spread = noise(t * 55, 7);
     const base = 0.04 + 0.44 * smooth(0.42, 0.81, noise(2, t * 23));

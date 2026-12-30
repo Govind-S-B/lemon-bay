@@ -3,11 +3,14 @@ import { WebGLRenderer } from '../../engine.js';
 import { sceneRenderer } from '../../scenery/render.js';
 import { buildTown, designs } from '../../game/town.js';
 import { showcase } from '../showcase.js';
+import { bank } from './bank.js';
+import { lake } from './lake.js';
 import { buildMeadow } from './scene.js';
 import { firs } from './firs.js';
 import { butterflies } from './butterflies.js';
 
 export const studies = {
+  glade: ['Glade', 'Meadow enclosed by forest'],
   summer: ['Summer', 'Windblown grass and wild oats'],
   zephyr: ['Zephyr', 'Fine, silky blades'],
   oats: ['Wild oats', 'Rolled leaves and golden ears'],
@@ -17,6 +20,14 @@ export const studies = {
   velvet: ['Velvet', 'Soft, tufted grass'],
   coast: ['Coast', 'Original waterfront'],
 };
+
+export function initialStyle(params, view) {
+  const style = params.get('style');
+  if (Object.hasOwn(studies, style) || style === 'base') return style;
+  // Keep earlier water studies and bookmarks focused on their subject.
+  const water = ['water', 'first', 'fish', 'headlands'].some((key) => params.has(key));
+  return water || ['lake', 'cove', 'shore', 'bank'].includes(view) ? 'summer' : 'glade';
+}
 
 export function village() {
   // Work from a fixed display layout. The scenery viewer never opens a save.
@@ -28,24 +39,29 @@ export function village() {
 export async function builder(style, params) {
   if (style === 'coast') return (await import('../../scenery/index.js')).buildScenery;
   if (!Object.hasOwn(studies, style) && style !== 'base') style = 'summer';
-  const first = params.has('first');
+  const dry = style === 'glade';
+  const first = !dry && params.has('first');
   const water = params.get('water') || (first ? 'pond' : 'loch');
-  const [grass, fish, rocks, hills, lake] = await Promise.all([
-    style !== 'base' && import(`./studies/${style}.js`),
-    params.get('fish') !== '0' && import('./minnows.js'),
-    !first && params.get('headlands') !== '0' && import('./headlands.js'),
+  const [grass, fish, rocks, hills, waterStyle, woods] = await Promise.all([
+    style !== 'base' && import(`./studies/${dry ? 'summer' : style}.js`),
+    !dry && params.get('fish') !== '0' && import('./minnows.js'),
+    !dry && !first && params.get('headlands') !== '0' && import('./headlands.js'),
     !first && params.get('downs') !== '0' && import('./downs.js'),
-    ['alpine', 'mirror', 'pond'].includes(water) ? import(`./waters/${water}.js`) : {},
+    !dry && ['alpine', 'mirror', 'pond'].includes(water) ? import(`./waters/${water}.js`) : {},
+    dry && import('./woods.js'),
   ]);
   const study = {
+    bank,
+    lake,
     ...grass,
     ...fish,
     ...rocks,
     ...hills,
+    woods,
     firs: params.get('firs') === '0' ? null : firs,
     butterflies: params.get('wings') === '0' ? null : butterflies,
     sway: params.get('sway') !== '0',
-    water: lake,
+    water: waterStyle,
     first,
   };
   return (scene, renderer) => buildMeadow(scene, renderer, study);

@@ -4,6 +4,7 @@ import { down, pitch, world } from './land.js';
 export const views = {
   map: [0.5, -0.5, 36.5],
   lake: [-3.67, -37.93, 13],
+  ridge: [-2.2, -34.6, 10.2],
   cove: [0, -33.74, 3.25],
   edge: [-32, 8, 10.4],
   firs: [-37, 13, 6.75],
@@ -34,13 +35,32 @@ export function parseView(key) {
 // room for the crowns and for the overscan used during a moving shot.
 export function constrain([x, z, top], aspect) {
   const extent = aspect * Math.SQRT1_2 + 0.5 / down;
-  const size = T.MathUtils.clamp(top, 1.28, Math.min(56, 79.75 / extent));
+  const size = T.MathUtils.clamp(top, 1.28, Math.min(62, 79.75 / extent));
   const limit = Math.max(0, 79.75 - size * extent);
   return [T.MathUtils.clamp(x, -limit, limit), T.MathUtils.clamp(z, -limit, limit), size];
 }
 
-export function shot(key, aspect) {
+export function shot(key, aspect, style) {
   const frame = views[key] || key.split(',').map(Number);
+  if (key === 'map' && style === 'glade') {
+    // Keep the lower meadow above the toolbar as the window widens.
+    // Move along the view axis so the village stays centred horizontally.
+    const portrait = T.MathUtils.clamp((1.1 - aspect) / 0.39, 0, 1);
+    const narrow = T.MathUtils.clamp((0.71 - aspect) / 0.25, 0, 1);
+    // On ultrawide screens the controls sit off to the right, freeing
+    // up the full height for the top and bottom points of the village.
+    const wide = T.MathUtils.clamp(Math.min((aspect - 0.84) / 0.48, (2.65 - aspect) / 0.35), 0, 1);
+    const offset = 2.3 * portrait + 3.1 * wide;
+    const span = 36.5 + 17.5 * portrait + 7.2 * narrow + 2 * wide;
+    const limit = (79.75 - 3.1 * wide) / (aspect * Math.SQRT1_2 + 0.5 / down);
+    return constrain([offset, offset, Math.min(span, limit)], aspect);
+  }
+  if (key === 'field' && style === 'glade') {
+    const portrait = T.MathUtils.clamp((1.4 - aspect) / 0.7, 0, 1);
+    return constrain([-1.2 + portrait, 35.2 + 2.3 * portrait, 12.1 + 3.4 * portrait], aspect);
+  }
+  if (key === 'ridge')
+    return constrain([frame[0], frame[1], Math.max(frame[2], Math.min(18, 10.5 / aspect))], aspect);
   if (key === 'lake') {
     const portrait = T.MathUtils.clamp((0.9 - aspect) / 0.44, 0, 1);
     const size = T.MathUtils.clamp((21.25 - 4.34 * portrait) / aspect, 12.35, 41);

@@ -1,7 +1,8 @@
 import { WebGLRenderer } from './engine.js';
 import * as THREE from 'three';
 import { sceneRenderer } from './scenery/render.js';
-import { buildScenery } from './scenery/index.js';
+import { buildGlade } from './scenery/glade.js';
+import { shot } from './atelier/meadow/camera.js';
 
 import { portraitCanvas } from './game/portraits.js';
 import { isWalker, localTrips } from './game/residents.js';
@@ -39,6 +40,8 @@ const arrival = document.querySelector('#arrival');
 await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 const parameters = new URLSearchParams(location.search);
 const exhibit = parameters.get('preview');
+const coast = parameters.get('scenery') === 'coast';
+const buildScenery = coast ? (await import('./scenery/index.js')).buildScenery : buildGlade;
 const business = ['businesses', 'full', 'crew', 'street', 'legendary', 'combos', 'rush', 'perks'].includes(exhibit)
   ? (await import('./atelier/showcase.js')).showcase(exhibit, Number(parameters.get('luck')), parameters)
   : await company();
@@ -259,7 +262,7 @@ function groundExtent() {
 }
 
 function maxOrthoSizeForAspect() {
-  return Math.min(48, safeHalfPlane / groundExtent());
+  return Math.min(coast ? 48 : 62, safeHalfPlane / groundExtent());
 }
 
 function containViewportInsideOuterPlane() {
@@ -299,7 +302,7 @@ const views = {
   trail: [-31.5, -2, 7.5],
   stop: [-27.9, -4.7, 7.35],
   beach: [-9.2, 27.9, 6.8],
-  forest: [29, 5, 5.75],
+  forest: coast ? [29, 5, 5.75] : [-34, 13, 5.75],
   grove: [35, 3, 11.8],
   thicket: [38.61, -8.89, 3.5],
   spring: [-8.42, -59.1, 3.5],
@@ -317,6 +320,7 @@ const views = {
   treeline: [26.63, 4.75, 3.5],
 };
 
+const gladeViews = new Set(['map', 'ridge', 'field', 'flowers', 'gold', 'edge', 'firs', 'hill', 'bloom']);
 const currentHash = () => location.hash.slice(1);
 const namedSites = { stand: 'press', newspaper: 'news', supermarket: 'market', hall: 'vault' };
 let currentView = currentHash() || 'town';
@@ -387,6 +391,8 @@ function focusView(name) {
       site.plot[1] - inset,
       Math.max(3.5, (height + 0.95 + spec.size * scaleY) * 0.67, (spec.size * 0.72 + 0.35) / camera.aspect),
     );
+  } else if (!coast && gladeViews.has(name)) {
+    frame(...shot(name, camera.aspect, 'glade'));
   } else if (Object.hasOwn(views, name)) {
     const [x, z, size] = views[name];
     frame(x, z, size === 3.5 ? size : size * Math.max(1, (name === 'map' ? 1.456 : 1) / camera.aspect));
@@ -874,7 +880,7 @@ window.addEventListener('keydown', (e) => {
     } else if (e.key === 'Enter' && !e.repeat && document.activeElement?.tagName !== 'BUTTON') confirm();
     return;
   }
-  const name = ['map', 'falls', 'trail', 'beach', 'forest', 'town'][Number(e.key) - 1];
+  const name = ['map', coast ? 'falls' : 'ridge', 'trail', coast ? 'beach' : 'field', 'forest', 'town'][Number(e.key) - 1];
   if (!e.repeat && e.key.toLowerCase() === 'i') document.querySelector('#hud').toggleAttribute('hidden');
   if (name) focusView(name);
   if (e.key.toLowerCase() === 'h') visit('town');

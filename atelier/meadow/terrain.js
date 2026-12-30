@@ -76,12 +76,15 @@ function paint(pal, surface) {
   material.vertexShader =
     'attribute vec4 growthMask; attribute float contact; varying vec4 habitat; varying float foot;\n' +
     material.vertexShader;
+  // Most patches are beyond both the trail and the water. A constant
+  // vertex input avoids storing the same two distances at every point.
+  material.defaultAttributeValues.uv = [10240, 10240];
   return material;
 }
 
 // Every tile reads its neighbours' heights for identical seam normals. Double
 // the sampling through the lake on both axes without introducing T-junctions.
-function axis(from, to) {
+function axis(from = 0, to = 0) {
   const a = [];
   for (let i = -84; i < 84; i += i >= from && i < to ? 0.125 : 0.25) a.push(i);
   a.push(84);
@@ -89,8 +92,8 @@ function axis(from, to) {
 }
 export function terrain(group, pal, land, surface = '') {
   const material = paint(pal, surface);
-  const xs = axis(-16, 20),
-    zs = axis(-50, -26),
+  const xs = land.rim ? axis(-16, 20) : axis(),
+    zs = land.rim ? axis(-50, -26) : xs,
     stride = xs.length;
   const relief = new Float32Array(stride * zs.length);
   for (let j = 0; j < zs.length; j++)
@@ -125,8 +128,8 @@ export function terrain(group, pal, land, surface = '') {
       normals = new Int8Array(count * 3),
       colors = new Uint8Array(count * 3),
       habitat = new Uint8Array(count * 4),
-      paths = new Int16Array(count * 2),
       contacts = new Uint8Array(count);
+    let paths;
     for (let j = j0, k = 0; j <= j0 + h; j++) {
       const a = Math.max(j - 1, 0),
         b = Math.min(j + 1, zs.length - 1),
@@ -153,8 +156,11 @@ export function terrain(group, pal, land, surface = '') {
         habitat[4 * k + 1] = Math.round(255 * f.growth);
         habitat[4 * k + 2] = Math.round(255 * f.wood);
         habitat[4 * k + 3] = Math.round(255 * f.height);
-        paths[2 * k] = Math.round(bank * 1024);
-        paths[2 * k + 1] = Math.round(Math.min(10, track) * 1024);
+        if (bank !== 10 || track < 10) {
+          paths ??= new Int16Array(count * 2).fill(10240);
+          paths[2 * k] = Math.round(bank * 1024);
+          paths[2 * k + 1] = Math.round(Math.min(10, track) * 1024);
+        }
         contacts[k] = Math.round(land.contact(x, z) * 255);
       }
     }
@@ -164,7 +170,7 @@ export function terrain(group, pal, land, surface = '') {
     g.setAttribute('color', new T.BufferAttribute(colors, 3, true));
     g.setAttribute('growthMask', new T.BufferAttribute(habitat, 4, true));
     g.setAttribute('contact', new T.BufferAttribute(contacts, 1, true));
-    g.setAttribute('uv', new T.BufferAttribute(paths, 2));
+    if (paths) g.setAttribute('uv', new T.BufferAttribute(paths, 2));
     g.setIndex(grid(w, h));
     const mesh = new T.Mesh(g, material);
     mesh.position.set(x0, 0, z0);

@@ -232,6 +232,13 @@ button:focus-visible {
   bottom: calc(var(--bottom) + 68px);
   pointer-events: none;
 }
+@media (min-aspect-ratio: 12/5) and (min-width: 1200px) {
+  #tools {
+    left: auto;
+    right: max(60px, env(safe-area-inset-right));
+    transform: none;
+  }
+}
 @media (hover: hover) {
   button:hover {
     background: #ffffff17;

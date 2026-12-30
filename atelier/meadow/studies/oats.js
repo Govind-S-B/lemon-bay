@@ -234,7 +234,9 @@ export function meadow({ late, air, pal, land, collar = false }) {
       const x = i + r(-0.55, 0.55) * step,
         z = j + r(-0.55, 0.55) * step;
       if (Math.max(Math.abs(x), Math.abs(z)) < 22.85) continue;
-      const { growth, height, gold, tone, lean, wood } = land.field(x, z);
+      const tuftData = land.planting(x, z);
+      if (!tuftData) continue;
+      const { growth, height, gold, tone, lean, wood } = tuftData;
       if (growth < 0.065 || r() > growth) continue;
       const u = (x - z) * Math.SQRT1_2,
         v = (x + z) * Math.SQRT1_2;
@@ -288,7 +290,10 @@ export function meadow({ late, air, pal, land, collar = false }) {
   }
   const cull = blades && visibleInstances(blades.build());
   const moving = tassels.build();
-  for (const m of moving) m.boundingSphere.radius += 0.18;
+  for (const m of moving) {
+    m.userData.sway = 0.18;
+    m.boundingSphere.radius += m.userData.sway;
+  }
   const models = [...leaves, ...ears];
   return {
     cull,

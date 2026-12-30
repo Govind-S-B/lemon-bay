@@ -43,7 +43,7 @@ if (args.includes('--mangle')) {
   // tokens, component selectors, built-ins and all untouched snippets.
   const fixed = ['main distance noise gl_Position gl_FragColor'];
   const blocks = [];
-  for (const file of globSync(['game/**/*.js', 'scenery/**/*.js', 'engine.js'], {
+  for (const file of globSync(['game/**/*.js', 'scenery/**/*.js', 'atelier/meadow/**/*.js', 'engine.js'], {
     cwd: root,
   }).sort()) {
     const code = read(file).toString();
@@ -497,7 +497,7 @@ const { outputFiles, metafile } = await build({
         ctx.onResolve({ filter: /.*/ }, (arg) =>
           arg.kind === 'url-token' ? { path: arg.path, external: true } : null,
         );
-        ctx.onLoad({ filter: /[/\\](game|scenery)[/\\].*\.js$/ }, ({ path }) => shaders(path));
+        ctx.onLoad({ filter: /[/\\](game|scenery|meadow)[/\\].*\.js$/ }, ({ path }) => shaders(path));
       },
     },
   ],

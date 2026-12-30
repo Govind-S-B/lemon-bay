@@ -1,5 +1,5 @@
 import { constrain, lens, parseView, reframe, shot, travel, views } from './camera.js';
-import { createStudy, studies, village } from './studio.js';
+import { createStudy, initialStyle, studies, village } from './studio.js';
 import { gestures } from './gestures.js';
 
 const root = document.querySelector('main');
@@ -15,14 +15,13 @@ const params = new URLSearchParams(location.search);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const state = params.has('empty') ? null : village();
 const { camera, set } = lens();
-const style = params.get('style');
-const initial = Object.hasOwn(studies, style) || style === 'base' ? style : 'summer';
 const label = (key) => studies[key]?.[0] || 'Turf';
 let active, other, loading, next, flight, notice;
 let width = root.clientWidth,
   height = root.clientHeight;
 let key = parseView(location.hash.slice(1));
-let frame = shot(key, width / height);
+const initial = initialStyle(params, key);
+let frame = shot(key, width / height, initial);
 let last,
   time = 1.7,
   resting = params.has('still') || reduce.matches,
@@ -30,7 +29,11 @@ let last,
 
 function saveView() {
   if (!active) return;
-  const hash = key || frame.map((v) => +v.toFixed(4)).join(',');
+  // The two overviews have different centres. A shared comparison link
+  // should reopen on exactly the frame that was on screen.
+  const target = flight?.to || frame;
+  const named = key && shot(key, width / height, active.style).every((v, i) => v === target[i]);
+  const hash = named ? key : target.map((v) => +v.toFixed(4)).join(',');
   const url = new URL(location.href);
   url.searchParams.set('style', active.style);
   url.hash = hash;
@@ -69,7 +72,7 @@ function markViews() {
 }
 function go(name) {
   key = parseView(name);
-  const destination = shot(key, width / height);
+  const destination = shot(key, width / height, active?.style || initial);
   const duration =
     530 + Math.min(460, 7.5 * Math.hypot(destination[0] - frame[0], destination[1] - frame[1]));
   flight =
@@ -102,7 +105,7 @@ function note(text, duration) {
 function setMenu(open) {
   list.hidden = !open;
   picker.setAttribute('aria-expanded', open);
-  if (open) list.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
+  if (open) list.querySelector('[aria-pressed=true]')?.focus();
 }
 function show(showTools) {
   setMenu(false);
@@ -115,6 +118,10 @@ function tooltip(button, text, shortcut) {
 }
 function showState() {
   const name = label(active.style);
+  const dry = active.style === 'glade';
+  stops[1].dataset.shot = dry ? 'ridge' : 'lake';
+  stops[1].querySelector('use').setAttribute('href', dry ? '#ridge' : '#water');
+  tooltip(stops[1], dry ? 'Forest ridge' : 'Lake', '2');
   document.title = name + ' · Lemon Bay';
   get('current').textContent = name;
   picker.setAttribute('aria-label', 'Scenery · ' + name);
@@ -137,7 +144,7 @@ function toggleMotion() {
   showState();
 }
 function comparison() {
-  return other?.style || (active.style === 'coast' ? 'summer' : 'coast');
+  return other?.style || (active.style === 'coast' || active.style === 'glade' ? 'summer' : 'coast');
 }
 async function select(name) {
   setMenu(false);
@@ -267,8 +274,12 @@ addEventListener('resize', () => {
   width = root.clientWidth;
   height = root.clientHeight;
   flight = null;
-  frame = key && Object.hasOwn(views, key) ? shot(key, width / height) : constrain(frame, width / height);
+  frame =
+    key && Object.hasOwn(views, key)
+      ? shot(key, width / height, active?.style || initial)
+      : constrain(frame, width / height);
   active?.resize(width, height);
+  saveView();
   refresh();
 });
 document.addEventListener('visibilitychange', () => {

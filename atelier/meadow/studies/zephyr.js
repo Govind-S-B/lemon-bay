@@ -188,7 +188,9 @@ export function meadow({ air, pal, land }, { drift } = {}) {
       const x = clamp((u + d) * Math.SQRT1_2, -83.99, 83.99);
       const z = clamp((d - u) * Math.SQRT1_2, -83.99, 83.99);
       if (Math.max(Math.abs(x), Math.abs(z)) < 23) continue;
-      const { height, growth, tone, lean, gold } = land.field(x, z);
+      const tuftData = land.planting(x, z);
+      if (!tuftData) continue;
+      const { height, growth, tone, lean, gold } = tuftData;
       if (growth < 0.06 || r() > growth * 1.17) continue;
       const w = (0.361 + 0.425 * height) * r(0.87, 1.21);
       const h = height * r(0.854, 1.18) * (1 + 0.406 * roll) * (drift ? 1 - 0.35 * drift(x, z, gold) : 1);
@@ -200,7 +202,10 @@ export function meadow({ air, pal, land }, { drift } = {}) {
       field.put(g, x, land.ground(x, z) - 0.021, z, w, h, w, lean, tone, tile);
     }
   }
-  for (const m of field.build()) m.boundingSphere.radius += 0.81;
+  for (const m of field.build()) {
+    m.userData.sway = 0.81;
+    m.boundingSphere.radius += m.userData.sway;
+  }
   g.setDrawRange(0, full);
   return {
     update(zoom) {

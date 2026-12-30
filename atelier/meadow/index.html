@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#21392d" />
-    <title>Summer Meadow · Lemon Bay</title>
+    <title>Meadow · Lemon Bay</title>
     <link rel="icon" href="../../game/crest.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./viewer.css" />
     <script type="importmap">
@@ -27,6 +27,11 @@
       </symbol>
       <symbol id="map" viewBox="0 0 24 24">
         <path d="m2 10 9-6a2 2 0 0 1 2 0l9 6-9 6a2 2 0 0 1-2 0L2 10Zm0 4.5 9 6a2 2 0 0 0 2 0l9-6" />
+      </symbol>
+      <symbol id="ridge" viewBox="0 0 24 24">
+        <path
+          d="M3 19c5-4 9-6 18-6M7 16v-4H3l3-4H4l3-5 3 5H8l3 4H7m6 1 3-4h-2l3-6 3 6h-2l3 4M12 21c3-3 6-4 9-4"
+        />
       </symbol>
       <symbol id="water" viewBox="0 0 24 24">
         <path
@@ -63,7 +68,7 @@
       <section id="styles" class="glass" aria-label="Scenery" hidden></section>
       <div class="glass toolbar">
         <button id="picker" aria-expanded="false" aria-controls="styles">
-          <span id="current">Summer</span
+          <span id="current">Glade</span
           ><svg class="caret" viewBox="0 0 14 14"><path d="m3 9 4-4 4 4" /></svg>
         </button>
         <div class="rule"></div>
@@ -71,8 +76,8 @@
           <button data-shot="map" aria-label="Overview" data-tip="Overview · 1">
             <svg><use href="#map" /></svg>
           </button>
-          <button data-shot="lake" aria-label="Lake" data-tip="Lake · 2">
-            <svg><use href="#water" /></svg>
+          <button data-shot="ridge" aria-label="Forest ridge" data-tip="Forest ridge · 2">
+            <svg><use href="#ridge" /></svg>
           </button>
           <button data-shot="field" aria-label="Meadow" data-tip="Meadow · 3">
             <svg><use href="#field" /></svg>
@@ -101,7 +106,7 @@
     </nav>
     <div role="status" id="status" class="glass" hidden></div>
     <aside id="arrival" role="status">
-      <img alt="" width="68" src="../../game/crest.svg" /><span>Summer Meadow</span>
+      <img alt="" width="68" src="../../game/crest.svg" /><span>Meadow</span>
     </aside>
     <script type="module" src="./viewer.js"></script>
   </body>

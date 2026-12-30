@@ -81,6 +81,16 @@ test('shared upload staging keeps both instance formats and independent visible 
     const before = [compact.version, wide.version];
     cull(f);
     assert.deepEqual([compact.version, wide.version], before);
+    // A neighbouring viewport band can miss both meshes completely.
+    // Returning to this band should reuse its already uploaded lists.
+    camera.position.x = 100;
+    camera.updateMatrixWorld();
+    cull(new T.Frustum().setFromProjectionMatrix(
+      new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    ));
+    assert.ok(meshes.every((m) => !m.visible));
+    cull(f);
+    assert.deepEqual([compact.version, wide.version], before);
   }
 });
 

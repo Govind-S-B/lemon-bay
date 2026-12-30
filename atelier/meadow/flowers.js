@@ -329,10 +329,28 @@ export function flowers(group, pal, land, waving = false) {
   drift(284, 8.36, -28.31, 1.28, 0.37, 0.54, 6, cream, sky);
   drift(1296, -15.92, 49.34, 1.36, -0.47, 0.54, 5, cream, cream);
   bunch(random(2731), -18.72, 50.34, cream, 0.76);
+  if (land.woods) {
+    // Let daisies and lupines spill over the ridge and into the shade.
+    // Leave some uninterrupted grass between the two sunny slopes.
+    drift(6232, -5.6, 43.3, 5.72, 1.84, 1.16, 17, blue, lavender);
+    drift(1471, -8.3, 40.1, 5.7, 3.4, 1.36, 13, cream, butter);
+    drift(1513, 2.8, 45.7, 5.2, 0.9, 1.42, 17, cream, sky);
+    drift(1534, 9.9, 47.8, 2.3, -2.31, 1.5, 13, blue, lavender);
+    drift(1569, 15.6, 39.2, 5.3, -0.85, 1.75, 14, cream, butter);
+    drift(1610, 23.1, 35.7, 3.1, -0.89, 1.7, 8, rose, cream);
+    drift(1641, 26.7, 31.7, 4.15, -2.73, 1.55, 17, cream, butter);
+    drift(1653, 30.72, 31.92, 2.89, -0.92, 1.69, 12, blue, sky);
+    drift(1672, 2.1, 49.5, 3.86, 0.45, 1.3, 14, cream, butter);
+    drift(1710, 19.1, 31.2, 2.71, -1.31, 1.15, 8, lavender, butter);
+    drift(1576, 10.56, 51.93, 3.85, -1.6, 1.85, 13, cream, sky);
+    drift(1584, 14.25, 48.13, 2.05, -1.37, 1.37, 6, lavender, blue);
+    drift(2181, 33.1, 33.67, 1.13, -2.16, 1.26, 11, cream, rose);
+  }
   const meshes = scatter.build();
   if (waving) for (const mesh of meshes) mesh.geometry.boundingSphere.radius += 0.16;
   const update = (zoom) => drawPlantDetail(meshes, 0.73 * zoom + (waving ? 1.7 : 0));
   if (!waving) return { pollen, update, cull: visibleInstances(meshes) };
+  if (land.woods) return { pollen, update, cull() {} };
 
   // The moving meadow renders once per viewport strip, independently
   // of the cache. Use the current strip's frustum before each draw.

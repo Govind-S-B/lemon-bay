@@ -195,8 +195,10 @@ export function woodland(x, z) {
   return smooth(-6.8, 5.9, Math.max(fringe - x, back - x)) * smooth(56, 25, z);
 }
 
-export function landscape({ downs = rolls, glaze, first = false } = {}) {
-  const { shore, rim, level } = basin(first ? pond : tarn);
+export function landscape({ downs = rolls, glaze, first = false, woods } = {}) {
+  // A dry site has continuous ground, including the hills under the former lake.
+  const { shore, rim, level } = woods ? { shore: () => 10 } : basin(first ? pond : tarn);
+  const cover = woods ? woods.woodland : woodland;
   const road = coachRoad(settings.trail),
     { grade: ramp, trailZ } = road;
   function path(x, z) {
@@ -209,7 +211,7 @@ export function landscape({ downs = rolls, glaze, first = false } = {}) {
     if (edge <= 24.6) return 0;
     const d = shore(x, z);
     if (d <= 0) return level + (0.51 * d) / (1 - 0.105 * d);
-    const grove = woodland(x, z);
+    const grove = cover(x, z);
     let y =
       (downs(x, z) + 3.35 * grove * noise(x * 0.051, z * 0.049)) *
       smooth(24.6, 34.9 + 3.6 * noise(0.16 * x, 0.16 * z), edge);
@@ -245,9 +247,14 @@ export function landscape({ downs = rolls, glaze, first = false } = {}) {
   const shade = (x, z, r, s) => dab(shadow, x, z, r, s);
   const exclude = (x, z, r) => dab(blocked, x, z, r * 1.47 + 0.13, 3.2);
   const cell = (x, z) => Math.round((x + 84) * 4) + side * Math.round((z + 84) * 4);
-  function field(x, z, bank = shore(x, z), track = path(x, z)) {
-    const wood = woodland(x, z),
-      edge = Math.max(Math.abs(x), Math.abs(z));
+  // Planting samples vastly outnumber the visible tufts. Where the canopy
+  // reduces growth to zero the seed loops can skip the soil colour entirely.
+  function planting(x, z) {
+    const wood = cover(x, z);
+    return wood >= 0.83 ? null : field(x, z, shore(x, z), path(x, z), wood);
+  }
+  function field(x, z, bank = shore(x, z), track = path(x, z), wood = cover(x, z)) {
+    const edge = Math.max(Math.abs(x), Math.abs(z));
     const u = (x - z) * Math.SQRT1_2,
       v = (x + z) * down;
     const drift = 2.22 * Math.sin(u * 0.152 + v * 0.07) + 3.65 * (noise(x * 0.088, z * 0.088) - 0.5);
@@ -268,6 +275,11 @@ export function landscape({ downs = rolls, glaze, first = false } = {}) {
     const arm = (u + 22) / 20,
       lift = (v - 24 + arm * 3.5 - 4.8 * arm * arm + drift * 0.46) / 5.9;
     const straw = smooth(1, 0, arm * arm + lift * lift);
+    // In Glade, a second stand of oats catches the light below the
+    // village. Its ends turn down into the greener fold between hills.
+    const bend = (u + 4.4) / 14.8,
+      lip = (v - 32.7 - bend * (2.1 - 5.6 * bend) + drift * 0.73) / 5.9;
+    const swath = woods ? smooth(1, 0, bend * bend + lip * lip) : 0;
     const flank = (u - 33) / 13.1,
       run = (v - 22.8 - 3.81 * flank + drift * 0.53) / 8.8;
     const harvest = smooth(1, 0, flank * flank + run * run);
@@ -279,6 +291,7 @@ export function landscape({ downs = rolls, glaze, first = false } = {}) {
       0.132 * roll +
       0.088 * ripple +
       0.31 * straw +
+      0.218 * swath +
       0.107 * harvest -
       0.23 * hollow +
       0.172 * crest -
@@ -315,6 +328,8 @@ export function landscape({ downs = rolls, glaze, first = false } = {}) {
     return { height, gold, growth, wood, tone, lean };
   }
   return {
+    woods,
+    cover,
     shore,
     rim,
     level,
@@ -325,6 +340,7 @@ export function landscape({ downs = rolls, glaze, first = false } = {}) {
     ground,
     shade,
     exclude,
+    planting,
     field,
     first,
     contact: (x, z) => 1 - (shadow[cell(x, z)] || 0) / 255,

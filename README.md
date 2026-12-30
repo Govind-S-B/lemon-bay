@@ -2,6 +2,8 @@
 
 Run `python3 serve.py` or `npm start` and open [the village](http://127.0.0.1:4175/). The server binds to loopback. The game includes its rendering code and fonts and can run without an internet connection. Use HTTP so the browser can load the modules.
 
+The village now opens in **Glade**, a forest clearing with wildflowers and golden oats. [See the whole clearing](http://127.0.0.1:4175/?preview=combos#map) in a temporary village, or [open the original Coast](http://127.0.0.1:4175/?scenery=coast#map) with your usual save.
+
 ## Run the village
 
 Start with $0, Town Hall and a vacant lot. Tap the sign or open **Shop** to place a free Lemonade Stand. It earns $1 every three seconds. After 15 seconds the stand reaches its $5 capacity and stops producing. Collect that first $5 to buy a second stand.
@@ -233,23 +235,23 @@ Drag open ground to pan. Scroll over a landmark or pinch to zoom toward it. Tap 
 | Key | Camera |
 | --- | --- |
 | 1 | [Overview](http://127.0.0.1:4175/#map) |
-| 2 | [Cascade](http://127.0.0.1:4175/#falls) |
+| 2 | [Wooded ridge](http://127.0.0.1:4175/#ridge) |
 | 3 | [Uphill path](http://127.0.0.1:4175/#trail) |
-| 4 | [Shore](http://127.0.0.1:4175/#beach) |
+| 4 | [Meadow](http://127.0.0.1:4175/#field) |
 | 5 | [Canopy](http://127.0.0.1:4175/#forest) |
 | 6 or H | [Village](http://127.0.0.1:4175/#town) |
 | I | Show or hide the interface |
 | – or = | Zoom out or in |
 
-Open the [wooded ridge](http://127.0.0.1:4175/#ridge) for a wider view of the terraces between the meadow and the spring. The [eastern grove](http://127.0.0.1:4175/#grove) shows how the open forest edge gives way to thicker stands.
+Watch the butterflies among the [wildflowers](http://127.0.0.1:4175/#flowers), zoom in on the [oats](http://127.0.0.1:4175/#gold) or look into the [firs](http://127.0.0.1:4175/#firs). On the Coast, **2** visits the [cascade](http://127.0.0.1:4175/?scenery=coast#falls) and **4** visits the [beach](http://127.0.0.1:4175/?scenery=coast#beach).
 
 ### Inspect the landscape
 
 These views start at a vertical half-span of 3.5 cells. Scroll or pinch to zoom as far as 1.28 cells. Press **1** to see the whole board again.
 
 - Check the [leaves](http://127.0.0.1:4175/#leaves), [thicket](http://127.0.0.1:4175/#thicket), [treeline](http://127.0.0.1:4175/#treeline), [three-cell grass border](http://127.0.0.1:4175/#verge) and [rocky trail](http://127.0.0.1:4175/#trailhead).
-- Follow the water from the [spring](http://127.0.0.1:4175/#spring) over the [first drop](http://127.0.0.1:4175/#upper) to the [bank](http://127.0.0.1:4175/#bank), [middle fall](http://127.0.0.1:4175/#curtain), [bend](http://127.0.0.1:4175/#bend) and [plunge pool](http://127.0.0.1:4175/#plunge).
-- Inspect the [shoreline](http://127.0.0.1:4175/#coast) and [beach boulders](http://127.0.0.1:4175/#cove) as the tide moves.
+- Follow the water from the [spring](http://127.0.0.1:4175/?scenery=coast#spring) over the [first drop](http://127.0.0.1:4175/?scenery=coast#upper) to the [bank](http://127.0.0.1:4175/?scenery=coast#bank), [middle fall](http://127.0.0.1:4175/?scenery=coast#curtain), [bend](http://127.0.0.1:4175/?scenery=coast#bend) and [plunge pool](http://127.0.0.1:4175/?scenery=coast#plunge).
+- Inspect the [shoreline](http://127.0.0.1:4175/?scenery=coast#coast) and [beach boulders](http://127.0.0.1:4175/?scenery=coast#cove) as the tide moves.
 
 ## Editing the game
 
@@ -269,7 +271,7 @@ Run `npm test` with Node.js 24 or newer to check placement, production, persiste
 
 The [WebGL 2 renderer](engine.js) draws only the passes used by Lemon Bay. The [vendor module](vendor/three.module.js) retains the Three.js r160 scene graph, math, geometry and picking subset under its [MIT license](vendor/three.LICENSE). The browser generates the models locally. The local WOFF2 fonts ship with the [Bay Display](vendor/fonts/lilitaone-OFL.txt) and [Nunito](vendor/fonts/nunito-OFL.txt) notices.
 
-The [scene pass](scenery/render.js) reuses one multisample buffer across three overlapping bands. During a pan, most of the previous landscape stays in the same texture. On forest drags the renderer prepares short strips ahead of the camera, including a margin for the soft edges. It fills exposed edges and returns to the full scene for zoom changes. When the camera settles, fixed building surfaces can join the background. The mill wheel, production goods, water and residents keep animating in separate passes. A close-up still uses the full models. A dry view with no visible animation waits for input or the next production event. The [town upload code](game/pack.js) packs paint, skin and collision data separately so an uploaded mesh can release its source arrays. After a lost graphics context the game rebuilds the world on the same canvas, keeping the company and camera in memory.
+The [scene pass](scenery/render.js) reuses one multisample buffer across three overlapping bands. During a pan, most of the previous landscape stays in the same texture. On forest drags the renderer prepares short strips ahead of the camera, including a margin for the soft edges. It fills exposed edges and returns to the full scene for zoom changes. When the camera settles, fixed building surfaces can join the background. Windblown grass, flowers and butterflies share a live pass. The renderer bounds each patch over its full range of movement and draws only the plants in each visible band. The mill wheel, goods and residents keep moving independently. A close-up still uses the full models. A dry view with no visible animation waits for input or the next production event. The [town upload code](game/pack.js) packs paint, skin and collision data separately so an uploaded mesh can release its source arrays. After a lost graphics context the game rebuilds the world on the same canvas, keeping the company and camera in memory.
 
 The [grain kernel](kernels/grain.wat) runs once for the landscape. Its bytecode is embedded in [raster.js](scenery/raster.js), which uses a [JavaScript fallback](scenery/fallback.js) if WebAssembly is unavailable. After editing the kernel run `node kernels/rebuild.mjs` with WABT 1.0.39 on the path or set `WAT2WASM` to the compiler. Add `--check` to verify the embedded bytes.
 
@@ -278,6 +280,10 @@ The [visibility pass](scenery/core.js) tests a 16 × 16 occupancy map before sca
 For a compressed web bundle see [the optional release compiler](ship/README.md). The default village and gallery share modules. Only the gallery and alternate mixes fetch the additional workshop designs. Keep the compiler dependencies and generated bundles out of Git.
 
 ## Editing the scenery
+
+The [Glade entry point](scenery/glade.js) shares its planting plan, hills and lighting with the [meadow studies](atelier/meadow/README.md). Change [woods.js](atelier/meadow/woods.js) to move the edge of the forest and [land.js](atelier/meadow/land.js) to adjust the grass and oats. The [study viewer](http://127.0.0.1:4175/atelier/meadow/) uses a temporary village for comparisons.
+
+### Coast and shared settings
 
 Change [scenery/settings.js](scenery/settings.js) and refresh the page. Each unit is one cell. The central 44 × 44 cells are level, with three cells of grass verge along each edge. The camera can see out to ±80 cells, and the ground extends another four cells to cover the edges.
 

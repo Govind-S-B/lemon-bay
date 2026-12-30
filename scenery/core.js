@@ -398,7 +398,7 @@ export function instanceSheet(root, stream) {
 // Only the screen rectangle changes as the camera pans and zooms.
 // Nine bits per coordinate and five for the radius fit each instance in three bytes.
 // Keep the source order, including for overlapping shoreline plants.
-export function visibleInstances(meshes, grass = false) {
+export function visibleInstances(meshes, grass = false, onBound) {
   const sphere = new T.Sphere();
   // The sign bit marks visibility.
   const mask = 511;
@@ -419,7 +419,9 @@ export function visibleInstances(meshes, grass = false) {
         sphere.center.fromArray(rootPos.array, 4 * i).multiplyScalar(1 / 2048);
         sphere.radius = rootPos.array[4 * i + 3] * reach + 2 / 2048;
       } else instanceSphere(mesh, i, sphere);
+      sphere.radius += mesh.userData.sway || 0;
       sphere.center.add(mesh.position).toArray(world, 4 * i);
+      onBound?.(sphere.center, sphere.radius);
       largest = Math.max(largest, (world[4 * i + 3] = sphere.radius));
       tile.union(sphere);
     }
@@ -427,7 +429,7 @@ export function visibleInstances(meshes, grass = false) {
     rootPos.setUsage(T.DynamicDrawUsage);
     return { mesh, n, world, tile, largest };
   });
-  return (frustum) => {
+  return (frustum, band) => {
     const { planes } = frustum;
     const left = -planes[0].constant,
       right = planes[1].constant,
@@ -471,7 +473,7 @@ export function visibleInstances(meshes, grass = false) {
         mesh.visible = false;
         continue;
       }
-      const { bounds, unit, x, y, size, slot, inputs } = group;
+      const { bounds, unit, x, y, size, inputs } = group;
       const l = (left - x) * unit,
         r = (right - x) * unit,
         d = (bottom - y) * unit,
@@ -486,6 +488,33 @@ export function visibleInstances(meshes, grass = false) {
           mesh.count = 0;
           continue;
         }
+      }
+      // A moving plant can appear in several strips of the same frame.
+      // Keep a GPU list for each visible strip, all sharing one CPU
+      // staging array. A stationary camera needs no further uploads.
+      let slot = group.slot;
+      if (band != null && slot.stream) {
+        const strips = (group.strips ??= []);
+        if (!strips[band]) {
+          const list = new T.BufferAttribute(slot.array, 1).setUsage(T.DynamicDrawUsage);
+          list.stream = slot.stream;
+          list.sheetStart = slot.sheetStart;
+          list.strip = {};
+          strips[band] = list;
+        }
+        mesh.userData.instances.slot = slot = strips[band];
+        const rect = slot.strip;
+        const full = l <= 0 && r >= mask - 1 && d <= 0 && u >= mask - 1;
+        if ((full && rect.count === n) ||
+            (rect.left === left && rect.right === right && rect.bottom === bottom && rect.top === top)) {
+          mesh.count = rect.count;
+          mesh.visible = mesh.count > 0;
+          continue;
+        }
+        rect.left = left;
+        rect.right = right;
+        rect.bottom = bottom;
+        rect.top = top;
       }
       let count = 0,
         changed = 0;
@@ -502,7 +531,10 @@ export function visibleInstances(meshes, grass = false) {
         ids[count] = i;
         count += visible;
       }
-      if (count && (changed || count > mesh.count)) {
+      // A shared list needs an upload only when its membership changes.
+      // Independent strips remember their own selection above.
+      if (slot.strip) slot.strip.count = count;
+      if (count && (changed || slot.strip)) {
         slot.needsUpdate = true;
         slot.stream?.(slot, count);
         // Unbaked meshes retain regular CPU attributes.
