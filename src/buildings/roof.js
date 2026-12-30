@@ -1,6 +1,6 @@
-import { Shape } from '../scenery/core.js';
+import { Shape } from '../rendering/meshes.js';
 import { stitch, shade } from './sculpt.js';
-import { piece } from './kit.js';
+import { piece } from '../rendering/geometry.js';
 import { ROOF } from './timberline.js';
 
 // Two pitched planes with a short tangent arc at the fold. Keep a wide

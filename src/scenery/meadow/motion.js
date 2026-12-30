@@ -1,5 +1,5 @@
 import { pitch } from '../settings.js';
-import { visibleInstances } from '../core.js';
+import { visibleInstances } from '../../rendering/meshes.js';
 
 // The meadow wraps three sides of the board. One sphere around it would
 // keep every village view animated. Group real plants in small patches

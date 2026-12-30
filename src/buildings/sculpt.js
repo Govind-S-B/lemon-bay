@@ -1,5 +1,5 @@
-import { TAU, Shape, vec, mix, clamp, ringProfile } from '../scenery/core.js';
-import { piece, form, stamp } from './kit.js';
+import { TAU, Shape, vec, mix, clamp, ringProfile } from '../rendering/meshes.js';
+import { piece, form, stamp } from '../rendering/geometry.js';
 
 function section(n, shape, shift = 0) {
   return form('section' + [n, shape, shift], () => ringProfile(n, shape, shift));

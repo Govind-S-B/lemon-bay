@@ -4,7 +4,7 @@ import {
   unculled, watchPass, bandCounts, bandStride, trackedHandles,
 } from './graphics.mjs';
 import { villageWith, act, advance, buildTown } from './town.mjs';
-import { Scatter, visibleInstances, instanceSheet, visibleMeshes } from '../src/scenery/core.js';
+import { Scatter, visibleInstances, instanceSheet, visibleMeshes } from '../src/rendering/meshes.js';
 
 test('a changed vector or camera reaches the program and a new pass restores constant attributes', () => {
   const camera = ortho(1, 1, 10);

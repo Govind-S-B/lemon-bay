@@ -1,5 +1,5 @@
 import { vec, smooth, clamp, tier, fromPart } from './cladding.js';
-import { joint, drum, band, ball, GOLD, batch, LEATHER } from './kit.js';
+import { joint, drum, band, ball, GOLD, batch, LEATHER } from '../rendering/geometry.js';
 import { crown } from './produce.js';
 import { grasp } from './carry.js';
 

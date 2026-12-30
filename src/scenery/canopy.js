@@ -2,7 +2,7 @@ import { knots } from '../rendering/knots.js';
 import { rings, ringFaces, fixed, foliage } from './grove.js';
 import * as T from '../../vendor/three.module.js';
 import { hardwood, radial } from './bark.js';
-import { Shape, clamp, strokes, pack, staticBuffers, soften, random, rgb, tint, TAU, smooth, mix, noise, vec } from './core.js';
+import { Shape, clamp, strokes, pack, staticBuffers, soften, random, rgb, tint, TAU, smooth, mix, noise, vec } from '../rendering/meshes.js';
 
 // Each tree starts with a crown and up to two side boughs.
 // Rows specify centre, radii, footprint and dome powers, lean and tint.

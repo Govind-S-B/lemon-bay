@@ -1,9 +1,9 @@
 import { test, equal, deepEqual, ok, T } from './scene.mjs';
 import { workshop } from './workshop.mjs';
-import { coffeeShift } from '../src/actors/coffee.js';
-import { marketShift } from '../src/actors/market.js';
-import { pizzaShift } from '../src/actors/pizza.js';
-import { faces } from '../src/ui/art.js';
+import { coffeeShift } from '../src/characters/coffee.js';
+import { marketShift } from '../src/characters/market.js';
+import { pizzaShift } from '../src/characters/pizza.js';
+import { faces } from '../src/interface/art.js';
 import { coffee, pizza } from '../src/buildings/cafes.js';
 import { market } from '../src/buildings/market.js';
 

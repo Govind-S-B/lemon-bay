@@ -1,7 +1,7 @@
 import {
   test, equal, ok, match, doesNotMatch, reload, stand, act, newCompany, shops, EARLY_LIMIT, vaultInfo, hire, toggle,
 } from './session.mjs';
-import { interfaceMarkup, panelMarkup } from '../src/ui/panels.js';
+import { interfaceMarkup, panelMarkup } from '../src/interface/panels.js';
 
 function standTest(name, inspect) {
   test(name, () => {

@@ -1,4 +1,4 @@
-import { Scatter, Shape, random, tint, rgb, blend, TAU, noise, smooth, mix } from './core.js';
+import { Scatter, Shape, random, tint, rgb, blend, TAU, noise, smooth, mix } from '../rendering/meshes.js';
 import { tuft, fern, bloom } from './plants.js';
 import { graniteTone } from './stone.js';
 

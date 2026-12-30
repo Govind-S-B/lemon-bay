@@ -1,4 +1,4 @@
-import { hash, mix, smooth } from './core.js';
+import { hash, mix, smooth } from '../rendering/meshes.js';
 export function grainBytes(bytes = new Uint8Array(1 << 20)) {
   for (let y = 0, o = 0; y < 512; y++) for (let x = 0; x < 512; x++, o += 4) bytes[o] = 255 * hash(x, y);
   for (let k = 1; k < 4; k++) {

@@ -1,4 +1,4 @@
-import { pulse } from '../actors/steps.js';
+import { pulse } from '../characters/steps.js';
 import {
   TAU, both, group, joint, part, hidden, carry,
   box, rod, disc, spokes, tier, boardWidth as board, plank, plate, reveal, slot,

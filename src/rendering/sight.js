@@ -1,4 +1,4 @@
-import { smooth } from '../scenery/core.js';
+import { smooth } from './meshes.js';
 
 // Project the static model down the fixed 45° / 48.6° line of sight.
 // Keep a small convex outline of the actual eaves, in local coordinates,

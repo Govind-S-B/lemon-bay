@@ -1,7 +1,7 @@
 import * as T from '../../../vendor/three.module.js';
 import { windField } from './wind.js';
 import { paintAwns, size, span } from './brushes.js';
-import { Shape, Scatter, smooth } from '../core.js';
+import { Shape, Scatter, smooth } from '../../rendering/meshes.js';
 
 export function ribbonTexture(pixels) {
   const texture = new T.DataTexture(pixels, span, span);

@@ -1,6 +1,6 @@
 import { knots } from '../rendering/knots.js';
 import { rings } from './grove.js';
-import { Shape, ridge, vec, random, rgb, tint, TAU } from './core.js';
+import { Shape, ridge, vec, random, rgb, tint, TAU } from '../rendering/meshes.js';
 
 // Tilt the lower trunk to follow the ground tangent.
 export function trunkSlope({ ground }, x, z, size, fir = false) {

@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion } from '../../vendor/three.module.js';
-import { vec, smooth, mix } from '../scenery/core.js';
+import { vec, smooth, mix } from '../rendering/meshes.js';
 
 // A shoulder, an elbow and a palm form a two-link chain in bodice space.
 // The elbow stays to the outside of the shoulder. Solve the reach before

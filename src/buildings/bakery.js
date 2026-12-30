@@ -6,7 +6,7 @@ import {
   roofColors, zinc, pine, spruce, bark, shell, dusk,
   WOODGRAIN, FOLDED, LIT, WHITEWASH,
 } from './cladding.js';
-import { pulse } from '../actors/steps.js';
+import { pulse } from '../characters/steps.js';
 import { Quaternion } from '../../vendor/three.module.js';
 import { flame, glow, smoke } from './effects.js';
 

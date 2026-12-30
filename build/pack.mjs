@@ -72,11 +72,12 @@ const blocks = [], fixed = ['main distance noise gl_Position frag'];
 for (const name of globSync('src/**/*.js', { cwd: root }).sort()) {
   const file = posix(name), text = source(file), edits = [];
   scripts.set(file, () => ({ contents: (lazy.get(file) || '') + rewrite(text, edits) }));
-  const panel = /^src\/(ui\/(combo-ui|panels|rush-ui|ui)|developer\/(library|management)|arcade\/(art|boards|play))\.js$/.test(file);
+  const panel = /^src\/(interface\/(combo-ui|panels|rush-ui|ui)|devtools\/(library|management)|minigames\/(art|boards|play))\.js$/.test(file);
   const engine = file === 'src/rendering/engine.js';
   const renderer = engine || /^src\/scenery\/(render|raster)\.js$/.test(file);
-  const geometry = /^src\/(actors|buildings|scenery)\//.test(file) &&
-    !/^src\/(actors\/(residents|routes)|scenery\/field)\.js$/.test(file);
+  const geometry = /^src\/(characters|buildings|scenery)\//.test(file)
+    ? !/^src\/(characters\/(residents|routes|visitors)|scenery\/field)\.js$/.test(file)
+    : /^src\/rendering\/(geometry|meshes)\.js$/.test(file);
   walk(text, (node, key, parent) => {
     if (!renderer && !geometry) return false;
     if (renderer && node.type === 'MemberExpression' && !node.computed && !node.optional &&
@@ -427,7 +428,7 @@ function renameLocals(code, ast, scopes, vars, keys) {
     const bins = new Map();
     for (const point of points) {
       const p = point.p;
-      let k = Math.floor(p / (80 * 1024) + turn % 7 / 7);
+      let k = Math.floor(p / (76 * 1024) + turn % 7 / 7);
       for (let i = p - gap; i < p - gap + 5; i++) if (i !== p) k = k * 128 + (chars[i] ?? 0);
       point.next = bins.get(k);
       bins.set(k, point);
@@ -482,11 +483,11 @@ async function style(text) {
   });
 }
 const deferred = {
-  'src/arcade/arcade.css': 'src/arcade/play.js',
-  'src/developer/library.css': 'src/developer/management.js',
+  'src/minigames/minigames.css': 'src/minigames/play.js',
+  'src/devtools/library.css': 'src/devtools/management.js',
 };
 let styles = '';
-const sheetPath = 'src/ui/styles.css';
+const sheetPath = 'src/interface/styles.css';
 const sheet = source(sheetPath);
 const imports = /@import ['"]([^'"]+)['"];/g;
 for (const [, url] of sheet.matchAll(imports)) {
@@ -517,7 +518,7 @@ const options = {
 };
 const { outputFiles, metafile } = await build({
   ...options,
-  entryPoints: ['src/core/main.js', 'src/scenery/field.js'], entryNames: '[name]',
+  entryPoints: ['src/runtime/main.js', 'src/scenery/field.js'], entryNames: '[name]',
   absWorkingDir: root, define, splitting: true, metafile: true,
   mangleProps: new RegExp('^(?:' + props.trim().replace(/\s+/g, '|') + ')$'),
   plugins: [{ name: 'village', setup(ctx) {
@@ -601,7 +602,7 @@ const preload = `<link rel="modulepreload" href="./${folder}/main.js">` +
 const html = home
   .replace(/>\s*\n\s*</g, '><').trim()
   .replace(/<link rel="stylesheet"[^>]+>/, () => preload + styles)
-  .replace(/\.\/src\/core\/main\.js[^"]*/, `./${folder}/main.js`);
+  .replace(/\.\/src\/runtime\/main\.js[^"]*/, `./${folder}/main.js`);
 files.set('index.html', Buffer.from(html));
 
 const startup = new Set(['index.html']);

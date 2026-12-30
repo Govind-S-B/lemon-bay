@@ -1,7 +1,7 @@
 import {
   test, equal, deepEqual, ok, T, act, hire, demolish, newCompany, openShop, advance, buildTown,
 } from './town.mjs';
-import { streets, layoutKey } from '../src/actors/routes.js';
+import { streets, layoutKey } from '../src/characters/routes.js';
 
 function handContact({ root, who }, goal, side, expected) {
   const arm = root

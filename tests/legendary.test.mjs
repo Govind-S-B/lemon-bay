@@ -8,8 +8,8 @@ import {
   production, projectedIncome, quote, saleStats, shops, siteProduction, tillFull, totals,
   townLot, upcoming, vaultTerms,
 } from './villages.mjs';
-import { panelMarkup } from '../src/ui/panels.js';
-import { legendaryChance, rollPerks, rollStream } from '../src/simulation/perks.js';
+import { panelMarkup } from '../src/interface/panels.js';
+import { legendaryChance, rollPerks, rollStream } from '../src/mechanics/perks.js';
 
 const starter = [-10.5, -10.5];
 const lot = [0.5, 0.5];

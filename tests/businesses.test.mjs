@@ -2,8 +2,8 @@ import {
   test, equal, deepEqual, notEqual, notDeepEqual, ok, doesNotMatch, T, act, businesses, catalog, newCompany,
   shops, tillFull, openShop, villageWith, fullTills, buildTown, designs,
 } from './town.mjs';
-import { panelMarkup } from '../src/ui/panels.js';
-import { employeeFor } from '../src/ui/art.js';
+import { panelMarkup } from '../src/interface/panels.js';
+import { employeeFor } from '../src/interface/art.js';
 import { roofAnchor, roofHeight } from '../src/rendering/sight.js';
 
 const down = (x, z) => new T.Raycaster(new T.Vector3(x, 12, z), new T.Vector3(0, -1, 0));

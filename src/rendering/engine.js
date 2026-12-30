@@ -1,7 +1,7 @@
 // Lemon Bay's orthographic WebGL2 renderer. The modelers still use Three's
 // scene nodes and math. Only the passes, inputs and formats we draw live here.
 import * as T from '../../vendor/three.module.js';
-import { localSphere, opaqueBlack, transparentBlack, visibleMeshes } from '../scenery/core.js';
+import { localSphere, opaqueBlack, transparentBlack, visibleMeshes } from './meshes.js';
 import { swatches, packRig, refine, packPoints, weldPicks } from './pack.js';
 
 // Avoid reordering floating-point operations at subpixel edges.

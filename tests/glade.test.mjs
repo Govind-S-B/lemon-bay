@@ -1,6 +1,6 @@
 import { test, equal, ok, T, ortho, mockRenderer, pitch, aimCamera, resizeView, mapView } from './graphics.mjs';
 import { buildGlade } from '../src/scenery/glade.js';
-import { shot, views, constrain } from '../src/scenery/meadow/camera.js';
+import { shot, views, constrain } from '../src/scenery/meadow/views.js';
 import { down, landscape } from '../src/scenery/meadow/land.js';
 import { woodland, setback, stands } from '../src/scenery/meadow/woods.js';
 

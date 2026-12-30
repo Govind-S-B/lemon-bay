@@ -1,9 +1,9 @@
 import { test, equal, deepEqual, ok, T, catalog, hire, funded, openShop, buildTown } from './town.mjs';
 import { workshop } from './workshop.mjs';
-import { people } from '../src/actors/cast.js';
-import { newsShift } from '../src/actors/news.js';
-import { towerShift } from '../src/actors/tower.js';
-import { employeeFor, faces } from '../src/ui/art.js';
+import { people } from '../src/characters/cast.js';
+import { newsShift } from '../src/characters/news.js';
+import { towerShift } from '../src/characters/tower.js';
+import { employeeFor, faces } from '../src/interface/art.js';
 import { tower } from '../src/buildings/industry.js';
 import { loadingBay } from '../src/buildings/mill.js';
 import { news } from '../src/buildings/news.js';

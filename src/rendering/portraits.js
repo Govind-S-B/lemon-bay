@@ -1,9 +1,9 @@
 import * as T from '../../vendor/three.module.js';
-import { offscreen, restorePass } from '../scenery/core.js';
-import { ids } from '../simulation/economy.js';
-import { person } from '../buildings/person.js';
-import { columns } from '../ui/art.js';
-import { copyFigure } from '../actors/pose.js';
+import { offscreen, restorePass } from './meshes.js';
+import { ids } from '../mechanics/economy.js';
+import { person } from '../characters/person.js';
+import { columns } from '../interface/art.js';
+import { copyFigure } from '../characters/pose.js';
 
 // Render the actual models with the same light and materials. Use one small
 // multisampled target for two rows, then release the GPU allocation.

@@ -1,16 +1,16 @@
 import { test, equal, deepEqual, ok, T, finite } from './scene.mjs';
 import { act, advance, funded, LIMIT, coachVillage, stand } from './session.mjs';
-import { BAYS, PARK, OPEN, LAST_CALL, DEPART, GONE, offer, visitWait } from '../src/simulation/rush.js';
-import { streets } from '../src/actors/routes.js';
+import { BAYS, PARK, OPEN, LAST_CALL, DEPART, GONE, offer, visitWait } from '../src/mechanics/rush.js';
+import { streets } from '../src/characters/routes.js';
 import { coachRoad } from '../src/scenery/road.js';
 import { landscape } from '../src/scenery/meadow/land.js';
 import { meadow, sod } from '../src/scenery/plants.js';
 import { trail } from '../src/scenery/stone.js';
 import { settings } from '../src/scenery/settings.js';
-import { coachPath, dayCoach } from '../src/buildings/coach.js';
-import { residents, isWalker } from '../src/actors/residents.js';
-import { looks } from '../src/actors/appearance.js';
-import { guests, outing, passengers } from '../src/simulation/visitors.js';
+import { coachPath, dayCoach } from '../src/characters/coach.js';
+import { residents, isWalker } from '../src/characters/residents.js';
+import { looks } from '../src/characters/appearance.js';
+import { guests, outing, passengers } from '../src/characters/visitors.js';
 
 const road = coachRoad(settings.trail);
 const { bays } = road;

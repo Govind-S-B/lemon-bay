@@ -1,18 +1,18 @@
-import { Shape, TAU, mix, soften } from '../scenery/core.js';
+import { Shape, TAU, mix, soften } from '../rendering/meshes.js';
 import { shade, stitch, rings } from './sculpt.js';
 import { foldedRoof } from './roof.js';
 import { slab, ware } from './plaster.js';
-import { drum, rod, piece, box, group, joint, STONE, lathe, relief, ball } from './kit.js';
+import { drum, rod, piece, box, group, joint, STONE, lathe, relief, ball } from '../rendering/geometry.js';
 import { ash, pine, dusk, sun, LIT, FOLDED, WOODGRAIN, WHITEWASH } from './timberline.js';
 
 // Workshop models share the timber palette for pine, iron and bark,
 // and the plaster palette for ink.
 export { knots } from '../rendering/knots.js';
-export { TAU, vec, random, smooth, mix, clamp } from '../scenery/core.js';
+export { TAU, vec, random, smooth, mix, clamp } from '../rendering/meshes.js';
 export {
   both, group, joint, ball, box, beam, rod, band, drum, lathe, pipe, ring,
   STONE, GOLD, LEAF, CANVAS, WOOD, TEXTILE, oak,
-} from './kit.js';
+} from '../rendering/geometry.js';
 export { milk, teal, ink, cedar, slab, ware, step } from './plaster.js';
 export { rings, shade, surface, sweep, bead } from './sculpt.js';
 export {

@@ -1,7 +1,7 @@
 import * as T from '../../vendor/three.module.js';
-import { random, localSphere } from '../scenery/core.js';
+import { random, localSphere } from './meshes.js';
 import { carve, rockShape } from '../scenery/stone.js';
-import { bake, group, groundDecal, STONE } from '../buildings/kit.js';
+import { bake, group, groundDecal, STONE } from './geometry.js';
 
 // Bounds are half open on the original 1152-square grid. One extra
 // texel on each side keeps clamped filtering outside the painted edge.

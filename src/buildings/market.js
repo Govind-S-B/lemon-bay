@@ -3,7 +3,7 @@ import {
   rod, ball, plank,
   wicker, slab, ware, pine, spruce, bark, LEAF, WOODGRAIN, WHITEWASH,
 } from './cladding.js';
-import { arc, pulse } from '../actors/steps.js';
+import { arc, pulse } from '../characters/steps.js';
 import { fruitHouse, barrow, pickingBasket } from './farm.js';
 import { lemon, berry, breadBasket } from './produce.js';
 

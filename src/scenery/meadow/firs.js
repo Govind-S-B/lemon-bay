@@ -1,7 +1,7 @@
 import { knots } from '../../rendering/knots.js';
 import { BufferAttribute, FrontSide } from '../../../vendor/three.module.js';
 import { crownSpan, drawDetail, foliage, ringFaces, tintCanopy } from '../grove.js';
-import { Scatter, TAU, blend, mix, noise, random, smooth, tint, vec, visibleInstances } from '../core.js';
+import { Scatter, TAU, blend, mix, noise, random, smooth, tint, vec, visibleInstances } from '../../rendering/meshes.js';
 import { barkPaint, hardwood, trunkSlope } from '../bark.js';
 
 // Vary reach and droop along the outer ring of each whorl.

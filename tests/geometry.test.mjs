@@ -1,7 +1,7 @@
 import { test, equal, deepEqual, ok, throws, T, mockGL } from './scene.mjs';
 import { knots } from '../src/rendering/knots.js';
 import { canopyModels, canopyTransfer, atlasSize } from '../src/scenery/canopy.js';
-import { hash, mix, noise, random, smooth, Shape } from '../src/scenery/core.js';
+import { hash, mix, noise, random, smooth, Shape } from '../src/rendering/meshes.js';
 import { palette } from '../src/scenery/materials.js';
 import { fieldData, finishField } from '../src/scenery/meadow/field.js';
 import { surface } from '../src/scenery/meadow/grass.js';

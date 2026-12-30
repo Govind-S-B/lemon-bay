@@ -1,5 +1,5 @@
 import { knots } from '../../rendering/knots.js';
-import { random, TAU, smooth, noise, rgb, blend } from '../core.js';
+import { random, TAU, smooth, noise, rgb, blend } from '../../rendering/meshes.js';
 import { forest } from '../forest.js';
 import { stands, setback } from './woods.js';
 import { firs } from './firs.js';

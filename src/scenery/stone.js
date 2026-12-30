@@ -1,4 +1,4 @@
-import { TAU, Shape, Scatter, soften, brightness, visibleInstances, tint, rgb, blend, random, smooth, cylinder, vec } from './core.js';
+import { TAU, Shape, Scatter, soften, brightness, visibleInstances, tint, rgb, blend, random, smooth, cylinder, vec } from '../rendering/meshes.js';
 import { drawDetail } from './grove.js';
 
 const rockLibrary = [];

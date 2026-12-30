@@ -1,13 +1,13 @@
 import { test, equal, deepEqual, notEqual, ok, fail, T, skinOf, finite } from './scene.mjs';
-import { shops } from '../src/simulation/economy.js';
-import { employeeFor } from '../src/ui/art.js';
-import { appearance, looks } from '../src/actors/appearance.js';
-import { FACE } from '../src/buildings/kit.js';
-import { locals, neighbours } from '../src/actors/neighbours.js';
-import { attendant, wardrobe, person, people } from '../src/buildings/person.js';
-import { groundContact } from '../src/actors/feet.js';
-import { performanceFor } from '../src/actors/movement.js';
-import { uniform } from '../src/actors/uniform.js';
+import { shops } from '../src/mechanics/economy.js';
+import { employeeFor } from '../src/interface/art.js';
+import { appearance, looks } from '../src/characters/appearance.js';
+import { FACE } from '../src/rendering/geometry.js';
+import { locals, neighbours } from '../src/characters/neighbours.js';
+import { attendant, wardrobe, person, people } from '../src/characters/person.js';
+import { groundContact } from '../src/characters/feet.js';
+import { performanceFor } from '../src/characters/movement.js';
+import { uniform } from '../src/characters/uniform.js';
 
 const residents = locals.map((id, i) => neighbours[i - 3] ?? { id, ...people[id] });
 const employees = Array.from({ length: looks }, (_, i) => employeeFor('press-' + (i + 1)));

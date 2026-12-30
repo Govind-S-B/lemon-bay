@@ -1,7 +1,7 @@
 import { test, equal, deepEqual, notEqual, ok, dispatch, shops, checkFields } from './session.mjs';
-import { round, games, cluster, multiplier } from '../src/arcade/games.js';
-import { controls } from '../src/arcade/input.js';
-import { ROUND_LIMIT } from '../src/simulation/rush.js';
+import { round, games, cluster, multiplier } from '../src/minigames/games.js';
+import { controls } from '../src/minigames/input.js';
+import { ROUND_LIMIT } from '../src/mechanics/rush.js';
 import { random } from '../src/scenery/noise.js';
 
 const fixed = (kind, value = 0) => round(kind, () => value);

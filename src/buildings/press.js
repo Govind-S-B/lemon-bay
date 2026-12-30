@@ -5,7 +5,7 @@ import {
   milk, teal, ink, cedar,
   GOLD, CANVAS as fabric, WOODGRAIN as stain, FOLDED as clay, WHITEWASH as lime,
 } from './cladding.js';
-import { pulse } from '../actors/steps.js';
+import { pulse } from '../characters/steps.js';
 import { lemon, lemonade, basket } from './produce.js';
 import { juiceBar } from './juice-bar.js';
 

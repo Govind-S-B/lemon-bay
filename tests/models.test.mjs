@@ -2,7 +2,7 @@ import {
   test, equal, deepEqual, notEqual, ok, fail, T, shader, skinOf, viewRay, finite, act, advance, ids, newCompany,
   collect, demolish, place, starterLot, villageWith, buildTown, designs, workshopState,
 } from './town.mjs';
-import { FACE, piece, batch } from '../src/buildings/kit.js';
+import { FACE, piece, batch } from '../src/rendering/geometry.js';
 import { ROOF, roofColors } from '../src/buildings/timberline.js';
 
 const town = buildTown({});

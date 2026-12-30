@@ -1,7 +1,7 @@
 // Scene and camera tests can use these fixtures without loading the renderer.
 import * as T from '../vendor/three.module.js';
-import { chamfer } from '../src/buildings/kit.js';
-import { Shape } from '../src/scenery/core.js';
+import { chamfer } from '../src/rendering/geometry.js';
+import { Shape } from '../src/rendering/meshes.js';
 import { mockGL } from './fixtures.mjs';
 
 export * from './fixtures.mjs';

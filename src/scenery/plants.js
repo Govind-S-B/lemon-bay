@@ -15,7 +15,7 @@ import {
   vec,
   cylinder,
   visibleInstances,
-} from './core.js';
+} from '../rendering/meshes.js';
 
 function plantShape(capacity) {
   const s = new Shape(capacity);

@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three.module.js';
-import { worldSphere, visibleMeshes } from './core.js';
+import { worldSphere, visibleMeshes } from '../rendering/meshes.js';
 
 const fullscreen = 'out vec2 st; void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}';
 // The pan cache leaves a 2.75% border at each end of each axis.

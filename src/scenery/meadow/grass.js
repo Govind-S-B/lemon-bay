@@ -2,7 +2,7 @@ import * as T from '../../../vendor/three.module.js';
 import { ribbonTexture } from './tussocks.js';
 import { paintGrass, size } from './brushes.js';
 import { windField } from './wind.js';
-import { Shape, Scatter, smooth } from '../core.js';
+import { Shape, Scatter, smooth } from '../../rendering/meshes.js';
 
 // The small gaps between clumps follow the direction of the longer grass.
 export const surface = `

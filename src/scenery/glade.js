@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three.module.js';
-import { instanceSheet, staticBuffers } from './core.js';
+import { instanceSheet, staticBuffers } from '../rendering/meshes.js';
 import { settings } from './settings.js';
 import { palette } from './materials.js';
 import { plantMaterial, meadow as verge, sod } from './plants.js';

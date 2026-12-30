@@ -1,6 +1,6 @@
 import { WOODGRAIN } from './timberline.js';
 import { shade, grid } from './sculpt.js';
-import { stamp } from './kit.js';
+import { stamp } from '../rendering/geometry.js';
 
 export const milk = 0xffebc7,
   teal = 0x438278,

@@ -1,5 +1,5 @@
 import { knots } from '../../rendering/knots.js';
-import { Shape, Scatter, random } from '../core.js';
+import { Shape, Scatter, random } from '../../rendering/meshes.js';
 import { windField } from './wind.js';
 
 // Rewind each level to the same curves and ears, simplifying only the cross sections.

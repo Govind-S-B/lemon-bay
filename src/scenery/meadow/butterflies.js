@@ -1,6 +1,6 @@
 import { knots } from '../../rendering/knots.js';
 import * as T from '../../../vendor/three.module.js';
-import { Shape, TAU, blend, cylinder, mix, rgb, smooth, tint, vec } from '../core.js';
+import { Shape, TAU, blend, cylinder, mix, rgb, smooth, tint, vec } from '../../rendering/meshes.js';
 import { flowerWind } from './flower-wind.js';
 
 function loop(points) {

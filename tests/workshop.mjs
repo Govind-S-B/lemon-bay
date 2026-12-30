@@ -1,11 +1,11 @@
 import { ok, shader, skinOf } from './scene.mjs';
 import { Group, Vector3 } from '../vendor/three.module.js';
-import { batch } from '../src/buildings/kit.js';
-import { person } from '../src/buildings/person.js';
-import { uniform } from '../src/actors/uniform.js';
-import { groundContact } from '../src/actors/feet.js';
-import { performanceFor } from '../src/actors/movement.js';
-import { employeeScale } from '../src/actors/duty.js';
+import { batch } from '../src/rendering/geometry.js';
+import { person } from '../src/characters/person.js';
+import { uniform } from '../src/characters/uniform.js';
+import { groundContact } from '../src/characters/feet.js';
+import { performanceFor } from '../src/characters/movement.js';
+import { employeeScale } from '../src/characters/duty.js';
 
 const staff = ['press', 'mine', 'drill', 'works'];
 

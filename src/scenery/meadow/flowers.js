@@ -1,5 +1,5 @@
 import { knots } from '../../rendering/knots.js';
-import { Scatter, Shape, ridge, TAU, blend, random, rgb, smooth, tint } from '../core.js';
+import { Scatter, Shape, ridge, TAU, blend, random, rgb, smooth, tint } from '../../rendering/meshes.js';
 import { drawPlants } from '../grove.js';
 import { flowerWind } from './flower-wind.js';
 

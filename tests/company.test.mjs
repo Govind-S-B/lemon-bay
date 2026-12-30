@@ -3,9 +3,9 @@ import {
   stateText, company, memoryStorage,
 } from './session.mjs';
 import { vaultInfo, VERSION, checkFields, checkPerks } from './villages.mjs';
-import { OPEN, RUSH_TIME } from '../src/simulation/rush.js';
-import { PAGE } from '../src/persistence/journal.js';
-import { developerSaves } from '../src/developer/library.js';
+import { OPEN, RUSH_TIME } from '../src/mechanics/rush.js';
+import { PAGE } from '../src/storage/journal.js';
+import { developerSaves } from '../src/devtools/library.js';
 
 const seeded = run => async t => {
   seedLegendary(t);

@@ -3,7 +3,7 @@ import {
   villageLight, WebGLRenderer,
 } from './graphics.mjs';
 import { villageWith, buildTown } from './town.mjs';
-import { icon, spriteSheet } from '../src/ui/art.js';
+import { icon, spriteSheet } from '../src/interface/art.js';
 import { portraitCanvas } from '../src/rendering/portraits.js';
 
 const town = buildTown(villageLight());

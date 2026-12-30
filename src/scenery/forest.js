@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three.module.js';
-import { Scatter, brightness, visibleInstances, random, rgb, blend, TAU, smooth, noise } from './core.js';
+import { Scatter, brightness, visibleInstances, random, rgb, blend, TAU, smooth, noise } from '../rendering/meshes.js';
 import { crownSpan, drawPlants, tintCanopy } from './grove.js';
 import { atlasSize, canopyModels } from './canopy.js';
 import { raster } from './raster.js';

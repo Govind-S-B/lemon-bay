@@ -1,4 +1,4 @@
-import { Scatter, clamp, mix, random, noise, smooth } from '../core.js';
+import { Scatter, clamp, mix, random, noise, smooth } from '../../rendering/meshes.js';
 
 // The three moving layers use independent seeds, in drawing order.
 // Keep this pass independent of scene nodes so the terrain worker can

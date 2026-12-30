@@ -1,9 +1,9 @@
 import { test, equal, deepEqual, ok, T, shader, ortho, mockRenderer, skinOf } from './graphics.mjs';
 import { villageWith, newCompany, advance, buildTown } from './town.mjs';
-import { actorDetail } from '../src/actors/movement.js';
-import { copyFigure } from '../src/actors/pose.js';
-import { employeeFor } from '../src/ui/art.js';
-import { person, wardrobe } from '../src/buildings/person.js';
+import { actorDetail } from '../src/characters/movement.js';
+import { copyFigure } from '../src/characters/pose.js';
+import { employeeFor } from '../src/interface/art.js';
+import { person, wardrobe } from '../src/characters/person.js';
 import { finishGeometry, packPoints, packRig, workspace } from '../src/rendering/pack.js';
 
 test('aligned uploads preserve signs, byte offsets and all sixteen paint bits', () => {

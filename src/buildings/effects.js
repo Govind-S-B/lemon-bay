@@ -1,6 +1,6 @@
 import * as T from '../../vendor/three.module.js';
-import { TAU, smooth } from '../scenery/core.js';
-import { LAMP } from './kit.js';
+import { TAU, smooth } from '../rendering/meshes.js';
+import { LAMP } from '../rendering/geometry.js';
 import { sweep } from './sculpt.js';
 
 const spriteVertex = `

@@ -1,5 +1,5 @@
 import * as T from '../../../vendor/three.module.js';
-import { random, strokes } from '../core.js';
+import { random, strokes } from '../../rendering/meshes.js';
 import { fieldData, finishField, span, side } from './field.js';
 import { raster } from '../raster.js';
 

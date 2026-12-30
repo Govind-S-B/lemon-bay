@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three.module.js';
-import { offscreen, restorePass } from '../scenery/core.js';
+import { offscreen, restorePass } from './meshes.js';
 
 // Each model is already a single mesh in its own bind pose. Keep only its
 // address on the geometry. The same position/normal feed both the study

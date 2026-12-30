@@ -9,7 +9,7 @@ import {
   TAU,
   noise,
   visibleInstances,
-} from '../core.js';
+} from '../../rendering/meshes.js';
 import { tuft, fern } from '../plants.js';
 import { drawPlants } from '../grove.js';
 

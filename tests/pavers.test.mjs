@@ -4,9 +4,9 @@ import {
   viewProjection, depthTarget, msaa,
 } from './graphics.mjs';
 import { lanes } from '../src/rendering/lanes.js';
-import { streets } from '../src/actors/routes.js';
+import { streets } from '../src/characters/routes.js';
 import { plot } from '../src/buildings/details.js';
-import { batch } from '../src/buildings/kit.js';
+import { batch } from '../src/rendering/geometry.js';
 
 function checkPoints(bounds, index, read, failure) {
   const center = new T.Vector3(), point = new T.Vector3();

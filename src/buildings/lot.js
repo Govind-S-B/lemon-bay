@@ -1,4 +1,4 @@
-import { Shape, random, rgb } from '../scenery/core.js';
+import { Shape, random, rgb } from '../rendering/meshes.js';
 import { bloom, tuft } from '../scenery/plants.js';
 import {
   both,
@@ -21,7 +21,7 @@ import {
   METAL,
   LEAF,
   WOOD,
-} from './kit.js';
+} from '../rendering/geometry.js';
 import { rockShape } from '../scenery/stone.js';
 
 // A removable signpost for the last shop slot. It reserves no cells.

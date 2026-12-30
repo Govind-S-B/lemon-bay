@@ -1,8 +1,8 @@
 import * as T from '../../vendor/three.module.js';
-import { random, Shape, rgb } from '../scenery/core.js';
+import { random, Shape, rgb } from '../rendering/meshes.js';
 import { finishGeometry, pigment, workspace } from '../rendering/pack.js';
 import { tuft, bloom } from '../scenery/plants.js';
-import { attach, groundDecal, joint, LEAF } from './kit.js';
+import { attach, groundDecal, joint, LEAF } from '../rendering/geometry.js';
 
 // Plant the edge of the square in the same blades as the verge. The door
 // and counter stay clear for visitors and a few worn stones.

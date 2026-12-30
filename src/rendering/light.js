@@ -1,6 +1,6 @@
 import * as T from '../../vendor/three.module.js';
-import { offscreen, opaqueBlack, restorePass, worldSphere, visibleMeshes } from '../scenery/core.js';
-import { groundDecal } from '../buildings/kit.js';
+import { offscreen, opaqueBlack, restorePass, worldSphere, visibleMeshes } from './meshes.js';
+import { groundDecal } from './geometry.js';
 import { finishes } from '../buildings/timberline.js';
 import { skylight, shelter, skyVertex } from './skylight.js';
 
