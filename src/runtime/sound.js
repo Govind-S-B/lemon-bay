@@ -4,7 +4,7 @@ export let sound = () => {};
 export async function enableSound(button) {
   if (!globalThis.AudioContext) return;
   try {
-    const response = await fetch('./art/music?v=33');
+    const response = await fetch('./art/music?v=35');
     const data = await new Response(response.body.pipeThrough(new DecompressionStream('deflate'))).blob();
     const url = URL.createObjectURL(data.slice(0, data.size, 'text/javascript'));
     try {

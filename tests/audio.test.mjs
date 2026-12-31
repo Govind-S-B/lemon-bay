@@ -4,17 +4,19 @@ import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { hash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { entries, exits, returns, phrases, ticks } from '../audio/score.js';
-import { routes, lines, quiet } from '../audio/music.js';
-import { director } from '../audio/director.js';
-import { flute } from '../audio/flute.js';
-import { scenes, names, seeded, walks } from '../soundboard/scenes.js';
-import { duration, passages, passageOf } from '../soundboard/score-map.js';
+import { entries, exits, returns, phrases, ticks } from '../src/audio/score.js';
+import { routes, lines, quiet, preferred } from '../src/audio/music.js';
+import { director } from '../src/audio/director.js';
+import { flute } from '../src/audio/flute.js';
+import create from '../src/audio/engine.js';
 
 const bank = readFileSync(new URL('../art/music', import.meta.url));
-const { create } = await import('data:text/javascript;base64,' + inflateSync(bank).toString('base64'));
-// Fingerprints from the approved Blend B and Mix 27 banks, with seed 45.
-// Keeping the floating point checks independent of the rewritten generator catches changed envelopes.
+const { attach } = await import('data:text/javascript;base64,' + inflateSync(bank).toString('base64'));
+const names = ['Collect', 'Build', 'Upgrade', 'Legendary', 'Coach', 'Match', 'Miss'];
+function seeded(seed) {
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+}
+// Fingerprints from the approved seven effects and Citrus Dash, with seed 45.
 const original = JSON.parse(readFileSync(new URL('./audio-approved.json', import.meta.url)));
 const pcm = (buffer) => hash('sha256', buffer.getChannelData(0));
 function audioDevice() {
@@ -23,10 +25,11 @@ function audioDevice() {
     currentTime: 1,
     voices: [],
     curves: [],
+    buses: [],
     createBuffer(channels, n, sampleRate) {
       assert.equal(channels, 1);
       const data = new Float32Array(n);
-      return { duration: n / sampleRate, sampleRate, getChannelData: () => data };
+      return { length: n, duration: n / sampleRate, sampleRate, getChannelData: () => data };
     },
     createBufferSource() {
       const voice = {
@@ -42,17 +45,14 @@ function audioDevice() {
       return voice;
     },
     createGain() {
+      const device = this;
       return {
-        connect() {},
+        connect(output) {
+          if (output === device.destination) device.buses.push(this);
+        },
         gain: {
           setValueCurveAtTime: (values, at, length) => this.curves.push([Array.from(values), at, length]),
           cancelScheduledValues() {
-            return this;
-          },
-          setValueAtTime() {
-            return this;
-          },
-          linearRampToValueAtTime() {
             return this;
           },
           setTargetAtTime() {
@@ -63,28 +63,101 @@ function audioDevice() {
     },
   };
 }
+function advance(t, ctx, seconds) {
+  for (let k = 0; k < seconds * 10; k++) {
+    ctx.currentTime += 0.1;
+    t.mock.timers.tick(100);
+  }
+}
+
+function openVillage(t) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1798676875664 });
+  const ctx = audioDevice(),
+    listeners = {};
+  const env = {
+    document: { hidden: false },
+    localStorage: {},
+    addEventListener: (type, fn) => {
+      listeners[type] = fn;
+    },
+    AudioContext: class {
+      constructor() {
+        return ctx;
+      }
+    },
+  };
+  Object.assign(ctx, {
+    state: 'running',
+    suspend() {
+      this.state = 'suspended';
+    },
+    resume() {
+      this.state = 'running';
+    },
+    close() {
+      this.state = 'closed';
+    },
+  });
+  for (const key of Object.keys(env)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key);
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, key, original);
+      else delete globalThis[key];
+    });
+    Object.defineProperty(globalThis, key, { value: env[key], configurable: true });
+  }
+  const button = {};
+  const cue = attach(button);
+  listeners.pointerup();
+  return { ctx, listeners, button, cue };
+}
+
 test('packed audio is current and below the strict byte cap', () => {
-  execFileSync(process.execPath, ['audio/pack.mjs', '--check'], { cwd: new URL('../', import.meta.url) });
+  execFileSync(process.execPath, ['build/pack-audio.mjs', '--check'], { cwd: new URL('../', import.meta.url) });
   // Includes headroom for the loader and game call sites. Also compare release sizes after changing hooks.
   assert.ok(bank.length + 660 < 5000);
 });
+test('a normal village opening follows Focus in the packed game', (t) => {
+  const { ctx, button } = openVillage(t);
+  advance(t, ctx, 25);
+  // Far hedge → Lingering → Once more. The third cue depends on the Focus preference.
+  assert.deepEqual(ctx.voices.map((v) => v.buffer.length), [98400, 87600, 94800]);
+  assert.ok(ctx.voices[0].at >= 9 && ctx.voices[0].at <= 19);
+  assert.deepEqual(ctx.buses.map((b) => b.gain.value), [0.05, 0.35]);
+  button.onclick();
+});
+test('Focus only favours the eight approved turns, including both returns to Meadow', () => {
+  assert.deepEqual(preferred, { 3: 15, 5: 6, 7: 17, 14: 23, 15: 16, 16: 0, 21: 0, 23: 24 });
+  for (const [from, to] of Object.entries(preferred)) assert.ok(routes[from].includes(to));
+});
+test('the packed game reproduces the source audio through a paid Rush Hour round', (t) => {
+  const { ctx, button, cue } = openVillage(t);
+  const reference = audioDevice();
+  let seed = Date.now() | 0;
+  const random = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296;
+  const engine = create(reference, random);
+  engine.play(-1, 8 + random() * 10);
+  const actions = [[0], [1], [2], [4], [3], [7], [5], [6], [8, true]];
+  for (const args of actions) {
+    engine.cue(...args);
+    cue(...args);
+  }
+  engine.stop();
+  button.onclick();
+  assert.equal(ctx.voices.length, actions.length);
+  assert.deepEqual(ctx.voices.map((v) => pcm(v.buffer)), reference.voices.map((v) => pcm(v.buffer)));
+});
 test('the seven approved effects match their original PCM exactly', () => {
-  assert.deepEqual(names, ['Collect', 'Build', 'Upgrade', 'Legendary', 'Coach', 'Match', 'Miss']);
   assert.equal(original.effects.length, names.length);
   for (const [id, name] of names.entries()) {
-    const m = create(audioDevice(), seeded(45));
-    const buffer = m.cue(id);
+    const ctx = audioDevice();
+    create(ctx, seeded(45)).cue(id);
+    const [{ buffer }] = ctx.voices;
     assert.equal(pcm(buffer), original.effects[id], name);
     assert.equal(buffer.sampleRate, id >= 5 ? 12000 : 24000);
   }
 });
-test('only a paid win carries a flag in the scenarios, and old flags cannot change a sound', () => {
-  for (const [name, , , plan] of scenes) {
-    for (const [, id, ...args] of plan) {
-      assert.ok(Number.isInteger(id) && id >= 0 && id <= 8, name);
-      assert.deepEqual(args, id === 8 && args.length ? [1] : [], name);
-    }
-  }
+test('combo, hire and chain flags do not change a base sound', () => {
   for (const [id, ...args] of [
     [1, 1],
     [2, 2],
@@ -92,23 +165,25 @@ test('only a paid win carries a flag in the scenarios, and old flags cannot chan
     [5, 0, 8],
     [5, 1],
   ]) {
-    const m = create(audioDevice(), seeded(45));
-    assert.equal(pcm(m.cue(id, ...args)), original.effects[id], names[id]);
+    const ctx = audioDevice();
+    create(ctx, seeded(45)).cue(id, ...args);
+    assert.equal(ctx.voices.length, 1);
+    assert.equal(pcm(ctx.voices[0].buffer), original.effects[id], names[id]);
   }
 });
 test('a burst of deposits plays one ordinary Collect, with no new voice or shortened tail', () => {
   const ctx = audioDevice(),
     m = create(ctx, seeded(45));
-  const first = m.cue(0);
+  m.cue(0);
   for (const at of [1.2, 1.37, 1.56, 1.74]) {
     ctx.currentTime = at;
-    assert.equal(m.cue(0), undefined);
+    m.cue(0);
   }
   assert.equal(ctx.voices.length, 1);
   assert.equal(ctx.voices[0].until, undefined);
-  assert.equal(pcm(first), original.effects[0]);
+  assert.equal(pcm(ctx.voices[0].buffer), original.effects[0]);
   ctx.currentTime = 2.1;
-  assert.ok(m.cue(0));
+  m.cue(0);
   assert.equal(ctx.voices.length, 2);
 });
 test('Citrus Dash unchanged, one paid win, no payout for closing or practice', () => {
@@ -119,7 +194,8 @@ test('Citrus Dash unchanged, one paid win, no payout for closing or practice', (
       m.cue(7);
       assert.equal(pcm(ctx.voices[0].buffer), original.dash);
       assert.ok(ctx.voices[0].loop);
-      assert.equal(m.cue(4), undefined);
+      m.cue(4);
+      assert.equal(ctx.voices.length, 1);
       ctx.currentTime += 20;
       m.cue(8, won);
       m.cue(8, true);
@@ -131,11 +207,9 @@ test('Citrus Dash unchanged, one paid win, no payout for closing or practice', (
     }
   }
 });
-test('one result per action and the default balance', () => {
+test('a Legendary reveal gets a single sound and suppresses the following burst', () => {
   const ctx = audioDevice(),
     m = create(ctx, seeded(45));
-  assert.equal(m.score.gain.value, 0.05);
-  assert.equal(m.fx.gain.value, 0.35);
   m.cue(3);
   ctx.currentTime += 0.01;
   m.cue(1);
@@ -164,7 +238,7 @@ test('three minutes of flute with written breaths and legato junctions, includin
       }
     }
     assert.ok(!exits.includes(i) || routes[i].length > 1);
-    const m = create(ctx, seeded(538), null, () => -3);
+    const m = create(ctx, seeded(538));
     m.play(i);
     const b = ctx.voices.at(-1).buffer,
       x = b.getChannelData(0);
@@ -210,57 +284,42 @@ test('a sustained junction carries oscillator and breath state, then changes fin
   }
   assert.ok(slurs >= 10);
 });
-test('the board and game agree on every variable-length passage and turn', () => {
-  assert.deepEqual(passages.flat(), [...routes.keys()]);
-  assert.equal(passages.length, 13);
+test('13 variable-length passages only branch and end at their written boundaries', () => {
+  const starts = routes.flatMap((_, i) => (!i || routes[i - 1].length > 1 ? [i] : []));
+  assert.equal(starts.length, 13);
   assert.equal(Math.min(...ticks) / 20, 3.8);
   assert.equal(Math.max(...ticks) / 20, 10.55);
-  assert.equal(Math.min(...passages.map(duration)), 6.6);
-  assert.equal(Math.max(...passages.map(duration)), 26.8);
-  for (const path of passages) {
-    for (const [n, i] of path.entries()) {
-      assert.equal(passageOf[i], path);
-      if (n < path.length - 1) {
-        assert.deepEqual(routes[i], [path[n + 1]]);
-        assert.ok(!exits.includes(i));
-      }
+  const durations = starts.map((first, n) => {
+    const end = starts[n + 1] ?? routes.length;
+    for (let i = first; i < end - 1; i++) {
+      assert.deepEqual(routes[i], [i + 1]);
+      assert.ok(!exits.includes(i));
     }
-    const turns = routes[path.at(-1)];
-    assert.ok(turns.length > 1);
-    for (const j of turns) assert.equal(passageOf[j][0], j);
-  }
-  for (const i of entries) assert.equal(passageOf[i][0], i);
-  for (const path of walks) {
-    assert.equal(new Set(path).size, path.length);
-    assert.ok(entries.includes(path[0]) && exits.includes(path.at(-1)));
-  }
+    assert.equal(routes[end - 1].length, 3);
+    for (const to of routes[end - 1]) assert.ok(starts.includes(to));
+    return ticks.slice(first, end).reduce((a, b) => a + b, 0) / 20;
+  });
+  assert.equal(Math.min(...durations), 6.6);
+  assert.equal(Math.max(...durations), 26.8);
+  for (const i of entries) assert.ok(starts.includes(i));
 });
-test('Keep walking suppresses quiet intervals until released, without changing the written turns', (t) => {
+test('quiet intervals keep effects enabled and restart the flute after 45–125 seconds', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const ctx = audioDevice(),
-    path = [];
-  let keep = true;
-  const m = create(
-    ctx,
-    seeded(528),
-    (i) => path.push(i),
-    undefined,
-    () => keep,
-  );
+  const ctx = audioDevice();
+  const m = create(ctx, seeded(1));
   m.play();
-  const advance = (n) => {
-    for (let j = 0; j < n; j++) {
-      ctx.currentTime += 0.1;
-      t.mock.timers.tick(100);
-    }
-  };
-  advance(1800);
-  assert.ok(path.length > 20);
-  for (let i = 1; i < path.length; i++) assert.ok(routes[path[i - 1]].includes(path[i]));
-  keep = false;
-  advance(400);
-  assert.equal(path.at(-1), -1);
-  assert.ok(exits.includes(path.at(-2)));
+  advance(t, ctx, 60);
+  assert.equal(ctx.curves.length, 2);
+  const [, release, duration] = ctx.curves[1];
+  const last = ctx.voices.at(-1);
+  const end = last.at + last.buffer.duration - 0.4;
+  assert.ok(Math.abs(release + duration - end) < 1e-6);
+  m.cue(0);
+  assert.equal(ctx.voices.at(-1).buffer.sampleRate, 24000);
+  const next = ctx.voices.length;
+  advance(t, ctx, 125);
+  assert.ok(ctx.voices[next].at - end >= 45 && ctx.voices[next].at - end <= 125);
+  assert.equal(ctx.voices[next].at, ctx.curves[2][1]);
   m.stop();
 });
 test('100 village hours visit the whole graph and rest only at written exits', () => {
@@ -312,77 +371,37 @@ test('two different approaches to the same junction change the answer even with 
     return next;
   }
   // The same Shadow → Glimpse is preceded by either repose or a reprise.
-  // All three alternatives are fresh and equally weighted for recency.
-  assert.equal(after(3, 15, 16), 17);
+  // Focus favours Meadow after a rest. After a reprise, the quiet
+  // Far hedge gets a slightly stronger bonus than Meadow.
+  assert.equal(after(3, 15, 16), 0);
   assert.equal(after(14, 15, 16), 22);
 });
 test('Rush can interrupt every cue and resume from a soft entry without stale timers', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   for (let i = 0; i < 26; i++) {
-    const ctx = audioDevice(),
-      plan = [];
-    const m = create(ctx, seeded(5000 + i), (...args) => plan.push(args));
+    const ctx = audioDevice();
+    const m = create(ctx, seeded(5000 + i));
     m.play(i);
     m.cue(7);
-    const wait = (ms) => {
-      ctx.currentTime += ms / 1000;
-      t.mock.timers.tick(ms);
-    };
-    wait(20000);
-    assert.equal(plan.length, 1);
+    advance(t, ctx, 20);
+    assert.equal(ctx.voices.length, 2);
+    assert.ok(ctx.voices[1].loop);
     m.cue(8);
-    wait(500);
-    assert.equal(plan.length, 1);
-    wait(500);
-    assert.equal(plan.length, 2);
-    assert.ok(returns.includes(plan[1][0]));
-    assert.ok(plan[1][1] >= 22.2);
+    advance(t, ctx, 0.5);
+    assert.equal(ctx.voices.length, 2);
+    advance(t, ctx, 0.5);
+    assert.equal(ctx.voices.length, 3);
+    const resumed = ctx.voices[2];
+    assert.ok(returns.some((id) => resumed.buffer.duration === (ticks[id] + 8) / 20));
+    assert.ok(resumed.at >= 22.2 - 1e-6);
     m.stop();
-    wait(20000);
-    assert.equal(plan.length, 2);
+    advance(t, ctx, 20);
+    assert.equal(ctx.voices.length, 3);
   }
 });
 
-test('a result received while hidden retires Rush Hour without a delayed payout', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const ctx = audioDevice(),
-    listeners = {};
-  const env = {
-    document: { hidden: false },
-    localStorage: {},
-    addEventListener: (type, fn) => {
-      listeners[type] = fn;
-    },
-    AudioContext: class {
-      constructor() {
-        return ctx;
-      }
-    },
-  };
-  Object.assign(ctx, {
-    state: 'running',
-    suspend() {
-      this.state = 'suspended';
-    },
-    resume() {
-      this.state = 'running';
-    },
-    close() {
-      this.state = 'closed';
-    },
-  });
-  for (const key of Object.keys(env)) {
-    const original = Object.getOwnPropertyDescriptor(globalThis, key);
-    t.after(() => {
-      if (original) Object.defineProperty(globalThis, key, original);
-      else delete globalThis[key];
-    });
-    Object.defineProperty(globalThis, key, { value: env[key], configurable: true });
-  }
-  const { attach } = await import('data:text/javascript;base64,' + inflateSync(bank).toString('base64'));
-  const button = {};
-  const cue = attach(button);
-  listeners.pointerup();
+test('a result received while hidden retires Rush Hour without a delayed payout', (t) => {
+  const { ctx, listeners, button, cue } = openVillage(t);
   cue(7);
   const dash = ctx.voices[0];
   assert.ok(dash.loop);
@@ -405,46 +424,38 @@ test('a result received while hidden retires Rush Hour without a delayed payout'
   assert.equal(ctx.state, 'closed');
 });
 
-test('three continuous walks cover every cue with overlapping tails and one entrance and exit per walk', (t) => {
+test('three Focus walks cover every cue with overlapping tails and one fade at each end', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  assert.equal(new Set(walks.flat()).size, phrases.length);
-  for (const [j, path] of walks.entries()) {
-    const ctx = audioDevice(),
-      plans = [];
-    const m = create(
-      ctx,
-      seeded(800 + j),
-      (i, start, end) => plans.push({ i, start, end }),
-      (i) => path[path.indexOf(i) + 1] ?? -3,
-    );
-    m.play(path[0]);
-    for (let k = 0; k < 900; k++) {
-      ctx.currentTime += 0.1;
-      t.mock.timers.tick(100);
-    }
-    assert.deepEqual(
-      plans.map((p) => p.i),
-      path,
-    );
+  // Natural routes from three fixed seeds. No forced choices in the player.
+  const paths = [
+    [221, [4, 5, 6, 7, 8, 9, 10, 11]],
+    [363, [22, 23, 24, 25, 15, 16, 0, 1, 12, 13, 14]],
+    [879, [20, 21, 2, 3, 15, 16, 17, 18, 19]],
+  ];
+  assert.equal(new Set(paths.flatMap(([, path]) => path)).size, phrases.length);
+  for (const [seed, path] of paths) {
+    const ctx = audioDevice();
+    const m = create(ctx, seeded(seed));
+    m.play();
+    advance(t, ctx, 90);
+    m.stop();
+    assert.deepEqual(ctx.voices.map((v) => v.buffer.length), path.map((i) => 600 * ticks[i] + 4800));
+    assert.ok(entries.includes(path[0]) && exits.includes(path.at(-1)));
     for (let k = 1; k < path.length; k++) {
       const prev = ctx.voices[k - 1];
       assert.ok(routes[path[k - 1]].includes(path[k]));
-      assert.ok(Math.abs(prev.at + prev.buffer.duration - plans[k].start - 0.4) < 1e-6);
-      assert.ok(Math.abs(plans[k].start - plans[k - 1].end) < 1e-6);
-      assert.ok(
-        prev.buffer
-          .getChannelData(0)
-          .slice(-4800)
-          .some((x) => Math.abs(x) > 0.00001),
-      );
+      assert.ok(Math.abs(prev.at + prev.buffer.duration - ctx.voices[k].at - 0.4) < 1e-6);
+      assert.ok(prev.buffer.getChannelData(0).subarray(-4800).some((x) => Math.abs(x) > 0.00001));
     }
     assert.equal(ctx.curves.length, 2);
     const [[up, a, attack], [down, b, release]] = ctx.curves;
+    const last = ctx.voices.at(-1);
     assert.equal(up[0], 0);
     assert.equal(up.at(-1), 1);
     assert.deepEqual(up, down.reverse());
-    assert.equal(a, plans[0].start);
-    assert.ok(attack > 2 && release > 2 && Math.abs(b + release - plans.at(-1).end) < 1e-6);
-    m.stop();
+    assert.equal(a, ctx.voices[0].at);
+    assert.equal(attack, 3.5);
+    assert.equal(release, 3.5);
+    assert.ok(Math.abs(b + release - (last.at + last.buffer.duration - 0.4)) < 1e-6);
   }
 });

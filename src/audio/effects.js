@@ -1,4 +1,4 @@
-// Village SFX · Blend, preset B. Keep oscillator order and RNG consumption stable.
+// Keep oscillator order and RNG consumption stable.
 // 0 coins, 1 construction, 2 upgrade, 3 Legendary, 4 coach, 5 match, 6 penalty.
 export function effect(ctx, id, random) {
   const h = () => random() - 0.5,
@@ -70,7 +70,7 @@ export function effect(ctx, id, random) {
       for (let f of [393, 785, 792, 939, 1178, 1570, 2128, 3251, 4708])
         tone(at, f, at ? 16 : 21, 2940 / f ** 0.4, 0.023);
   }
-  // Original Match and Miss from the main board (v27), at 12 kHz.
+  // Match and Miss use 12 kHz across all minigames.
   if (id >= 5) {
     function hit(at, f, v, d, bend, noise = 0, rise = 0.0005) {
       let phase = 6 * h(),

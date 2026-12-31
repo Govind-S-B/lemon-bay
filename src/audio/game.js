@@ -1,5 +1,4 @@
 import create from './engine.js';
-export { create };
 
 // A first gesture opens the device. Browsers may suspend it between gestures.
 // A separate preference keeps the player's saves and replays untouched.

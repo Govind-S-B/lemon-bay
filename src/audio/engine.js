@@ -6,9 +6,7 @@ import { dash } from './dash.js';
 import { effect } from './effects.js';
 
 // A single mono phrase is rendered ahead of use. Web Audio owns the clock.
-// Each caller supplies an independent random stream. The last three arguments
-// let the soundboard observe, audition or extend a walk.
-export default function create(ctx, random = Math.random, observe, override, continuous) {
+export default function create(ctx, random) {
   const time = () => ctx.currentTime;
   function gain(parent, level = 1) {
     const g = ctx.createGain();
@@ -27,7 +25,7 @@ export default function create(ctx, random = Math.random, observe, override, con
     s.start(start);
     return s;
   }
-  const decide = director(random, continuous);
+  const decide = director(random);
   let group,
     clock,
     voice,
@@ -45,7 +43,7 @@ export default function create(ctx, random = Math.random, observe, override, con
       group = voice = null;
     }
   }
-  function play(index = -1, delay = 0, ramp = 3.5) {
+  function play(index = -1, delay = 0) {
     stop();
     rush = index === -3;
     group = gain(bed, rush ? 0 : 1);
@@ -57,10 +55,9 @@ export default function create(ctx, random = Math.random, observe, override, con
       voice = source(library, group, t, true);
       return;
     }
-    // Independent entrance and exit gains can overlap even for a short
-    // solo audition. A sustained cue change never restarts either curve.
+    // A single entrance and release span the whole walk.
     const fade = [0, 0.02, 0.1, 0.25, 0.5, 0.75, 0.9, 0.98, 1];
-    let player, departure, entrance;
+    let player, walk;
     function schedule(previous, t) {
       const now = time();
       const ahead = previous >= 0 ? 3.65 : 0.38;
@@ -68,30 +65,22 @@ export default function create(ctx, random = Math.random, observe, override, con
         clock = setTimeout(() => schedule(previous, t), 1000 * (t - now - ahead));
         return;
       }
-      let i = previous == null ? index : (override?.(previous) ?? decide(previous, busy > now));
-      if (i < 0 && previous >= 0) departure.gain.setValueCurveAtTime(fade.slice().reverse(), t - ramp, ramp);
-      if (i === -3) return;
+      let i = previous == null ? index : decide(previous, busy > now);
       if (i === -1 && previous >= 0) {
-        const end = t + 45 + random() * 80;
-        observe?.(-1, t, end);
-        schedule(-1, end);
+        walk.gain.setValueCurveAtTime(fade.slice().reverse(), t - 3.5, 3.5);
+        schedule(-1, t + 45 + random() * 80);
         return;
       }
       if (i < 0) i = decide(i);
       if (!(previous >= 0)) {
-        departure = gain(group);
-        entrance = gain(departure);
+        walk = gain(group);
         player = [];
       }
       const data = flute(ctx, lines[i], quiet.includes(i) ? 0.78 : 1, random, player);
       const start = Math.max(time() + 0.015, t);
-      if (!(previous >= 0)) {
-        entrance.gain.setValueCurveAtTime(fade, start, ramp);
-      }
-      voice = source(data, entrance, start);
-      const end = start + data.duration - 0.4;
-      observe?.(i, start, end, data);
-      schedule(i, end);
+      if (!(previous >= 0)) walk.gain.setValueCurveAtTime(fade, start, 3.5);
+      voice = source(data, walk, start);
+      schedule(i, start + data.duration - 0.4);
     }
     schedule(undefined, time() + delay);
   }
@@ -122,9 +111,7 @@ export default function create(ctx, random = Math.random, observe, override, con
         .setTargetAtTime(0.56, t, 0.038)
         .setTargetAtTime(1, t + 0.52, 0.16);
     }
-    const data = effect(ctx, id, random);
-    source(data, fx, t);
-    return data;
+    source(effect(ctx, id, random), fx, t);
   }
-  return { play, cue, stop, score, fx };
+  return { play, cue, stop };
 }
