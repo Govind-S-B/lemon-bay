@@ -1,19 +1,34 @@
 // Rebuild with node build/pack-audio.mjs after editing the score or player.
+import { fitAudio } from './fit-audio.mjs';
+import { tokenizer } from 'acorn';
 import { build } from 'esbuild';
 import { minify } from 'terser';
+import { align, arrange, settings, syntax } from './compress.mjs';
 import { inflateSync } from 'node:zlib';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { zlibAsync } from '@gfx/zopfli';
 import { fileURLToPath } from 'node:url';
 import { strict as assert } from 'node:assert';
-import { lines, routes, quiet, preferred } from '../src/audio/music.js';
-import { entries, exits, returns } from '../src/audio/score.js';
+import {
+  lines,
+  voices,
+  hands,
+  sets,
+  opening,
+  quote,
+  chords,
+  idleAnswer,
+  busyBridge,
+} from '../src/audio/music.js';
 import { whistle } from '../src/audio/whistle.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dest = root + 'art/music';
 const check = process.argv.includes('--check');
-assert.ok(process.argv.slice(2).every((arg) => arg === '--check'), 'Usage: node build/pack-audio.mjs [--check]');
+assert.ok(
+  process.argv.slice(2).every((arg) => arg === '--check'),
+  'Usage: node build/pack-audio.mjs [--check]',
+);
 // All score rows share a printable ASCII decoder. Reserve "t" as the separator.
 function table(rows) {
   const data = rows.map((row) => {
@@ -22,38 +37,56 @@ function table(rows) {
   });
   return JSON.stringify(data.join('t')) + '.split("t").map(s=>[...s].map(c=>c.charCodeAt()-40))';
 }
-assert.equal(routes.length, lines.length);
-for (const [from, to] of Object.entries(preferred)) assert.ok(routes[from].includes(to));
-const choices = Object.assign([], preferred).join(',');
-const rows = table([entries, returns, exits, quiet, whistle, ...lines, ...routes]);
+const rows = table([opening, whistle, quote, ...sets, ...hands, ...lines, ...voices, ...chords]);
 const bundle = await build({
   entryPoints: [root + 'src/audio/game.js'],
   format: 'esm',
   bundle: true,
+  dropLabels: ['audit'],
   write: false,
   plugins: [
     {
       name: 'score',
       setup(ctx) {
         // Omit human-readable notation and cue names from the game.
-        ctx.onLoad({ filter: /\/score\.js$/ }, () => ({
-          contents: 'export {entries,exits,returns} from "./music.js"',
-          resolveDir: root + 'src/audio',
-        }));
         ctx.onLoad({ filter: /\/whistle\.js$/ }, () => ({
           contents: 'export {whistle} from "./music.js"',
           resolveDir: root + 'src/audio',
         }));
         ctx.onLoad({ filter: /\/music\.js$/ }, () => ({
-          contents: `export const preferred=[${choices}], [entries,returns,exits,quiet,whistle,...routes]=${rows}, lines=routes.splice(0,${lines.length})`,
+          contents: `export const [opening,whistle,quote,...chords]=${rows},
+            sets=chords.splice(0,${sets.length}),
+            hands=chords.splice(0,${hands.length}),
+            lines=chords.splice(0,${lines.length}),voices=chords.splice(0,${voices.length}),
+            idleAnswer=${idleAnswer},busyBridge=${busyBridge}`,
         }));
       },
     },
   ],
 });
-const { code } = await minify(bundle.outputFiles[0].text, { module: true, compress: { passes: 3 }, mangle: true });
+// Keep the instruments separate so shared expressions can compress together.
+// A single kind of block declaration lets Terser join adjacent bindings.
+// Only change keyword tokens. The score itself is a string of arbitrary text.
+const source = bundle.outputFiles[0].text;
+let start = 0,
+  normalized = '';
+for (const token of tokenizer(source, syntax)) {
+  if (token.type.keyword !== 'const') continue;
+  normalized += source.slice(start, token.start) + 'let';
+  start = token.end;
+}
+const minified = await minify(normalized + source.slice(start), {
+  ...settings,
+  compress: { passes: 3, reduce_funcs: false },
+});
+const ordered = arrange(await align(minified.code));
+// The native deflater can rank synonyms differently across platforms.
+// A check re-parses both sides, comparing every statement, binding and
+// literal after the same local-name normalization used by the optimizer.
+const existing = check ? readFileSync(dest) : undefined;
+const code = await align(ordered, fitAudio, existing && inflateSync(existing).toString());
 const loader = await minify(readFileSync(root + 'src/runtime/sound.js', 'utf8'), { module: true });
-const bank = check ? readFileSync(dest) : await zlibAsync(Buffer.from(code), { numiterations: 70 });
+const bank = existing ?? (await zlibAsync(Buffer.from(code), { numiterations: 70 }));
 assert.equal(inflateSync(bank).toString(), code, 'Run node build/pack-audio.mjs to regenerate art/music');
 const cost = bank.length + Buffer.byteLength(loader.code);
 console.log(

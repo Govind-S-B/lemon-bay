@@ -1,3 +1,4 @@
+import { room } from './room.js';
 // Keep oscillator order and RNG consumption stable.
 // 0 coins, 1 construction, 2 upgrade, 3 Legendary, 4 coach, 5 match, 6 penalty.
 export function effect(ctx, id, random) {
@@ -90,12 +91,8 @@ export function effect(ctx, id, random) {
     } else {
       hit(0, 257, 0.043, 0.176, -186, 4, 0.018);
       hit(0.043, 518, 0.031, 0.156, -270, 2, 0.011);
-      for (let j = 193; j < x.length; j++)
-        x[j] += 0.15 * x[j - 193] - 0.12 * (x[j - 327] || 0) + 0.14 * (x[j - 586] || 0);
+      room(x, 0.15, 0.12, 0.14, 193, 327, 586);
     }
-  } else {
-    for (let j = 457; j < x.length; j++)
-      x[j] += 0.25 * x[j - 457] - 0.18 * (x[j - 859] || 0) + 0.14 * (x[j - 1553] || 0);
-  }
+  } else room(x, 0.25, 0.18, 0.14, 457, 859, 1553);
   return buffer;
 }

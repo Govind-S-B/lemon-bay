@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Lemon Bay · Music audit</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --paper: light-dark(#f6f5ed, #152024);
+      --ink: light-dark(#172d2d, #ebf4ed);
+      --low: light-dark(#496160, #adbfbe);
+      --hair: light-dark(#c8d1c9, #324447);
+      --flute: light-dark(#136b61, #6fd3bc);
+      --guitar: light-dark(#b95726, #f5ac7c);
+      --reserve: light-dark(#66578a, #b4a4d9);
+      --field: light-dark(#fffef7, #1a292c);
+      --flag: light-dark(#954445, #ff8a92);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0 auto;
+      background: var(--paper);
+      font: 14px/1.42 system-ui;
+      color: var(--ink);
+      max-width: 1400px;
+      padding: 22px 30px 60px;
+    }
+    h1 {
+      font: 34px/1.12 Georgia;
+      margin: 3px 0;
+    }
+    h2 {
+      font-weight: 620;
+      font-size: 16px;
+      margin: 0;
+    }
+    small,
+    kbd,
+    p {
+      font-size: 12px;
+      color: var(--low);
+      margin: 4px 0 8px;
+    }
+    h3 {
+      font: 600 11px/1.45 system-ui;
+      margin: 0;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--low);
+    }
+    button,
+    input,
+    select,
+    a {
+      font: inherit;
+      color: inherit;
+      accent-color: var(--flute);
+    }
+    button,
+    select,
+    input[type="number"] {
+      cursor: pointer;
+      border: 1px solid var(--hair);
+      border-radius: 5px;
+      min-height: 34px;
+      background: var(--field);
+      padding: 5px 10px;
+    }
+    button:hover {
+      border-color: var(--flute);
+    }
+    button.primary {
+      background: var(--flute);
+      color: var(--paper);
+      border-color: var(--flute);
+    }
+    header,
+    .row,
+    .spread {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .spread,
+    header {
+      justify-content: space-between;
+    }
+    header {
+      padding-bottom: 16px;
+    }
+    label {
+      font-size: 12px;
+    }
+    label select,
+    label input {
+      display: block;
+      margin-top: 4px;
+      font-size: 14px;
+    }
+    input[type="number"] {
+      width: 84px;
+    }
+    section {
+      border-top: 1px solid var(--hair);
+      padding: 13px 0 18px;
+      min-width: 0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      touch-action: manipulation;
+    }
+    canvas.pick {
+      cursor: crosshair;
+    }
+    #grid {
+      display: grid;
+      grid-template-columns: minmax(288px, 36%) minmax(0, 1fr);
+      gap: 28px;
+    }
+    #pair {
+      padding: 10px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    #sim {
+      aspect-ratio: 1;
+      margin: 10px 0 0;
+    }
+    #clock {
+      height: 195px;
+    }
+    #keys {
+      height: 234px;
+    }
+    #meter {
+      height: 154px;
+    }
+    #spectrum {
+      height: 100px;
+    }
+    #seek {
+      min-width: 180px;
+      flex: 1;
+    }
+    #details {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    code,
+    pre,
+    .mono {
+      font:
+        12px/1.5 ui-monospace,
+        monospace;
+    }
+    pre {
+      overflow: auto;
+      max-height: 320px;
+      padding: 12px;
+      background: var(--field);
+    }
+    #report {
+      overflow: auto;
+    }
+    table {
+      border-collapse: collapse;
+      text-align: left;
+      white-space: nowrap;
+      width: 100%;
+      margin: 10px 0;
+      font-size: 12px;
+    }
+    td,
+    th {
+      padding: 7px 12px 7px 0;
+      border-bottom: 1px solid var(--hair);
+      font-variant-numeric: tabular-nums;
+    }
+    #marks {
+      color: var(--low);
+    }
+    #stamp {
+      font-variant-numeric: tabular-nums;
+      color: var(--flute);
+      font-weight: 640;
+    }
+    #story {
+      min-height: 45px;
+      font-size: 13px;
+    }
+    .tint {
+      color: var(--flute);
+    }
+    .rust {
+      color: var(--guitar);
+    }
+    .alert {
+      color: var(--flag);
+    }
+    summary {
+      cursor: pointer;
+    }
+    details {
+      margin: 10px 0;
+    }
+    .bar {
+      height: 6px;
+      background: linear-gradient(90deg, var(--field), var(--flute));
+      flex: 1;
+    }
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+    }
+    @media (max-width: 790px) {
+      body {
+        padding: 14px;
+      }
+      #grid {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+      #sim {
+        max-width: 440px;
+      }
+      #details {
+        grid-template-columns: 1fr;
+      }
+      button,
+      select {
+        min-height: 40px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <h3>Lemon Bay &nbsp; / &nbsp; Composition study</h3>
+      <h1>Two for a Lemon</h1>
+    </div>
+    <div class="row">
+      <label>
+        Score context
+        <select id="scene">
+          <option value="developing">Earn and build</option>
+          <option value="empty">Empty plot</option>
+          <option value="stand">Manual stand</option>
+          <option value="row">Lemonade Row</option>
+          <option value="crew">Seven automated</option>
+          <option value="district">District</option>
+          <option value="mature">Vault 9 · idle</option>
+          <option value="watching">Vault 9 · inspecting</option>
+          <option value="expanding">Vault 9 · expanding</option>
+        </select>
+      </label>
+      <label>
+        History
+        <select id="age">
+          <option value="0">New listener</option>
+          <option value="2">2 hours</option>
+          <option value="4">4 hours</option>
+          <option value="6">6 hours</option>
+          <option value="8">8 hours</option>
+          <option value="10">10 hours</option>
+        </select>
+      </label>
+      <label>
+        Simulation seed
+        <input id="seed" type="number" min="1" max="999999" step="1" value="7" />
+      </label>
+      <label>
+        Window
+        <select id="length">
+          <option value="25">2 minutes</option>
+          <option value="125" selected>10 minutes</option>
+          <option value="250">20 minutes</option>
+        </select>
+      </label>
+    </div>
+  </header>
+  <section>
+    <div class="spread">
+      <h2>Session</h2>
+      <div id="marks"></div>
+      <div class="row">
+        <button id="play" class="primary">Play from A</button>
+        <button id="stop">Stop</button>
+        <button id="export">Decision log ↓</button>
+      </div>
+    </div>
+    <canvas
+      class="pick"
+      id="clock"
+      aria-label="Theme, start of lead notes, accompaniment strokes, harmonic tension estimate, town scale and game inputs"
+    ></canvas>
+    <div class="row">
+      <span class="mono" id="stamp"></span>
+      <input id="seek" type="range" aria-label="Selected two-bar passage" />
+      <span id="events" class="mono"></span>
+    </div>
+  </section>
+  <div id="grid">
+    <div>
+      <section>
+        <h2>Melodic similarity</h2>
+        <p>Both axes run from the first passage to the last. Select a pair to hear what came back.</p>
+        <canvas class="pick" id="sim" aria-label="Recurrence matrix by rhythm, pitch and shape"></canvas>
+        <div class="legend">
+          Unrelated
+          <div class="bar"></div>
+          Same melody
+        </div>
+        <div id="pair">
+          <button id="one">Play A</button>
+          <button id="two">Play B</button>
+          <button id="both">A then B</button>
+          <strong id="distance"></strong>
+        </div>
+        <label class="row">
+          B
+          <input type="range" id="pairSeek" aria-label="Reference passage" />
+        </label>
+        <p id="ref"></p>
+      </section>
+      <section>
+        <h2>Town and performance</h2>
+        <p id="context"></p>
+        <div id="changes" class="mono"></div>
+      </section>
+    </div>
+    <div>
+      <section>
+        <div class="spread">
+          <h2 id="line"></h2>
+          <div class="row">
+            <span class="tint">Flute</span>
+            <span class="rust">Guitar</span>
+            <span class="alert">Semitone friction</span>
+          </div>
+        </div>
+        <canvas id="keys" class="pick" aria-label="Piano roll of both parts and chord changes"></canvas>
+        <div id="story"></div>
+        <p id="harmonic"></p>
+      </section>
+      <section>
+        <div class="spread">
+          <h2>Performance trace</h2>
+          <span class="mono" id="detail"></span>
+        </div>
+        <canvas
+          id="meter"
+          class="pick"
+          aria-label="Lead pressure, vibrato, pitch drift and note envelopes"
+        ></canvas>
+        <input
+          id="head"
+          type="range"
+          min="0"
+          max="4799"
+          value="820"
+          aria-label="Spectrum time"
+          style="width: 100%"
+        />
+        <canvas id="spectrum" aria-label="Short-time spectral levels of the actual audio"></canvas>
+        <p id="measure"></p>
+      </section>
+    </div>
+  </div>
+  <section>
+    <div class="spread">
+      <h2>Long runs</h2>
+      <span class="mono">1,000 × 10 minutes &nbsp; · &nbsp; 3 × 100 hours</span>
+    </div>
+    <p>
+      These runs test what the director can do. The session seed above controls the shorter inspection window.
+      The final table gives the longest repeated passages by arrangement, melody and section order.
+    </p>
+    <div id="report"></div>
+    <details>
+      <summary>Decision and note data</summary>
+      <pre id="trace"></pre>
+    </details>
+    <details>
+      <summary>Methods and limitations</summary>
+      <p>
+        Each window contains two bars at 100 beats per minute. The matrix combines 40% pitch agreement in the
+        written octave, 40% relative shape and 20% shared onsets. Silence does not count as a match. Harmonic
+        tension is a weighted description of non-chord duration, dominant harmony and the largest leap. It
+        cannot measure the listener’s emotional response.
+      </p>
+      <p>
+        Semitone marks show overlap with a played string on the score grid. Thicker marks show adjacent
+        notes in the same register. The others show a semitone across octaves. Repetitions compare two non-overlapping sequences over the whole run. Same
+        parts counts the lead instrument and notes plus the played strings, ignoring expressive timing and
+        gain. Same tune ignores the instrument, accompaniment and octave. Same form compares only section
+        names.
+      </p>
+      <p>
+        Earn and build makes real transactions against a new game economy using simulated player decisions.
+        Other scenes hold the town fixed. Inspecting and expanding supply controlled inputs every 12 seconds.
+        The player synthesizes each passage from source, with one repeatable noise seed per passage, at raised
+        monitoring gain. The comparison reports the game’s original gain without effects. Long runs inspect
+        decisions and instrumental parts, without rendering 300 hours of sound.
+      </p>
+    </details>
+  </section>
+  <script>
+    /* BUNDLE */
+  </script>
+</html>

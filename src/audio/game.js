@@ -2,28 +2,27 @@ import create from './engine.js';
 
 // A first gesture opens the device. Browsers may suspend it between gestures.
 // A separate preference keeps the player's saves and replays untouched.
-export function attach(music) {
+export function attach(music, stage, random) {
   let ctx, engine;
-  music.checked = true;
   try {
     music.checked = !+localStorage.bayQuiet;
-  } catch {}
+  } catch {
+    music.checked = true;
+  }
   function visible() {
     if (ctx) {
       if (document.hidden) ctx.suspend();
       else ctx.resume();
     }
   }
-  function unlock() {
+  function unlock(event) {
     if (!ctx) {
       ctx = new AudioContext();
-      // Do not drain the gameplay random stream to synthesize air or transients.
-      let seed = Date.now() | 0;
-      const rand = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296;
-      engine = create(ctx, rand, music);
+      engine = create(ctx, random, music, stage);
       engine.play();
     }
-    if (ctx?.state !== 'running') visible();
+    if (event) engine.cue(-1);
+    if (ctx.state !== 'running') visible();
   }
   music.disabled = false;
   music.onchange = () => {

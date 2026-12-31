@@ -1,37 +1,77 @@
-import { entries, exits, returns } from './score.js';
-import { routes, quiet, preferred } from './music.js';
+import { lines, sets, opening, quote, idleAnswer, busyBridge } from './music.js';
 
-// -1 opens a new passage at a written cadence. -2 is the softer return after Rush Hour.
-// Written successors always win. The history only decides between alternatives.
-export function director(random) {
-  const recent = [],
-    lastTurn = [];
-  let remaining = 18;
-  return (from, busy) => {
-    if (from >= 0) {
-      recent.unshift(from);
-      recent.length = 32;
-      if (--remaining <= 0 && exits.includes(from)) return -1;
-    } else remaining = (16 + 7 * random()) | 0;
-    const options = from === -2 ? returns : from < 0 ? recent.length ? entries : [0] : routes[from];
-    let high = -1,
-      best;
-    for (const i of options) {
-      const age = recent.indexOf(i);
-      // The same theme can return with a new answer. Demote its previous
-      // turn, then favour older material and contrast with two cues back.
-      // A small preference can tip a close choice while keeping every
-      // written path available and giving unfamiliar material priority.
-      const weight =
-        random() + (preferred[from] === i ? 0.32 : 0) +
-        (lastTurn[from] === i ? 0 : age < 0 ? 33 : age) +
-        (quiet.includes(i) ? (busy ? 3 : quiet.includes(recent[2]) ? -0.7 : 0.42) : 0);
-      if (weight > high) {
-        high = weight;
-        best = i;
+// Read the town every two bars. Keep the harmonic route and the invitation
+// to take the lead for all eight bars, even as the accompaniment changes.
+export function director(observer) {
+  let i = 0,
+    section,
+    alt,
+    lead,
+    last = -1,
+    song = opening.slice();
+  return ([size, auto, linked, year, mature, depth, memory], live, start, fast) => {
+    const color = memory + year;
+    // On a restart such as a Rush Hour exit, leave the cut section behind.
+    if (start) i = (i + 3) & -4;
+    const p = i % 4,
+      verse = i >> 2;
+    if (!p) {
+      if (!song.length) {
+        // Step at least one place around the available forms, never a full lap.
+        last = (last + 1 + ((color + size) % (depth - 1))) % depth;
+        song = sets[last].slice();
       }
+      section = song.shift();
+      if (verse == 1 && mature && !fast) section = idleAnswer;
+      if (verse == 2 && (auto || fast)) section = busyBridge;
+      alt = color % 5 > (mature ? 0 : 2) ? 2 : 0;
+      // 1–3 invite a picked answer, 4 can give the whole section to guitar.
+      // 5 leaves the melody to flute, 6 also lets the accompanist sit out.
+      // After any of those longer turns give the flute the next eight bars.
+      lead = verse && lead < 4 && color % 7;
     }
-    lastTurn[from] = best;
-    return best;
+    const play = linked && ((lead == 4 && linked > 1) || lead == p + 1),
+      beat = (p + color) % 3,
+      id = section * 4 + p;
+    const patterns =
+      !size || (lead == 6 && !live)
+        ? [-1, -1]
+        : play
+          ? [6, 6]
+          : auto > p && (live || !mature || p % 2)
+            ? [1 + beat, fast ? 2 + beat : 4]
+            : [0, size > 1 || beat ? 5 : 0];
+    audit: observer?.decision?.({
+      i,
+      p,
+      verse,
+      section,
+      alt,
+      lead,
+      last,
+      id,
+      size,
+      auto,
+      linked,
+      year,
+      mature,
+      depth,
+      memory,
+      live,
+      fast,
+      play,
+      patterns,
+    });
+    i++;
+    // The busiest rhythm leaves room for the thumb. A burst of construction
+    // admits fills on two of three rhythms, otherwise just the first.
+    return [
+      lines[play && lead == 4 && id == quote[0] ? quote[1] : id],
+      live ? 1 : 0.86,
+      patterns,
+      alt,
+      play,
+      beat > fast,
+    ];
   };
 }

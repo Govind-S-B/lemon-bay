@@ -1,4 +1,8 @@
-import { enableSound, sound } from '../runtime/sound.js';
+// Keep these shared utilities in the main entry. Lazy minigames only
+// import the sound dispatcher and must not pull in the terrain worker.
+import { hash, random } from '../scenery/noise.js';
+import { scanTills } from './tills.js';
+import { enableSound, scoreVillage, sound } from '../runtime/sound.js';
 import { moneyParts, fullCash, cash, rateText, signedRate, compactCash, escape, htmlList, write } from './format.js';
 import { catalog, combos, revision, cyclePeriod, saleStats, timeToSale, tillFull, totals, villageRate, projectedIncome, placementQuote, vaultInfo } from '../mechanics/economy.js';
 import { impactFacts, placementLabels, rowHint, comboPins, inspectionMarkup, priceChange, perkNames } from './combo-ui.js';
@@ -36,11 +40,14 @@ export function musicControl() {
   music.type = 'checkbox';
   music.setAttribute('role', 'switch');
   music.disabled = true;
-  enableSound(music);
-  return music;
+  // Load in parallel with the scene. The first phrase needs the real town,
+  // which becomes available on the first pass through refreshTills.
+  let start;
+  enableSound(new Promise(resolve => { start = resolve; }), random, hash);
+  return { music, start };
 }
 
-export function villageUI(company, sheet, actions, music = musicControl()) {
+export function villageUI(company, sheet, actions, { music, start: startMusic } = musicControl()) {
   const { state } = company;
   const select = root => selector => root.querySelector(selector);
   const [hud, panel, toast] = ['#hud', '#panel', '#notice'].map(select(document));
@@ -744,8 +751,10 @@ export function villageUI(company, sheet, actions, music = musicControl()) {
       b.el?.remove();
       bubbles.delete(id);
     }
-    for (const id of shops.keys()) {
-      if (!bubbles.has(id) && tillFull(sites[id])) bubbles.set(id, { id, visible: false });
+    scoreVillage(scanTills(shops, sites, bubbles));
+    if (startMusic) {
+      startMusic(music);
+      startMusic = null;
     }
     return true;
   }

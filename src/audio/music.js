@@ -1,7 +1,18 @@
-// These tables are frozen at build time. Titles and notation stay in source.
-import { phrases, parse } from './score.js';
-export const lines = phrases.map((p) => parse(p[3]).flat());
-export const routes = phrases.map((p) => p[2]);
-export const quiet = phrases.flatMap((p, i) => (['Quiet', 'Rest', 'Bridge'].includes(p[1]) ? [i] : []));
+import { compile } from '../../composition/compile.js';
+import { score } from './score.js';
 
-export const preferred = { 5: 6, 7: 8, 9: 10, 11: 12, 13: 14, 15: 16, 19: 20, 23: 24 };
+export const { voices, hands, lines, sets, opening, quote, idleAnswer, busyBridge } = compile(score);
+
+// Citrus Dash. Bake alternating strokes and the two thinner turnaround
+// chords into the same table as the village score.
+export const chords = Array.from({ length: 48 }, (_, beat) => {
+  // prettier-ignore
+  const chord = [
+    [57,62,66], [55,59,62], [54,59,62], [52,57,61],
+    [62,66,69], [59,62,67], [59,62,66], [57,61,64],
+    [54,57,62], [55,62,67], [54,59,62], [57,61,64],
+  ][beat >> 2];
+  if (beat === 31) chord.shift();
+  if (beat === 47) chord.splice(1, 1);
+  return beat % 2 ? chord.reverse() : chord;
+});

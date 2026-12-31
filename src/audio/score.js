@@ -1,46 +1,148 @@
-// Avalon Union City · F# minor. A pickup, a rising fifth, then two different answers.
-// The lilt groups six ticks to an eighth, with room at the ends of lines.
-// F, G and c are sharp. Each tick is 50 ms. C is natural. A dash releases the slur.
-// A single successor protects a thought until its answer has been played.
-export const phrases = [
-  ['Union City','Theme',[1],'E6 F18 c18 B6 A12 B9 A3 G6 F19 -5 E6'],
-  ['Across the water','Answer',[2],'F18 c18 B6 A12 G6 B15 -5'],
-  ['Second call','Theme',[3],'A9 B3 c18 B6 A12 F18 -6 A9 B3 c15 B3 A6 B12 G6 E17 -5 F6 G6'],
-  ['Low reply','Quiet',[4],'A18 G6 F12 E6 F31 -6 F9 A3 B18 A6 B9 c3 B12 A6'],
-  ['Two windows','Quiet',[5],'B9 c3 e12 c6 d6 c9 B3 A6 -5 A6 G6 F12 A9 G3 E27 F6'],
-  ['The last hum','Rest',[6,12,18],'A12 G6 F12 E9 D3 E6 F31 -6'],
+// Lemon Bay · Two for a Lemon. A call at the stall, a reply down the street.
+// Twelve pulses per beat, eight plus four for a swung pair. The two bars of
+// each line finish on a breath. Upper case is octave 4, lower case 5.
+// Each chord carries the thumb, two guide tones, a colour and a passing bass.
+// The second pair of chords is a different route for the same tune.
+// A comma drops an octave. = continues the previous tone. ~ marks a fill.
+// prettier-ignore
+const grips = {
+  'D6/9': [38,54,59,64,45], 'Dmaj7': [38,54,57,61,42], 'D9': [38,54,60,64,45],
+  'D/F#': [42,50,57,62,45], 'D6/A': [45,54,59,62,42],
+  'Bm9': [35,50,57,61,42], 'Bm/A': [45,50,54,59,42],
+  'B9': [35,51,57,61,42], 'B7b9': [35,51,57,60,42],
+  'Em7': [40,50,55,59,47], 'Em7/G': [43,50,55,59,40],
+  'A9': [45,49,55,59,40], 'A13': [45,49,55,66,40], 'A9sus': [45,50,55,59,40],
+  'G6': [43,50,59,64,38], 'Gmaj7': [43,54,59,62,47], 'Gm6': [43,52,58,62,38],
+  'C9': [36,52,58,62,43], 'F#m7': [42,52,57,61,37],
+  'F#7': [42,52,58,61,37], 'F#7/A#': [46,52,58,61,42],
+  'E13': [40,50,56,61,47],
+  'C#ø': [37,52,55,59,40]
+};
+// prettier-ignore
+const sections = [
+  // Head. The second call starts a step higher. G major turns minor
+  // underneath the held sixth. Listen for B, Bb, A on the way home.
+  ['Stall',
+    ['D6/9 Bm9 D/F# Bm/A', '-8 F#4 A12 -8 F#4 A8 B4 | d15 -5 c#4 B8 A4 F#8 -4'],
+    ['Em7 D9 Em7/G D9', 'G8 F#4 E8 -4 B16 A4 G4 | F#18 E6 D12 -12'],
+    ['G6 Gm6 Gmaj7 C9', '-8 G4 B12 -8 G4 B8 d4 | e12 d8 Bb4 A16 G4 -4'],
+    ['D/F# D6/9 D6/A Dmaj7', 'F#8 A4 D12 -4 ~E4 F#4 E8 -4 | D24 -24']],
 
-  // Move the little three-note pickup through two registers. Leave the
-  // fifth hanging over the join, then let the low voice take it back.
-  ['Skipping stones','Lilt',[7],'F9 A3 B15 A3 G6 F18 -5 F9 A3 B12 c17 B6'],
-  ['Ripples','Answer',[8,14,20],'A12 F6 E15 F3 A12 G6 E9 D3 E6 F25 -5'],
-  ['Along the quay','Quiet',[9],'A18 G6 F18 E6 D27 -6 E9 F3 A18 G6'],
-  ['Loose rope','Continuation',[10,16,12],'F12 E6 D18 F9 E3 D6 E20 -5 E6 F12 A6 G12 -5'],
-  ['Ferry bell','Theme',[11],'E6 F18 c18 B6 A12 B9 A3 G6 F27 -5 A6 B6'],
-  ['Drifting','Rest',[12,18,0],'c15 B3 A12 G6 A18 -6 F9 A3 G6 F18 -6'],
+  // Keep the same pickup and change its direction. A single quieter call.
+  ['Porch',
+    ['Dmaj7 Bm9 F#m7 Bm9', '-8 F#4 A8 -4 F#8 E4 D8 -4 | B,12 ~C#8 D4 F#12 E8 -4'],
+    ['Em7 A9 Em7/G A13', 'G14 F#6 E4 B,12 D8 -4 | C#14 E6 G4 A12 -12'],
+    ['Dmaj7 F#m7 Bm9 F#m7', '-8 F#4 A8 -4 F#8 E4 D8 -4 | C#12 ~D8 E4 A12 F#8 -4'],
+    ['Em7 D6/9 A9sus Dmaj7', 'G8 F#4 E12 D8 C#4 B,8 -4 | D26 -22']],
 
-  // Give the high answer a lower echo, then stretch the space between calls.
-  ['Two swallows','Quiet',[13],'A9 B3 c18 A6 B12 G6 E27 -5 A9 B3 c12 B6'],
-  ['In the reeds','Answer',[14,8,24],'A12 B9 A3 F15 E3 D12 -5 E6 F12 G6 F19 -5'],
-  ['Still water','Quiet',[15],'D18 F12 A18 G6 F28 -6 D12 F6 A12 B6'],
-  ['Reflection','Bridge',[16,10,20],'c18 B6 A12 G9 F3 E18 -6 E6 G12 F21 -5'],
-  ['Lanterns','Lilt',[17],'A9 B3 c12 B6 A6 F12 -5 A6 B4 C2 c12 d23 c6'],
-  ['Coming in','Rest',[18,0,6],'B12 A6 B18 G6 F12 E6 D12 -6 E9 F3 G6 F18 -5'],
+  // Bridge by way of the relative minor. Stretch the pickup over two beats.
+  ['Ferry',
+    ['C#ø F#7 Em7 F#7/A#', '-12 E12 G16 F#4 -4 | E12 C#8 -12 E4 F#8 -4'],
+    ['Bm9 Bm/A Bm9 D9', 'A14 F#6 D12 ~E8 C#4 -4 | D20 F#4 A10 -14'],
+    ['Gmaj7 F#m7 G6 D/F#', '-12 B12 d14 c#6 -4 | A16 F#8 E8 D4 E8 -4'],
+    ['Em7 A9 E13 A9sus', 'F#8 E4 B,12 -8 ~C#4 D8 -4 | E18 G6 F#8 E4 -12']],
 
-  ['Under the pier','Quiet',[19],'F24 E6 D18 F12 E31 -6 E9 F3 A12 G6'],
-  ['Between boards','Answer',[20,12,22],'F18 A9 G3 E12 D6 E16 -5 F9 A3 B18 -5'],
-  ['Westward','Theme',[21],'E6 F18 c18 B6 A12 B7 C2 c3 B18 -5 A6 B6 c17'],
-  ['A light left on','Rest',[22,6,14],'d12 c6 B12 A18 F6 A12 G6 E19 F18 -5'],
-  ['Last crossing','Quiet',[23],'B18 G6 A12 F18 E31 -6 E9 F3 A18 B6'],
-  ['A little longer','Bridge',[24,8,16],'c12 A6 B9 A3 G12 E18 -6 D9 E3 F19 G12 -5'],
-  ['Homeward','Reprise',[25],'A9 B3 c18 B6 A12 F18 -6 E6 F18 c22 B9 A3 B6'],
-  ['At the door','Rest',[0,10,18],'A12 B9 A3 G6 F18 -6 D12 E6 F12 G6 F19 -6'],
-]
-export const entries = [0,6,8,10,12,14,18,20,22,24]
-export const returns = [8,14,18,22]
-export const exits = [5,7,11,13,17,21,25]
-export const scale = {'-':0,D:2,E:4,F:6,G:8,A:9,B:11,C:12,c:13,d:14,e:16}
-export function parse(line){
-  return line.split(' ').map(token=>[scale[token[0]],+token.slice(1)])
-}
-export const ticks = /* @__PURE__ */ phrases.map(p=>parse(p[3]).reduce((n,[,time])=>n+time,0))
+  // The flute leans back, the guitar fills the gaps.
+  ['Shutters',
+    ['D6/9 Bm9 D/F# Bm/A', '-32 D16 | =20 -28'],
+    ['Em7 A9 Em7/G A9sus', '-8 B,4 E24 -12 | -8 F#4 G20 -16'],
+    ['F#m7 B9 Dmaj7 B7b9', '-12 ~E8 F#4 A24 | =12 -12 F#4 D#8 -12'],
+    ['Em7 A9 Em7/G A9sus', '-8 E8 G4 B24 -4 | -8 F#4 E8 ~F#4 A16 -8']],
+
+  // A temporary pull toward A. Keep the third of E13 for the end of the line.
+  ['Quay',
+    ['D6/9 F#m7 F#m7 Dmaj7', '-8 E4 A8 B4 c#14 B4 A6 | F#8 -4 E16 ~D4 E4 F#8 -4'],
+    ['Bm9 E13 Bm9 E13', 'B8 A4 F#12 -8 D4 E8 -4 | G#12 F#8 E4 B12 -12'],
+    ['Dmaj7 F#7 A9 F#7/A#', '-8 E4 A8 B4 c#14 B4 A6 | Bb8 -4 F#12 ~D4 E8 -12'],
+    ['Bm9 A9 Em7 A9sus', 'D8 F#4 B16 A4 F#8 -8 | A18 G6 E8 -16']],
+
+  // Return. Start exactly as before. Let the cadence answer the first call.
+  ['Home',
+    'Stall.1',
+    ['Em7 D9 Em7/G D9', 'G8 F#4 E8 -8 ~D4 E4 G8 A4 | c12 B8 A4 F#12 -12'],
+    'Stall.3',
+    ['D6/A D6/9 A9sus Dmaj7', 'F#12 ~A8 E4 D12 -4 C#8 | D24 -24']],
+
+  // The first long visit. Stretch the call, then give it a downward answer.
+  ['Lanterns',
+    ['D6/9 Bm9 D/F# Bm/A', '-8 F#8 A24 -8 | -8 F#8 A16 B8 -8'],
+    ['G6 Gm6 Gmaj7 C9', 'd24 B8 A4 G8 -4 | Bb12 A8 G4 E12 -12'],
+    'Ferry.3',
+    'Shutters.4'],
+
+  // A lower call, a held answer and a turn back to the minor.
+  ['Canal',
+    ['D6/9 Bm9 D/F# Bm/A', '-8 D4 F#12 -8 D4 F#8 A4 | B24 A8 F#4 -12'],
+    'Shutters.2',
+    'Shutters.3',
+    'Ferry.4'],
+
+  // A day off. The flutist waits three beats before coming in.
+  ['Sail',
+    'Shutters.1',
+    ['Em7 A9 Em7/G A9sus', '-36 B,8 D4 | E24 G8 F#4 E8 -4'],
+    'Lanterns.1',
+    'Quay.4'],
+
+  // Reassemble older memories and save a very long low landing for the end.
+  ['Dusk',
+    'Canal.1',
+    'Sail.2',
+    'Stall.3',
+    ['D/F# D6/9 D6/A Dmaj7', 'F#8 E4 D32 -4 | -8 ~E4 D24 -12']]
+];
+
+// A chord shape has five strings. A gesture lists the tick and the
+// strings to play. Pluck simultaneous attacks as a small rolled chord.
+// prettier-ignore
+const patterns = {
+  spare: [[0, 0], [20, 123]],
+  push: [[0, 0], [8, 123], [24, 4], [32, 12]],
+  ripple: [[0, 0], [12, 12], [20, 3], [32, 21]],
+  walk: [[0, 0], [12, 123], [24, 4], [36, 21]],
+  answer: [[0, 0], [8, 2], [12, 3], [24, 4], [32, 2], [36, 1]],
+  echo: [[0, 0], [8, 1], [12, 2], [32, 2], [36, 3]],
+  // When the guitar carries the tune, the melody supplies the B-flat
+  // over Gm6. Leave the middle string free so it can move straight to A.
+  open: [[0, 0], [20, 13]],
+};
+
+export const score = {
+  title: 'Two for a Lemon',
+  // The pitches are relative to F#4. The second pickup starts on
+  // the same pitch before extending the call up to D5.
+  identity: {
+    home: 62,
+    hook: 'Stall.1',
+    returns: ['Home.1'],
+    attacks: [8, 12, 32, 36, 44, 48],
+    intervals: [0, 3, 0, 3, 5, 8],
+  },
+  grips,
+  patterns,
+  sections,
+  grammar: {
+    // A section contains four uninterrupted two-bar thoughts.
+    opening: 'Stall Porch Ferry Home',
+    idleAnswer: 'Shutters',
+    busyBridge: 'Quay',
+    dominants: ['D9', 'B9', 'B7b9', 'A9', 'A13', 'A9sus', 'C9', 'F#7', 'F#7/A#', 'E13'],
+    // Leave D, spend at least one section away, cadence back in D.
+    episodes: [
+      'Shutters Porch Stall',
+      'Ferry Shutters Quay Home',
+      'Quay Ferry Porch',
+      'Shutters Porch Quay Ferry Home',
+      'Quay Shutters Stall',
+      'Ferry Porch Home',
+      'Lanterns Ferry Stall',
+      'Canal Porch Shutters Ferry Home',
+      'Sail Quay Stall',
+      'Lanterns Stall Porch Dusk',
+    ],
+    departures: ['Ferry', 'Shutters', 'Quay', 'Lanterns', 'Canal', 'Sail'],
+    cadences: ['Stall', 'Porch', 'Home', 'Dusk'],
+    // In an extended solo, quote the call in place of the falling answer.
+    quote: ['Porch.3', 'Stall.1'],
+  },
+};
