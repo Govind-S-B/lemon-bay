@@ -16,7 +16,7 @@ const names = ['Collect', 'Build', 'Upgrade', 'Legendary', 'Coach', 'Match', 'Mi
 function seeded(seed) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
-// Fingerprints from the approved seven effects and Citrus Dash, with seed 45.
+// Fingerprints from the seven effects and half-time Citrus Dash, with seed 45.
 const original = JSON.parse(readFileSync(new URL('./audio-approved.json', import.meta.url)));
 const pcm = (buffer) => hash('sha256', buffer.getChannelData(0));
 function audioDevice() {
@@ -191,7 +191,7 @@ test('a burst of deposits plays one ordinary Collect, with no new voice or short
   m.cue(0);
   assert.equal(ctx.voices.length, 2);
 });
-test('Citrus Dash unchanged, one paid win, no payout for closing or practice', () => {
+test('Half-time Citrus Dash, one paid win, no payout for closing or practice', () => {
   for (const won of [true, false]) {
     const ctx = audioDevice(),
       m = create(ctx, seeded(45));
