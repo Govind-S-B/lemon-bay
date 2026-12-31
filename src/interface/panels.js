@@ -73,6 +73,18 @@ function forecast(state, kind, rules) {
   return div('rolls', '<b>Next 3</b>' + slots);
 }
 
+function shelf(id, cards, title, count) {
+  const arrows = `<div class="pager" hidden>
+    <button data-do="slide" data-id="${id}" data-n="-1" aria-label="Previous ${title}" aria-controls="${id}">‹</button>
+    ${count ? '' : '<span class="dots" aria-hidden="true"><i></i><i></i></span>'}
+    <button data-do="slide" data-id="${id}" data-n="1" aria-label="Next ${title}" aria-controls="${id}">›</button>
+  </div>`;
+  const rail = `<div id="${id}" class="rail ${id}">${cards}</div>`;
+  return count
+    ? `<section><div class="shelf-heading"><h3>${title} <span>${count}</span></h3>${arrows}</div>${rail}</section>`
+    : rail + arrows;
+}
+
 function store(state, rules) {
   // Feature once on open. A possible discount allows entry to placement,
   // where the actual plot sets the price.
@@ -109,7 +121,7 @@ function store(state, rules) {
       ${forecast(state, kind, rules)}
     </article>`;
   });
-  return div('storefront', cards);
+  return shelf('storefront', cards, 'buildings');
 }
 
 export function employee(state, id, small = false, detailsOnly = false) {
@@ -141,13 +153,10 @@ function roster(state) {
   if (!sites.length) return '<p class="empty">Build a stand to start hiring.</p>';
   const hired = [], vacancies = [];
   for (const id of sites) (state.sites[id].manager ? hired : vacancies).push(id);
-  const section = (title, ids) => !ids.length ? '' :
-    `<section><h3>${title} <span>${ids.length}</span></h3>
-      ${htmlList(ids, id => employee(state, id))}</section>`;
-  return `<div class="roster">
-    ${section('Employees', hired)}
-    ${section('Open positions', vacancies)}
-  </div>`;
+  const section = (id, title, ids) => ids.length
+    ? shelf(id, htmlList(ids, key => employee(state, key)), title, ids.length) : '';
+  return div('roster', section('employees', 'Employees', hired) +
+    section('vacancies', 'Open positions', vacancies));
 }
 
 function siteTools(id) {
@@ -167,13 +176,20 @@ function hall(state) {
     const spec = catalog[kind];
     return `<li><span>${spec.title}</span><b>${levelLimit(spec, level)} → ${levelLimit(spec, level + 1)}</b></li>`;
   });
-  const holdings = htmlList(businesses(state), id => {
-    const { kind, name, level } = state.sites[id];
-    return `<button class="holding" data-do="open" data-id="${id}">${icon(kind)}` +
-      `<span>${escape(name)}<small>Level ${level}${holdingCombo(state, id)}</small></span>` +
-      `<b data-ready="${id}"></b>${icon('arrow')}</button>`;
+  // Rank once on open so incoming sales never move a card under a finger.
+  const sites = businesses(state);
+  sites.sort((a, b) => {
+    const left = state.sites[a].till, right = state.sites[b].till;
+    return left === right ? 0 : left > right ? -1 : 1;
   });
-  return `<div class="vault-overview royal">
+  const holdings = htmlList(sites, id => {
+    const { kind, name, level } = state.sites[id];
+    return `<button class="holding ${catalog[kind].color}" data-do="open" data-id="${id}">${div('artboard', icon(kind))}` +
+      `<span>${escape(name)}<small>Level ${level}${holdingCombo(state, id)}</small></span>` +
+      `<b data-ready="${id}"></b></button>`;
+  });
+  return `<div class="vault-summary">
+  <div class="vault-overview royal">
     ${div('artboard', icon('vault'))}
     <div class="vault-balance">
       <div><span>Vault level ${level}</span><strong id="stored"></strong>
@@ -184,9 +200,9 @@ function hall(state) {
       <div>Ready to collect<b id="pending"></b></div>
       <div>Crew deposits<b id="automated"></b></div>
     </div>
+    <div class="vault-room"><div class="progress" aria-hidden="true"><i id="vault-fill"></i></div><span id="full-in"></span></div>
   </div>
   <section class="vault-upgrade">
-    <div class="vault-room"><div class="progress" aria-hidden="true"><i id="vault-fill"></i></div><span id="full-in"></span></div>
     <div class="vault-next"><div><h3>Vault level ${level + 1}</h3><small>Holds ${cash(next.capacity)}</small></div>
       ${button('upgrade-vault', 'vault', 'green', 'Upgrade ' + cost(fee), fee, 'Upgrade Vault for ' + cash(fee))}
     </div>
@@ -194,10 +210,9 @@ function hall(state) {
       <small>Shop limits before discounts. Each level is purchased separately.</small>
       <ul>${caps}</ul>
     </details>
-  </section>
-  <div class="holdings">
-    ${holdings || button('open', 'shop', 'green', 'Visit shop')}
-  </div>`;
+  </section></div>
+  ${holdings ? shelf('holdings', holdings, 'Your businesses', sites.length)
+    : div('empty', button('open', 'shop', 'green', 'Visit shop'))}`;
 }
 
 function upgrade(state, id, count, { cost: price, levels, limit }) {

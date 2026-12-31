@@ -137,25 +137,23 @@ export function crewCards(renderer, light, models) {
     const size = Math.min(152, source.width, source.height);
     const poses = new Map();
     let tile;
-    // Finish layout reads before moving any canvas. A full screen
-    // above and below the visible rows stays ready during fast scrolls.
-    const height = targets.length > 12 && innerHeight;
-    // Crew is one ordered column. Find both ends of the same buffer
-    // without measuring every portrait or assuming fixed row heights.
+    // Crew scrolls horizontally. Buffer a viewport on either side,
+    // locating both edges before moving any of the shared canvases.
+    const span = targets.length > 12 && (roster ? innerWidth : innerHeight);
     function edge(first) {
       let a = 0, b = targets.length;
       while (a < b) {
-        const i = (a + b) >> 1, y = targets[i].getBoundingClientRect().top;
-        if (first ? y < -height : y <= 2 * height) a = i + 1;
+        const i = (a + b) >> 1, x = targets[i].getBoundingClientRect().left;
+        if (first ? x < -span : x <= 2 * span) a = i + 1;
         else b = i;
       }
       return a;
     }
-    const ordered = height && roster;
+    const ordered = span && roster;
     const start = ordered ? edge(true) : 0, end = ordered ? edge(false) : targets.length;
-    const top = height && !roster && Array.from(targets, row => row.getBoundingClientRect().top);
-    const near = i => top ? top[i] >= -height && top[i] <= 2 * height : i >= start && i < end;
-    if (height) targets.forEach((row, i) => {
+    const top = span && !roster && Array.from(targets, row => row.getBoundingClientRect().top);
+    const near = i => top ? top[i] >= -span && top[i] <= 2 * span : i >= start && i < end;
+    if (span) targets.forEach((row, i) => {
       if (!near(i)) row.firstChild?.remove();
     });
     function portrait(row, i) {

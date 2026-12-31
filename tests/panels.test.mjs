@@ -145,3 +145,21 @@ standTest('Industrial Supply lets the player enter placement with just the disco
   ok(act(state, 'build', 'pizza', [12, 8]));
   equal(state.coins, 0n);
 });
+
+standTest('Vault leads with the largest till and preserves creation order on ties', ({ state, id, site, render }) => {
+  const second = act(state, 'build', 'news', [5.5, 5.5]);
+  ok(second);
+  const order = () => [...render('vault').matchAll(/data-ready="([^"]+)"/g)].map(m => m[1]).join();
+  site.till = 2n;
+  state.sites[second].till = 9n;
+  equal(order(), [second, id].join());
+  state.sites[second].till = 2n;
+  equal(order(), [id, second].join());
+});
+
+standTest('Crew keeps hiring and employee controls in separate shelves', ({ state, id, render }) => {
+  ok(act(state, 'build', 'news', [5.5, 5.5]));
+  hire(state, id);
+  match(render('crew'), /id="employees".*data-do="toggle".*id="vacancies".*data-do="hire"/s);
+  has(render('shop'), /aria-label="Previous buildings"/, /aria-label="Next buildings"/);
+});

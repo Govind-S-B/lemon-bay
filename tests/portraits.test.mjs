@@ -171,14 +171,14 @@ function roster(t, count, position) {
       },
     };
   }
-  install(t, { innerHeight: 800, document: { createElement: canvas } });
+  install(t, { innerWidth: 800, innerHeight: 800, document: { createElement: canvas } });
   let scroll = 0, reads = 0;
   const rows = Array.from({ length: count }, (_, i) => ({
     dataset: { employee: 'press-1' },
     y: position(i),
     getBoundingClientRect() {
       reads++;
-      return { top: this.y - scroll };
+      return { top: this.y - scroll, left: this.y - scroll };
     },
     append(photo) {
       ok(!photo.parentNode);
@@ -213,16 +213,16 @@ test('Crew reuses a portrait after a jump and copies it only for simultaneous we
   deepEqual(work(), [1, 2]);
 });
 
-test('Crew keeps the same buffered rows after jumps and resizes without another GPU pass', t => {
+test('Crew keeps the same buffered columns after jumps and resizes without another GPU pass', t => {
   const { rows, fill, work, renderer } = roster(t, 96, i => 84 * i + (i % 3) * 5);
-  for (const [top, height] of [[0, 844], [3888, 540], [6666, 600], [0, 600], [600, 600], [0, 844]]) {
-    innerHeight = height;
+  for (const [left, width] of [[0, 844], [3888, 540], [6666, 600], [0, 600], [600, 600], [0, 844]]) {
+    innerWidth = width;
     const [before] = work();
     renderer.canvasCleared = false;
-    ok(fill(top, true) < rows.length / 2);
+    ok(fill(left, true) < rows.length / 2);
     for (const row of rows) {
-      const y = row.y - top;
-      equal(!!row.firstChild, y >= -height && y <= 2 * height);
+      const x = row.y - left;
+      equal(!!row.firstChild, x >= -width && x <= 2 * width);
     }
     equal(work()[0], 1);
     equal(renderer.canvasCleared, !before);

@@ -233,7 +233,28 @@ export function villageUI(company, sheet, actions) {
   function refreshRoster() {
     if (page === 'crew') portraits = fields?.portraits;
   }
-  panel.addEventListener('scroll', refreshRoster, true);
+  function updatePager(rail) {
+    const pager = rail.parentElement.querySelector('.pager');
+    const width = rail.clientWidth, end = rail.scrollWidth - width;
+    pager.hidden = !width || end < 2;
+    if (pager.hidden) return;
+    pager.firstElementChild.disabled = rail.scrollLeft < 1;
+    pager.lastElementChild.disabled = rail.scrollLeft >= end - 1;
+    // The shop has two stops, at the start and end of the shelf.
+    const dots = pager.querySelector('.dots');
+    if (dots) {
+      dots.firstElementChild.classList.toggle('current', rail.scrollLeft < end / 2);
+      dots.lastElementChild.classList.toggle('current', rail.scrollLeft >= end / 2);
+    }
+  }
+  function updateShelves() {
+    fields?.rails.forEach(updatePager);
+  }
+  panel.addEventListener('scroll', ({ target }) => {
+    if (target.classList.contains('rail')) updatePager(target);
+    refreshRoster();
+  }, true);
+  window.addEventListener('resize', updateShelves);
   window.addEventListener('resize', refreshRoster);
   function refreshPanel(button) {
     if (!page) return;
@@ -254,14 +275,17 @@ export function villageUI(company, sheet, actions) {
       row.insertAdjacentHTML('beforeend', employee(state, id, false, true));
       if (active?.id === id) scope = row;
     } else {
+      const positions = new Map(Array.from(fields?.rails || [], el => [el.id, el.scrollLeft]));
       detachPortraits();
       fields?.board.remove();
       panel.insertAdjacentHTML('afterbegin', panelMarkup(state, page, vaultScroll != null, count, removing, company));
       // Keep only this board's counters and prices across ticks and shift changes.
       fields = {
-        pages: find('.pages'), board: find('.board'), portraits: all('[data-employee]'),
+        pages: find('.pages'), board: find('.board'), rails: all('.rail'), portraits: all('[data-employee]'),
         prices: Array.from(all('[data-price]'), el => [el, BigInt(el.dataset.price)]),
       };
+      for (const rail of fields.rails) rail.scrollLeft = positions.get(rail.id) || 0;
+      if (panel.open) updateShelves();
       if (page === 'settings') find('.preferences label').append(music);
       else if (page === 'vault') fields.holdings = all('[data-ready]');
       else if (!removing && state.sites[page]) fields.seconds = find('.time-left');
@@ -302,6 +326,7 @@ export function villageUI(company, sheet, actions) {
     if (!panel.open) {
       fields.board.classList.add('enter');
       panel.showModal();
+      updateShelves();
     }
     fields.pages.scrollTop = 0;
     focus(find(control('close')));
@@ -488,6 +513,12 @@ export function villageUI(company, sheet, actions) {
   const commands = {
     rush: play,
     'rush-locate': id => actions.view(id),
+    slide(id, n) {
+      const rail = find('#' + id);
+      const step = id === 'storefront' ? rail.scrollWidth
+        : rail.clientWidth + parseFloat(getComputedStyle(rail).columnGap);
+      rail.scrollBy({ left: Number(n) * step, behavior: reducedMotion() ? 'instant' : 'smooth' });
+    },
     tab: open,
     open,
     close,
@@ -495,7 +526,9 @@ export function villageUI(company, sheet, actions) {
       const scroll = vaultScroll, building = page;
       open('vault');
       fields.pages.scrollTop = scroll;
-      focus(find(`.holding[data-id="${building}"]`));
+      const card = find(`.holding[data-id="${building}"]`);
+      card?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      focus(card);
     },
     count(id, n) {
       hideToast();
