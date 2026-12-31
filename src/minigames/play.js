@@ -1,3 +1,4 @@
+import { sound } from '../runtime/sound.js';
 import { icon } from '../interface/art.js';
 import { escape } from '../interface/format.js';
 import { ROUND_LIMIT, RUSH_FACTOR, RUSH_TIME, RUSH_STEP, MAX_RUSH, rushFactor } from '../mechanics/rush.js';
@@ -33,6 +34,7 @@ export function play(panel, site, opened, finish) {
 function attempt(panel, site, opened, finish, rematch, best) {
   const { game: g, update: step, tap } = round(site.kind);
   const practice = !finish;
+  sound(7);
   const goal = points(g.goal);
   const practiceTitle = () => (g.score > best ? 'New best!' : 'Target beaten!');
   const reward = practice
@@ -72,6 +74,7 @@ function attempt(panel, site, opened, finish, rematch, best) {
   let reveal, last, lastChain, second;
 
   function result() {
+    sound(8, !practice && tier);
     const high = Math.max(g.score, best);
     let title, message;
     if (g.result === 'time') {
@@ -162,6 +165,7 @@ function attempt(panel, site, opened, finish, rematch, best) {
           if (footer.lastChild.textContent !== label) footer.lastChild.textContent = label;
         }
       }
+      if (!g.result && last?.points) sound(last.points < 0 ? 6 : 5);
     }
     if (g.result) {
       if (!practice) finish(0);
@@ -177,6 +181,7 @@ function attempt(panel, site, opened, finish, rematch, best) {
   return {
     update,
     dispose() {
+      sound(8);
       closed = true;
       clearTimeout(reveal);
       unbind();

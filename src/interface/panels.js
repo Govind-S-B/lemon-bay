@@ -40,6 +40,7 @@ export function interfaceMarkup() {
   <nav aria-label="Village controls" class="toolbelt">
     ${tool('map', 'map', 'Map overview (1)')}
     <a class="tool" href="./wiki/" target="_blank" rel="noopener" aria-label="Lemon Bay Wiki (opens in a new tab)">${icon('book')}</a>
+    <button id="speaker" class="tool" hidden aria-label="Game sound"></button>
     ${tool('out', 'minus', 'Zoom out')}${tool('in', 'plus', 'Zoom in')}
   </nav>
   <button class="launch corner" id="shop" data-do="open" data-id="shop">

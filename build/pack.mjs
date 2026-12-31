@@ -616,6 +616,7 @@ function asset(url) {
 }
 for (const [, path] of html.matchAll(/<[^>]*?\s(?:href|src)="([^"]+)"/g)) startup.add(asset(path));
 for (const [, path] of base.matchAll(/url\(["']?([^'")]+)["']?\)/g)) asset(path);
+asset('art/music');
 asset('vendor/three.LICENSE');
 for (const path of globSync('vendor/fonts/*OFL.txt', { cwd: root }).sort()) asset(path);
 

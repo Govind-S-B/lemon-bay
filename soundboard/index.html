@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102e29">
+<link rel="icon" href="data:,">
+<title>Lemon Bay · Soundboard</title>
+<link rel="stylesheet" href="studio.css?v=28">
+</head>
+<body>
+<main>
+<header class="row">
+  <svg class="lemon" viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M47 18 Q49 5 62 7 Q60 18 47 18M44 16 Q43 1 22 4 Q25 19 44 16" fill="#8dd879"/>
+    <path d="M7 42C0 24 21 10 39 15L45 13Q51 11 53 19L51 24C59 46 39 61 19 55Q8 63 5 53Q2 49 7 42" fill="#efa42c" stroke="#071b18" stroke-width="3"/>
+    <path d="M7 42C3 22 21 11 39 15L45 13Q51 11 53 18L50 23C49 40 28 56 7 48" fill="#ffda50"/>
+    <path d="M13 34Q17 23 28 21" stroke="#fff1a5" stroke-width="5" stroke-linecap="round" fill="none"/>
+  </svg>
+  <h1>Lemon Bay</h1><small class="headlabel">Soundboard</small>
+  <span class="right" id="status" role="status">Preparing instruments…</span>
+  <button id="stop" class="dark"><span class="square"></span>Stop all</button>
+</header>
+<div id="desk" inert>
+<nav id="modes" aria-label="Listening mode">
+  <button data-mode="live"><em>01</em>Live village</button>
+  <button data-mode="score"><em>02</em>Explore score</button>
+  <button data-mode="listen"><em>03</em>Listening room</button>
+</nav>
+<div class="grid">
+  <section class="hero panel" id="hero">
+    <div class="art">
+      <div class="row"><small id="phase">Live village</small><small id="badge" class="right">Solo flute</small></div>
+      <div class="caption">
+        <h2 id="title">Through the Grass</h2>
+        <p id="desc"></p>
+      </div>
+    </div>
+    <div class="transport">
+      <div class="row ruler"><span id="now"></span><span class="right" id="time"></span></div>
+      <div id="bar"><div id="rail"></div><input id="progress" type="range" min="0" max="180" value="0" step="0.01" aria-label="Playback position"></div>
+      <div class="row controls">
+        <button id="play" class="gold">▶ Play</button>
+        <button id="replay" class="dark" title="Replay this session" aria-label="Replay">↺</button>
+        <button id="skip" hidden>Skip quiet</button>
+        <button id="jump" class="right">⚡ Rush now</button>
+      </div>
+    </div>
+  </section>
+  <section class="panel" id="music">
+    <div id="live">
+      <div class="row"><h3>Music director</h3><button class="small right" id="shuffle">New walk</button></div>
+      <p class="note" id="path"></p>
+      <div id="trail" class="row"></div>
+      <small>Possible next passages</small>
+      <div id="options" class="row"></div>
+      <div class="row seedline">
+        <label for="seed">Seed</label><input type="number" id="seed" value="528" min="1" max="2147483646">
+        <button id="copy" class="small right">Copy replay link</button>
+      </div>
+    </div>
+    <div id="score" hidden>
+      <div class="row"><h3>Through the Grass</h3><button class="small right" id="dash">▶ Citrus Dash</button></div>
+      <div class="row" id="flows">
+        <button data-flow="all">Full score</button><button data-flow="once">Once</button><button data-flow="repeat">Repeat cue</button><button data-flow="route">Junction</button>
+      </div>
+      <div id="cues" aria-label="Audition a passage"></div>
+      <div id="junction"><p id="role" class="note"></p><div id="edges" class="row"></div></div>
+    </div>
+    <div id="listen" hidden>
+      <div class="row"><h3>Listening room</h3><button class="small right" id="blind">Blind A/B</button></div>
+      <div id="refs"></div>
+      <div id="ab" hidden>
+        <label class="note" for="pair">Compare at matched volume</label>
+        <select id="pair"></select>
+        <div class="row" id="takes"><button data-take="0">▶ A</button><button data-take="1">▶ B</button><button data-take="2">A → B</button></div>
+        <div class="row"><button class="small" id="reveal">Reveal</button><button class="small" id="swap">Shuffle</button></div>
+        <p id="answer" class="note"></p>
+      </div>
+    </div>
+    <div id="mix"></div>
+  </section>
+</div>
+<section class="panel" id="scenarios">
+  <div class="row"><h3>Play in context</h3><a class="right" href="../" target="_blank" rel="noopener">Open game ↗</a></div>
+  <div id="scenes"></div>
+</section>
+<section class="panel" id="actions">
+  <div class="row"><h3>Sound effects</h3><span class="note">Keys 1–7 · Victory uses Collect</span>
+    <button id="payout" class="right small">▶ Win</button></div>
+  <div id="pads" class="pads"></div>
+  <div id="feed" aria-live="polite"></div>
+</section>
+<details class="panel" id="scope">
+ <summary>Inspect audio <span class="note" id="tag"></span></summary>
+ <div class="row"><h3 id="scopeTitle"></h3><button id="track" class="small right">Follow music</button></div>
+ <canvas id="spectrum" width="1080" height="220" aria-label="Frequency and volume over time"></canvas>
+ <div id="stats" class="note"></div>
+ <p class="note">Brighter marks mean more energy. The gold line shows the amplitude envelope. Measurements use the isolated sound before mixing.</p>
+</details>
+<footer>Space plays or pauses · R enters or leaves Rush Hour · [ ] move between cues · Esc stops everything</footer>
+</div>
+</main>
+<script type="module" src="studio.js?v=30"></script>
+</body></html>

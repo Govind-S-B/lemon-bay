@@ -1,3 +1,4 @@
+import { sound } from './sound.js';
 import { ground, arrivalPaint } from '../scenery/field.js';
 import { WebGLRenderer } from '../rendering/engine.js';
 import * as T from '../../vendor/three.module.js';
@@ -502,6 +503,7 @@ function confirm() {
       land(id);
     });
   } else {
+    sound(state.sites[placed].perks.legendary ? 3 : 1);
     if (home) visit('town');
     if (id === 'press' && combos(state).size === 1)
       ui.notify('When the coin appears, tap the stand to collect.', null, 5500);

@@ -1,6 +1,7 @@
+import { sound } from '../runtime/sound.js';
 import { icon } from './art.js';
 import { tillFull } from '../mechanics/economy.js';
-import { offer, visitAge, OPEN, LAST_CALL, RUSH_TIME, RUSH_FACTOR } from '../mechanics/rush.js';
+import { offer, visitAge, PARK, OPEN, LAST_CALL, RUSH_TIME, RUSH_FACTOR } from '../mechanics/rush.js';
 
 // Reuse the cream collection pointer, but give the clock a red enamel
 // case and a raised alarm mark to distinguish it from a speed combo.
@@ -72,7 +73,7 @@ export function rushPins(hud, panel, state) {
   const [pin, guide, note] = ['#rush-pin', '#rush-guide', '#rush-note'].map(s => hud.querySelector(s));
   const markers = new Map();
   let phase, id, name, revision, display, lastSites, liveBoost;
-  let loaded, bounds;
+  let loaded, bounds, lastAge;
   const load = () =>
     (loaded ??= import('../minigames/play.js').catch((e) => {
       loaded = null;
@@ -81,6 +82,8 @@ export function rushPins(hud, panel, state) {
   function sync(project, blocked, following, view, zoom, dirty, coinScale) {
     const { rush, sites } = state;
     const age = visitAge(state);
+    if (lastAge < PARK && age >= PARK && age < PARK + 1200 && !document.hidden) sound(4);
+    lastAge = age;
     if (!phase && !markers.size && (!rush || (!dirty && age >= LAST_CALL))) return false;
     const live = offer(state), shopId = rush?.shop, shop = sites[shopId];
     const arriving = age < OPEN;

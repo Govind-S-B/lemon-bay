@@ -1,3 +1,4 @@
+import { enableSound, sound } from '../runtime/sound.js';
 import { moneyParts, fullCash, cash, rateText, signedRate, compactCash, escape, htmlList, write } from './format.js';
 import { catalog, combos, revision, cyclePeriod, saleStats, timeToSale, tillFull, totals, villageRate, projectedIncome, placementQuote, vaultInfo } from '../mechanics/economy.js';
 import { impactFacts, placementLabels, rowHint, comboPins, inspectionMarkup, priceChange, perkNames } from './combo-ui.js';
@@ -35,6 +36,7 @@ export function villageUI(company, sheet, actions) {
   const select = root => selector => root.querySelector(selector);
   const [hud, panel, toast] = ['#hud', '#panel', '#notice'].map(select(document));
   hud.innerHTML = interfaceMarkup();
+  enableSound(hud.querySelector('#speaker'));
   const rush = rushPins(hud, panel, state);
   let round, opening;
   // Dialog focus and Escape restore focus automatically. Only mark Tab navigation.
@@ -439,10 +441,14 @@ export function villageUI(company, sheet, actions) {
         b.el.hidden = true;
         b.visible = false;
       }
+      sound(0);
       fly(source, result);
       updateNumbers();
     } else {
-      if (action === 'invest' || action === 'upgrade-vault') actions.land(id);
+      if (action === 'invest' || action === 'upgrade-vault') {
+        sound(2);
+        actions.land(id);
+      }
       // The level, portrait or collection state changes in place.
       hideToast();
       refreshPanel(source);
