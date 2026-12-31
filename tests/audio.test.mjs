@@ -124,7 +124,8 @@ test('a normal village opening follows Focus in the packed game', (t) => {
   assert.deepEqual(ctx.voices.map((v) => v.buffer.length), [98400, 87600, 94800]);
   assert.ok(ctx.voices[0].at >= 9 && ctx.voices[0].at <= 19);
   assert.deepEqual(ctx.buses.map((b) => b.gain.value), [0.05, 0.35]);
-  button.onclick();
+  button.checked = false;
+  button.onchange();
 });
 test('Focus only favours the eight approved turns, including both returns to Meadow', () => {
   assert.deepEqual(preferred, { 3: 15, 5: 6, 7: 17, 14: 23, 15: 16, 16: 0, 21: 0, 23: 24 });
@@ -143,7 +144,8 @@ test('the packed game reproduces the source audio through a paid Rush Hour round
     cue(...args);
   }
   engine.stop();
-  button.onclick();
+  button.checked = false;
+  button.onchange();
   assert.equal(ctx.voices.length, actions.length);
   assert.deepEqual(ctx.voices.map((v) => pcm(v.buffer)), reference.voices.map((v) => pcm(v.buffer)));
 });
@@ -420,8 +422,9 @@ test('a result received while hidden retires Rush Hour without a delayed payout'
   assert.equal(ctx.voices.length, 2);
   assert.equal(ctx.voices[1].loop, false);
   assert.ok(returns.some((i) => (ticks[i] + 8) / 20 === ctx.voices[1].buffer.duration));
-  button.onclick();
-  assert.equal(ctx.state, 'closed');
+  button.checked = false;
+  button.onchange();
+  assert.equal(ctx.state, 'running');
 });
 
 test('three Focus walks cover every cue with overlapping tails and one fade at each end', (t) => {
@@ -458,4 +461,27 @@ test('three Focus walks cover every cue with overlapping tails and one fade at e
     assert.equal(release, 3.5);
     assert.ok(Math.abs(b + release - (last.at + last.buffer.duration - 0.4)) < 1e-6);
   }
+});
+
+test('music preference silences both scores while keeping gameplay sounds and payouts', (t) => {
+  const { ctx, button, cue } = openVillage(t);
+  button.checked = false;
+  button.onchange();
+  assert.equal(localStorage.bayQuiet, 1);
+  advance(t, ctx, 30);
+  cue(7);
+  cue(5);
+  cue(6);
+  cue(8, true);
+  advance(t, ctx, 30);
+  assert.deepEqual(ctx.voices.map(v => v.buffer.length), [4900, 4900, 36000]);
+  button.checked = true;
+  button.onchange();
+  assert.equal(localStorage.bayQuiet, 0);
+  assert.equal(ctx.voices.at(-1).buffer.sampleRate, 12000);
+  cue(7);
+  assert.ok(ctx.voices.at(-1).loop);
+  cue(8);
+  button.checked = false;
+  button.onchange();
 });

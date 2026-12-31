@@ -39,8 +39,7 @@ export function interfaceMarkup() {
   </button>
   <nav aria-label="Village controls" class="toolbelt">
     ${tool('map', 'map', 'Map overview (1)')}
-    <a class="tool" href="./wiki/" target="_blank" rel="noopener" aria-label="Lemon Bay Wiki (opens in a new tab)">${icon('book')}</a>
-    <button id="speaker" class="tool" hidden aria-label="Game sound"></button>
+    ${tool('open', 'gear', 'Settings', 'settings')}
     ${tool('out', 'minus', 'Zoom out')}${tool('in', 'plus', 'Zoom in')}
   </nav>
   <button class="launch corner" id="shop" data-do="open" data-id="shop">
@@ -260,7 +259,14 @@ function demolition(state, id) {
     ${button('demolish', id, 'danger', icon('demolish') + ' Demolish')}</div></div>`;
 }
 
-const menus = { shop: store, crew: roster, vault: hall };
+function settings() {
+  return `<div class="preferences">
+    <label>${icon('music')}Enable music</label>
+    <a href="./wiki/" target="_blank" rel="noopener">${icon('book')}Open wiki<span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a>
+  </div>`;
+}
+
+const menus = { shop: store, crew: roster, vault: hall, settings };
 function menuTabs(page) {
   const tabs = htmlList(Object.keys(menus), id => {
     const selected = page === id;

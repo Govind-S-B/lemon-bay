@@ -6,7 +6,7 @@ import { dash } from './dash.js';
 import { effect } from './effects.js';
 
 // A single mono phrase is rendered ahead of use. Web Audio owns the clock.
-export default function create(ctx, random) {
+export default function create(ctx, random, music) {
   const time = () => ctx.currentTime;
   function gain(parent, level = 1) {
     const g = ctx.createGain();
@@ -46,6 +46,7 @@ export default function create(ctx, random) {
   function play(index = -1, delay = 0) {
     stop();
     rush = index === -3;
+    if (music && !music.checked) return;
     group = gain(bed, rush ? 0 : 1);
     if (rush) {
       lock = -2;

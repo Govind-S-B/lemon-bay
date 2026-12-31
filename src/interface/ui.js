@@ -36,7 +36,11 @@ export function villageUI(company, sheet, actions) {
   const select = root => selector => root.querySelector(selector);
   const [hud, panel, toast] = ['#hud', '#panel', '#notice'].map(select(document));
   hud.innerHTML = interfaceMarkup();
-  enableSound(hud.querySelector('#speaker'));
+  const music = create('input');
+  music.type = 'checkbox';
+  music.setAttribute('role', 'switch');
+  music.disabled = true;
+  enableSound(music);
   const rush = rushPins(hud, panel, state);
   let round, opening;
   // Dialog focus and Escape restore focus automatically. Only mark Tab navigation.
@@ -258,7 +262,8 @@ export function villageUI(company, sheet, actions) {
         pages: find('.pages'), board: find('.board'), portraits: all('[data-employee]'),
         prices: Array.from(all('[data-price]'), el => [el, BigInt(el.dataset.price)]),
       };
-      if (page === 'vault') fields.holdings = all('[data-ready]');
+      if (page === 'settings') find('.preferences label').append(music);
+      else if (page === 'vault') fields.holdings = all('[data-ready]');
       else if (!removing && state.sites[page]) fields.seconds = find('.time-left');
     }
     portraits = fields.portraits;
@@ -289,7 +294,7 @@ export function villageUI(company, sheet, actions) {
     if (round) return;
     actions.stop();
     vaultScroll = page === 'vault' && state.sites[id] ? fields.pages.scrollTop : null;
-    page = state.sites[id] || id === 'crew' ? id : 'shop';
+    page = state.sites[id] || id === 'crew' || id === 'settings' ? id : 'shop';
     removing = false;
     count = 1;
     hideToast();

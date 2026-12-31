@@ -20,15 +20,20 @@ function shopRows(state) {
   return panelMarkup(state, 'shop').match(/<article.*?<\/article>/gs);
 }
 
-test('the HUD has no settings gear, icon switch or developer controls', () => {
+test('the HUD opens settings without separate wiki or sound controls', () => {
   const hud = interfaceMarkup();
   match(hud, /id="rate"/);
-  match(hud, /<a [^>]*href="\.\/wiki\/"[^>]*target="_blank"[^>]*rel="noopener"/);
+  match(hud, /data-do="open" data-id="settings" aria-label="Settings"/);
+  doesNotMatch(hud, /wiki\/|speaker/);
+  const panel = panelMarkup(newCompany(0), 'settings');
+  match(panel, /data-id="settings" data-do="tab" aria-pressed="true"/);
+  match(panel, /Enable music/);
+  match(panel, /href="\.\/wiki\/" target="_blank" rel="noopener"/);
   doesNotMatch(hud, /data-do="pan"/);
   for (const excluded of [
     /rate-change/,
     /data-do="range"|Show range|Hide range|combo-hint/i,
-    /settings|perk-icons|role="switch"/i,
+    /perk-icons|role="switch"/i,
     /scientific notation|data-do="saves"|replay|leaderboard/i,
   ]) doesNotMatch(hud, excluded);
 });

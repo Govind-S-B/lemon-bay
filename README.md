@@ -56,10 +56,12 @@ That’s my takeaway from the exercise.
 
 Just ask your agent to figure it out.
 
-Or if you have Python 3 installed, run this from the repo root
+Or if you have Node.js 24 or newer installed, run this from the repo root
 
 ```sh
-python3 build/serve.py
+npm start
 ```
 
 Open [localhost:4175](http://127.0.0.1:4175/).
+
+For tests and release builds, run `npm ci` once, then `npm test` or `npm run build`. Use `npm run preview` to play the build on port 4197.

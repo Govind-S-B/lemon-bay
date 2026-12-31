@@ -2,10 +2,11 @@ import create from './engine.js';
 
 // A first gesture opens the device. Browsers may suspend it between gestures.
 // A separate preference keeps the player's saves and replays untouched.
-export function attach(button) {
-  let ctx, engine, muted;
+export function attach(music) {
+  let ctx, engine;
+  music.checked = true;
   try {
-    muted = +localStorage.bayQuiet;
+    music.checked = !+localStorage.bayQuiet;
   } catch {}
   function visible() {
     if (ctx) {
@@ -14,33 +15,23 @@ export function attach(button) {
     }
   }
   function unlock() {
-    if (!ctx && !muted) {
+    if (!ctx) {
       ctx = new AudioContext();
       // Do not drain the gameplay random stream to synthesize air or transients.
       let seed = Date.now() | 0;
       const rand = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296;
-      engine = create(ctx, rand);
+      engine = create(ctx, rand, music);
       engine.play(-1, 8 + rand() * 10);
     }
     if (ctx?.state !== 'running') visible();
   }
-  function reflect() {
-    button.hidden = false;
-    button.ariaPressed = !muted;
-    button.textContent = muted ? '🔇' : '♫';
-  }
-  reflect();
-  button.onclick = () => {
-    muted = !muted;
+  music.disabled = false;
+  music.onchange = () => {
     try {
-      localStorage.bayQuiet = +muted;
+      localStorage.bayQuiet = +!music.checked;
     } catch {}
-    reflect();
-    if (muted) {
-      engine?.stop();
-      ctx?.close();
-      ctx = engine = null;
-    } else unlock();
+    if (music.checked) engine?.play();
+    else engine?.stop();
   };
   addEventListener('pointerup', unlock, true);
   addEventListener('keydown', unlock);

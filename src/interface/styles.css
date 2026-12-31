@@ -35,14 +35,14 @@ body{background:#789343}
 #hud,#arrival.ready,#combo-pins button:disabled{pointer-events:none}
 #bubbles{position:fixed;inset:0}
 button,#panel,#villages{border:0;background:none;padding:0}
-button,:where(.toolbelt a){
+button,:where(.preferences a){
   font:inherit;color:inherit;outline:0;margin:0;
   cursor:pointer;pointer-events:auto;touch-action:manipulation;
   transition:transform .12s,filter .14s,box-shadow .14s;
 }
-.tabbing :is(button,.toolbelt a):focus-visible{outline:3px solid #ffe29a;outline-offset:2px}
+.tabbing :is(button,.preferences a):focus-visible{outline:3px solid #ffe29a;outline-offset:2px}
 button:disabled{cursor:default}
-button:not(:disabled):active,.toolbelt a:active{transform:translateY(2px)}
+button:not(:disabled):active,.preferences a:active{transform:translateY(2px)}
 svg,.sprite,.coin,.crest{pointer-events:none;flex:none;display:inline-block;vertical-align:middle}
 .icon{
   width:20px;height:20px;fill:none;stroke:currentColor;
@@ -923,3 +923,42 @@ b,strong{font-weight:800}
 #move-effects b{font-variant-numeric:tabular-nums;text-align:right}
 #move-effects small{margin-top:3px;gap:4px}
 #move-effects .move-perks{justify-content:flex-start;flex-wrap:wrap;gap:2px 10px}
+
+/* Let a long balance wrap below the four tabs on narrow screens. */
+.menu header{flex-wrap:wrap}
+.menu header>.budget{margin-left:auto}
+.menu .tabs button{padding-inline:clamp(7px,2vw,18px)}
+
+/* Village settings */
+.preferences{
+  display:grid;overflow:hidden;border:2px solid #c58c51;border-radius:12px;
+  background:#fff0cc;box-shadow:0 2px #fff6d7,inset 0 2px #ecd4a3;
+}
+.preferences :is(label,a){
+  display:flex;align-items:center;gap:12px;padding:16px;min-height:64px;
+  font:19px var(--display);color:var(--ink);text-decoration:none;cursor:pointer;
+}
+.preferences a{border-top:2px solid #e4bf89}
+.preferences .icon{color:#905125;width:24px;height:24px}
+.preferences a span:first-of-type{margin-left:auto;font:24px var(--body)}
+.preferences input{
+  appearance:none;cursor:pointer;margin:0 0 0 auto;width:54px;padding:3px;
+  border-radius:18px;background:#94705a;border:2px solid #633b27;box-shadow:inset 0 3px #45272a47;
+}
+.preferences input:checked{background:#7cbd23;border-color:#406e19}
+.preferences input:before{
+  content:"";display:block;height:21px;width:21px;border-radius:50%;
+  background:linear-gradient(#fffbe5,#ffd579);box-shadow:0 2px #583320a3,inset 0 2px white;
+}
+.preferences input:checked:before{transform:translateX(23px)}
+.preferences input:disabled{opacity:.5;cursor:default}
+.preferences :is(label,a):hover{background:#ffe5a6}
+.preferences a:focus-visible{outline:3px solid #804124;outline-offset:-4px}
+@media(max-width:530px){
+  .menu .tabs button{padding-inline:6px;font-size:14px}
+}
+@media(max-width:425px){
+  .settings-menu header>.budget{display:none}
+  .menu .tabs{flex:1}
+  .menu .tabs button{flex:1;padding-inline:3px}
+}

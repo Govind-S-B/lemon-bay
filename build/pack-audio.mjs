@@ -1,10 +1,9 @@
-// Rebuild with Python zopfli 0.4.3 installed, then run node build/pack-audio.mjs.
-// CI can check the compiled module against the committed bank with Node alone.
+// Rebuild with node build/pack-audio.mjs after editing the score or player.
 import { build } from 'esbuild';
 import { minify } from 'terser';
 import { inflateSync } from 'node:zlib';
 import { writeFileSync, readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { zlibAsync } from '@gfx/zopfli';
 import { fileURLToPath } from 'node:url';
 import { strict as assert } from 'node:assert';
 import { lines, routes, quiet, preferred } from '../src/audio/music.js';
@@ -54,21 +53,7 @@ const bundle = await build({
 });
 const { code } = await minify(bundle.outputFiles[0].text, { module: true, compress: { passes: 3 }, mangle: true });
 const loader = await minify(readFileSync(root + 'src/runtime/sound.js', 'utf8'), { module: true });
-let bank;
-if (check) {
-  bank = readFileSync(dest);
-} else {
-  const result = spawnSync(
-    'python3',
-    [
-      '-c',
-      'import sys,zopfli.zlib as z;sys.stdout.buffer.write(z.compress(sys.stdin.buffer.read(),numiterations=70))',
-    ],
-    { input: code },
-  );
-  if (result.status !== 0) throw Error('Install Python zopfli==0.4.3 to rebuild');
-  bank = result.stdout;
-}
+const bank = check ? readFileSync(dest) : await zlibAsync(Buffer.from(code), { numiterations: 70 });
 assert.equal(inflateSync(bank).toString(), code, 'Run node build/pack-audio.mjs to regenerate art/music');
 const cost = bank.length + Buffer.byteLength(loader.code);
 console.log(
