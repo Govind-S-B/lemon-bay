@@ -264,7 +264,9 @@ function settings() {
     <label>${icon('music')}Enable music</label>
     <a href="./wiki/" target="_blank" rel="noopener">${icon('book')}Open wiki<span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a>
     <a href="https://github.com/Govind-S-B/lemon-bay" target="_blank" rel="noopener">${icon('code')}Open GitHub<span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a>
-  </div>`;
+  </div>
+  <footer class="credit"><div>Made with <span aria-hidden="true">&lt;3</span><span class="sr">love</span></div>
+    <div>by Vio and Astra</div></footer>`;
 }
 
 const menus = { shop: store, crew: roster, vault: hall, settings };
