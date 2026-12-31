@@ -40,8 +40,7 @@ export function attach(button) {
     if (muted) {
       engine?.stop();
       ctx?.close();
-      ctx = null;
-      engine = null;
+      ctx = engine = null;
     } else unlock();
   };
   addEventListener('pointerup', unlock, true);

@@ -1,6 +1,8 @@
 import { seeded } from './scenes.js';
 import { flute } from '../audio/flute.js';
 import { lines, quiet } from '../audio/music.js';
+import { duration, passageOf } from './score-map.js';
+import { phrases, ticks } from '../audio/score.js';
 
 // Audition-only files are local exports, never loaded by the village.
 export const references = [
@@ -9,17 +11,19 @@ export const references = [
   ['The Little Ferry', '0:45 – 1:00', 'ferry', 31, 15],
   ['Through the Grass · Original', '0:00 – 1:20', 'footpaths', 0, 80],
   ['Mix 27 · Archive', '0:00 – 3:00', 'previous', 0, 180],
-  ['Current · Meadow', '0:00 – 0:12', 0, 0, 11.7],
-  ['Current · Sunlit', 'Cue 18', 17, 0, 8.1],
-  ['Current · Wild oats', 'Cue 9', 8, 0, 5.65],
-  ['Current · Footpath', 'Cue 13', 12, 0, 7.4],
+  ...[0, 17, 8, 12].map((i) => {
+    const length = duration(passageOf[i]);
+    return ['Current · ' + phrases[i][0], length + ' s', i, 0, length];
+  }),
+  ['Mix 31 · Previous', '0:00 – 3:00', 'mix31', 0, 180],
 ];
 export const pairs = [
-  ['Opening · previous and current', [4, 0], [5, 0], 11.7],
-  ['New passages · previous and current', [4, 80], [8, 0], 7.4],
-  ['Morning and Sunlit', [0, 0], [6, 0], 8.1],
-  ['Ferry and Wild oats', [1, 1.5], [7, 0], 5.65],
-  ['Original flute and current opening', [3, 1], [5, 0], 11.7],
+  ['Wild oats · Mix 31 and current', [9, 54.065], [7, 0], 26.8],
+  ['Footpath · Mix 31 and current', [9, 81.265], [8, 0], 21.8],
+  ['Morning and Sunlit', [0, 0], [6, 0], 7.25],
+  ['Ferry and Wild oats', [1, 1.5], [7, 0], 12.65],
+  ['Original flute and Meadow', [3, 1], [5, 0], 12],
+  ['Opening · Mix 27 and current', [4, 0], [5, 0], 12],
 ];
 export async function excerpt(ctx, id, seek = 0, length = references[id][4]) {
   const [title, , key, offset] = references[id];
@@ -29,18 +33,20 @@ export async function excerpt(ctx, id, seek = 0, length = references[id][4]) {
     if (!file.ok) throw new Error('Local listening copy missing. Run soundboard/review/clips.py.');
     buffer = await ctx.decodeAudioData(await file.arrayBuffer());
   } else {
-    const random = seeded(528);
-    const parts = [flute(ctx, lines[key], quiet.includes(key) ? 0.78 : 1, random)];
-    if (!key) parts.push(flute(ctx, lines[1], 1, random));
-    buffer = ctx.createBuffer(
-      1,
-      parts.reduce((n, x) => n + x.length, 0),
-      12000,
-    );
-    let i = 0;
-    for (const p of parts) {
-      buffer.copyToChannel(p.getChannelData(0), 0, i);
-      i += p.length;
+    // Preserve the same breath, oscillator phase, and overlapping tails
+    // throughout a comparison, including excerpts longer than one cue.
+    const random = seeded(528),
+      player = [];
+    let cursor = 0;
+    for (const i of passageOf[key]) {
+      const p = flute(ctx, lines[i], quiet.includes(i) ? 0.78 : 1, random, player);
+      buffer ??= ctx.createBuffer(1, Math.round((seek + length) * p.sampleRate), p.sampleRate);
+      const out = buffer.getChannelData(0),
+        samples = p.getChannelData(0);
+      const limit = Math.min(samples.length, out.length - cursor);
+      for (let j = 0; j < limit; j++) out[cursor + j] += samples[j];
+      cursor += (ticks[i] * p.sampleRate) / 20;
+      if (cursor >= out.length) break;
     }
   }
   const r = buffer.sampleRate,
@@ -51,6 +57,7 @@ export async function excerpt(ctx, id, seek = 0, length = references[id][4]) {
   buffer.copyFromChannel(x, 0, start);
   let power = 0;
   for (let i = 0; i < n; i++) power += x[i] * x[i];
+  if (!power) throw new Error('This listening copy has no audio at that position.');
   const gain = 0.046 / Math.sqrt(power / n);
   for (let i = 0; i < n; i++) x[i] *= gain * Math.min(1, i / (0.008 * r), (n - i - 1) / (0.008 * r));
   return { title, buffer: result };

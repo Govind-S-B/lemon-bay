@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#102e29">
 <link rel="icon" href="data:,">
 <title>Lemon Bay · Soundboard</title>
-<link rel="stylesheet" href="studio.css?v=28">
+<link rel="stylesheet" href="studio.css?v=33">
 </head>
 <body>
 <main>
@@ -37,6 +37,10 @@
       </div>
     </div>
     <div class="transport">
+      <div id="phraseMap" hidden>
+        <div class="row"><small id="phraseName"></small><span class="right" id="phraseLength"></span></div>
+        <div id="contour" aria-hidden="true"></div>
+      </div>
       <div class="row ruler"><span id="now"></span><span class="right" id="time"></span></div>
       <div id="bar"><div id="rail"></div><input id="progress" type="range" min="0" max="180" value="0" step="0.01" aria-label="Playback position"></div>
       <div class="row controls">
@@ -54,6 +58,9 @@
       <div id="trail" class="row"></div>
       <small>Possible next passages</small>
       <div id="options" class="row"></div>
+      <label class="row note" id="continuousLine">
+        <input type="checkbox" id="continuous"> Keep walking · Skip long quiet intervals
+      </label>
       <div class="row seedline">
         <label for="seed">Seed</label><input type="number" id="seed" value="528" min="1" max="2147483646">
         <button id="copy" class="small right">Copy replay link</button>
@@ -61,10 +68,17 @@
     </div>
     <div id="score" hidden>
       <div class="row"><h3>Through the Grass</h3><button class="small right" id="dash">▶ Citrus Dash</button></div>
-      <div class="row" id="flows">
-        <button data-flow="all">Full score</button><button data-flow="once">Once</button><button data-flow="repeat">Repeat cue</button><button data-flow="route">Junction</button>
+      <div class="row" id="walks" aria-label="Continuous walks"></div>
+      <div class="row" id="views">
+        <button id="showPassages" aria-controls="passages">13 passages</button>
+        <button id="showCues" aria-controls="cues">26 cues</button>
+        <button data-flow="all" class="right">Full score ↻</button>
       </div>
-      <div id="cues" aria-label="Audition a passage"></div>
+      <div id="passages" aria-label="Play whole passages"></div>
+      <div class="row" id="flows" hidden>
+        <button data-flow="single">Cue only</button><button data-flow="once">To end</button><button data-flow="repeat">Repeat cue</button><button data-flow="route">Junction</button>
+      </div>
+      <div id="cues" aria-label="Play individual cues" hidden></div>
       <div id="junction"><p id="role" class="note"></p><div id="edges" class="row"></div></div>
     </div>
     <div id="listen" hidden>
@@ -101,5 +115,5 @@
 <footer>Space plays or pauses · R enters or leaves Rush Hour · [ ] move between cues · Esc stops everything</footer>
 </div>
 </main>
-<script type="module" src="studio.js?v=30"></script>
+<script type="module" src="studio.js?v=33"></script>
 </body></html>

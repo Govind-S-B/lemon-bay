@@ -66,3 +66,10 @@ export function seeded(seed) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 export const names = ['Collect', 'Build', 'Upgrade', 'Legendary', 'Coach', 'Match', 'Miss'];
+
+// Fixed listening walks cover the graph without the village's long quiet intervals.
+export const walks = [
+  [1, 2, 7, 8, 18, 19, 20, 21, 22],
+  [9, 10, 11, 12, 16, 17, 23, 24, 5, 6],
+  [13, 14, 15, 24, 25, 26, 16, 17, 1, 2, 3, 4],
+].map((ids) => ids.map((id) => id - 1));

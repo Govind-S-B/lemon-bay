@@ -1,29 +1,35 @@
 import { entries, exits, returns } from './score.js';
 import { routes, quiet } from './music.js';
 
-// Pick whole gestures. Recency applies to choices, never to a mandatory answer.
-// Negative IDs identify silence (-1) and a return from the arcade (-2).
-export function director(random) {
-  const recent = [];
+// -1 opens a new passage after quiet. -2 is the softer return after Rush Hour.
+// Written successors always win. The history only decides between alternatives.
+export function director(random, continuous) {
+  const recent = [],
+    lastTurn = [];
   let remaining = 7;
-  return (from, busy = false) => {
+  return (from, busy) => {
     if (from >= 0) {
       recent.unshift(from);
-      recent.length = 6;
-      if (--remaining <= 0 && exits.includes(from)) return -1;
-    } else remaining = 4 + Math.floor(10 * random());
+      recent.length = 32;
+      if (--remaining <= 0 && exits.includes(from) && !continuous?.()) return -1;
+    } else remaining = (6 + 6 * random()) | 0;
     const options = from === -2 ? returns : from < 0 ? entries : routes[from];
-    // Give quieter continuations priority when effects are busy.
     let high = -1,
       best;
     for (const i of options) {
       const age = recent.indexOf(i);
-      const weight = random() + (age < 0 ? 8 : age) + (busy && quiet.includes(i) ? 1 : 0);
+      // The same theme can return with a new answer. Demote its previous
+      // turn, then favour older material and contrast with two cues back.
+      const weight =
+        random() +
+        (lastTurn[from] === i ? 0 : age < 0 ? 33 : age) +
+        (quiet.includes(i) ? (busy ? 3 : quiet.includes(recent[2]) ? -0.7 : 0.42) : 0);
       if (weight > high) {
         high = weight;
         best = i;
       }
     }
+    lastTurn[from] = best;
     return best;
   };
 }

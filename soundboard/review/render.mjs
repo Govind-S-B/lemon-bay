@@ -15,10 +15,20 @@ try {
     const compressed = await fetch(new URL('art/music', url));
     const data = await new Response(compressed.body.pipeThrough(new DecompressionStream('deflate'))).blob();
     const { create } = await import(URL.createObjectURL(new Blob([data], { type: 'text/javascript' })));
-    const { scenes, seeded } = await import(new URL('soundboard/scenes.js', url));
+    const { scenes, seeded, walks } = await import(new URL('soundboard/scenes.js', url));
+    const { phrases, ticks } = await import(new URL('audio/score.js', url));
     window.render = async (sampleRate, id) => {
+      const take = /^take[123]$/.test(id) ? +id.at(-1) - 1 : -1;
+      const path =
+        id === 'links'
+          ? phrases.flatMap(([, , next], i) =>
+              next.filter((j) => j !== (i + 1) % phrases.length).flatMap((j) => [i, j]),
+            )
+          : walks[take];
+      let cursor = 0;
       const full = id === 'full',
         long = id === 'walk',
+        continuous = id === 'continuous',
         session = id === 'session';
       const events = scenes[long || session ? 5 : Number(id) || 0][3].slice();
       if (session)
@@ -34,7 +44,15 @@ try {
           [821, 1],
         ])
           events.push(...scenes[i][3].map(([t, ...rest]) => [t + at, ...rest]));
-      const total = full ? 184 : long ? 360 : session ? 900 : 36;
+      const total = path
+        ? Math.ceil(path.reduce((s, i) => s + ticks[i], 0) / 20 + 0.5)
+        : full
+          ? 184
+          : long || continuous
+            ? 360
+            : session
+              ? 900
+              : 36;
       let now = 0,
         queue = new Map(),
         serial = 0,
@@ -84,11 +102,12 @@ try {
       try {
         let engine = create(
           ctx,
-          seeded(528),
+          seeded(path ? 800 + take : 528),
           (i, start, end) => plans.push([i, start, end]),
-          full ? (i) => (i + 1) % 26 : null,
+          path ? () => path[++cursor] ?? -3 : full ? (i) => (i + 1) % 26 : null,
+          continuous ? () => true : undefined,
         );
-        measure('lead', () => engine.play(full ? 0 : -1));
+        measure('lead', () => engine.play(path ? path[0] : full ? 0 : -1));
         for (let [t, ...args] of events) setTimeout(() => engine.cue(...args), 1000 * t);
         while (queue.size) {
           const [k, [at, cb]] = [...queue].sort((a, b) => a[1][0] - b[1][0])[0];

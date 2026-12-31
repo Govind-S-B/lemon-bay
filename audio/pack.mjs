@@ -8,14 +8,21 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { strict as assert } from 'node:assert';
 import { lines, routes, quiet } from './music.js';
+import { entries, exits, returns } from './score.js';
 import { whistle } from './whistle.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dest = root + 'art/music';
-const encode = (a) => String.fromCharCode(...a.map((n) => n + 65));
+// All integer rows share one decoder. Reserve "~" as the row separator.
 function table(rows) {
-  return JSON.stringify(rows.map(encode)) + '.map(s=>Array.from(s,c=>c.charCodeAt(0)-65))';
+  const data = rows.map((row) => {
+    assert.ok(row.every((n) => Number.isInteger(n) && n >= 0 && n < 86));
+    return String.fromCharCode(...row.map((n) => n + 40));
+  });
+  return JSON.stringify(data.join('~')) + '.split("~").map(s=>Array.from(s,c=>c.charCodeAt(0)-40))';
 }
+assert.equal(routes.length, lines.length);
+const rows = table([entries, returns, exits, quiet, whistle, ...lines, ...routes]);
 const bundle = await build({
   entryPoints: [root + 'audio/game.js'],
   format: 'esm',
@@ -26,11 +33,16 @@ const bundle = await build({
       name: 'score',
       setup(ctx) {
         // Keep the human-readable notation, graph labels and lab metadata out of the game.
-        ctx.onLoad({ filter: /\/music\.js$/ }, () => ({
-          contents: `export const [lines,routes,quiet]=[${table(lines)},${table(routes)},${JSON.stringify(quiet)}]`,
+        ctx.onLoad({ filter: /\/score\.js$/ }, () => ({
+          contents: 'export {entries,exits,returns} from "./music.js"',
+          resolveDir: root + 'audio',
         }));
         ctx.onLoad({ filter: /\/whistle\.js$/ }, () => ({
-          contents: `export const whistle=Array.from("${encode(whistle)}",c=>c.charCodeAt(0)-65)`,
+          contents: 'export {whistle} from "./music.js"',
+          resolveDir: root + 'audio',
+        }));
+        ctx.onLoad({ filter: /\/music\.js$/ }, () => ({
+          contents: `export const [entries,returns,exits,quiet,whistle,...routes]=${rows}, lines=routes.splice(0,${lines.length})`,
         }));
       },
     },
@@ -61,5 +73,8 @@ console.log(
   'bytes. With standalone loader',
   cost,
 );
-assert.ok(cost < 5000, 'Audio must remain below 5,000 bytes');
+assert.ok(
+  bank.length + Math.max(660, Buffer.byteLength(loader.code)) < 5000,
+  'Audio must remain below 5,000 bytes',
+);
 if (!process.argv.includes('--check')) writeFileSync(dest, bank);

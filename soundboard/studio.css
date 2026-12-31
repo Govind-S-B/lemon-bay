@@ -149,3 +149,48 @@ button:disabled{cursor:default;opacity:.5}
 #hero .caption{text-shadow:0 2px 3px #102923}
 #scope canvas{width:100%;max-width:100%}
 @media(max-width:375px){#music h3{font-size:17px}#dash{font-size:11px}}
+
+#walks{margin:0 0 12px;gap:5px}
+#walks button{flex:1;font-size:12px;padding:7px 0;border-radius:8px}
+#walks button:not([aria-pressed=true]){background:#26554a}
+
+/* The line follows musical time. Each dotted bar is a cue boundary. */
+#phraseMap{margin:7px 0 12px;border:1px solid #a6d9b92b;border-radius:11px;background:#15352e;padding:8px 12px 9px}
+#phraseName{color:#ffe697;letter-spacing:1px}
+#phraseLength{font-size:11px;color:var(--mint);font-variant-numeric:tabular-nums}
+#contour{height:50px;margin-top:4px;position:relative;--cursor:0%}
+#contour .notes{position:absolute;inset:0;color:#8bc6aa}
+#contour .played{clip-path:inset(0 calc(100% - var(--cursor)) 0 0);color:#ffdb65}
+#contour b{position:absolute;inset-block:0;border-left:1px dashed #b0e2bf47}
+#contour i{position:absolute;height:4px;background:currentColor;background-clip:content-box;border-radius:5px;padding-right:1.5px}
+#contour:after{content:'';position:absolute;inset-block:0;left:var(--cursor);background:#fcf3c2;width:1px;box-shadow:0 0 7px #fff889aa}
+#views{gap:5px;margin-bottom:9px}
+#views button{border-radius:8px;padding:6px 9px;font-size:12px}
+#views button:not([aria-pressed=true]){background:#102f29}
+#views .right{color:var(--gold)}
+#walks{margin:12px 0 9px}
+#passages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:10px}
+#passages button{position:relative;overflow:hidden;justify-content:space-between;font-size:12px;gap:3px;padding:6px 8px 7px;line-height:1.2;border-radius:8px}
+#passages button:not([aria-pressed=true]){background:#10312b}
+#passages button:before{content:'';position:absolute;inset:0 auto 0 0;background:#8ed4ac17;border-bottom:2px solid #81b69c7a;width:var(--length);pointer-events:none}
+#passages button[aria-pressed=true]:before{background:#ffe18a10;border-color:var(--gold)}
+#passages span{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mint)}
+#passages button[aria-pressed=true] span{color:inherit}
+#music #edges{gap:4px}
+#edges button{padding:6px 8px}
+#flows{margin:0 0 8px}
+@media(max-width:780px){
+  #contour{height:40px}
+  #passages button{padding-block:9px}
+}
+@media(max-width:410px){
+  #views button{padding:6px 7px;font-size:11px}
+  #passages button{font-size:11px;padding-inline:6px}
+  #passages span{font-size:10px}
+  #edges button{padding-inline:5px;font-size:11px}
+  #cues button span{font-size:9px}
+}
+
+#continuousLine{margin:16px 0 11px;cursor:pointer;color:#dcf3dc}
+#continuousLine input{width:16px;height:16px}
+#edges button[aria-pressed=true]{background:#374d33;color:var(--gold);border-color:var(--gold)}

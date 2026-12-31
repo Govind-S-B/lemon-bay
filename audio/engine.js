@@ -6,8 +6,9 @@ import { dash } from './dash.js';
 import { effect } from './effects.js';
 
 // A single mono phrase is rendered ahead of use. Web Audio owns the clock.
-// The optional observer and route override give the lab access to the actual performance.
-export default function create(ctx, random = Math.random, observe, override) {
+// Each caller supplies an independent random stream. The last three arguments
+// let the soundboard observe, audition or extend a walk.
+export default function create(ctx, random = Math.random, observe, override, continuous) {
   const time = () => ctx.currentTime;
   function gain(parent, level = 1) {
     const g = ctx.createGain();
@@ -26,7 +27,7 @@ export default function create(ctx, random = Math.random, observe, override) {
     s.start(start);
     return s;
   }
-  const decide = director(random);
+  const decide = director(random, continuous);
   let group,
     clock,
     voice,
@@ -39,31 +40,36 @@ export default function create(ctx, random = Math.random, observe, override) {
     clearTimeout(clock);
     if (group) {
       const t = time();
-      group.gain.cancelScheduledValues(t).setTargetAtTime(0, t, 0.1);
+      group.gain.cancelScheduledValues(t).setTargetAtTime(0, t, 0.12);
       voice?.stop(t + 0.65);
       group = voice = null;
     }
   }
-  function play(index = -1, delay = 0) {
+  function play(index = -1, delay = 0, ramp = 3.5) {
     stop();
     rush = index === -3;
     group = gain(bed, rush ? 0 : 1);
     if (rush) {
       lock = -2;
       library ??= dash(ctx);
-      const t = time() + 0.13;
-      group.gain.setTargetAtTime(0.73, t, 0.065);
+      const t = time() + 0.16;
+      group.gain.setTargetAtTime(0.73, t, 0.1);
       voice = source(library, group, t, true);
       return;
     }
-    // Decide late enough to hear recent interactions, early enough to render once.
+    // Independent entrance and exit gains can overlap even for a short
+    // solo audition. A sustained cue change never restarts either curve.
+    const fade = [0, 0.02, 0.1, 0.25, 0.5, 0.75, 0.9, 0.98, 1];
+    let player, departure, entrance;
     function schedule(previous, t) {
       const now = time();
-      if (now + 0.45 < t) {
-        clock = setTimeout(() => schedule(previous, t), 1000 * (t - now - 0.38));
+      const ahead = previous >= 0 ? 3.65 : 0.38;
+      if (now + ahead + 0.07 < t) {
+        clock = setTimeout(() => schedule(previous, t), 1000 * (t - now - ahead));
         return;
       }
       let i = previous == null ? index : (override?.(previous) ?? decide(previous, busy > now));
+      if (i < 0 && previous >= 0) departure.gain.setValueCurveAtTime(fade.slice().reverse(), t - ramp, ramp);
       if (i === -3) return;
       if (i === -1 && previous >= 0) {
         const end = t + 45 + random() * 80;
@@ -72,10 +78,18 @@ export default function create(ctx, random = Math.random, observe, override) {
         return;
       }
       if (i < 0) i = decide(i);
-      const data = flute(ctx, lines[i], quiet.includes(i) ? 0.78 : 1, random);
+      if (!(previous >= 0)) {
+        departure = gain(group);
+        entrance = gain(departure);
+        player = [];
+      }
+      const data = flute(ctx, lines[i], quiet.includes(i) ? 0.78 : 1, random, player);
       const start = Math.max(time() + 0.015, t);
-      voice = source(data, group, start);
-      const end = start + data.duration;
+      if (!(previous >= 0)) {
+        entrance.gain.setValueCurveAtTime(fade, start, ramp);
+      }
+      voice = source(data, entrance, start);
+      const end = start + data.duration - 0.4;
       observe?.(i, start, end, data);
       schedule(i, end);
     }
@@ -102,10 +116,11 @@ export default function create(ctx, random = Math.random, observe, override) {
     }
     if (id === 3) lock = t + 0.8;
     if (id === 3 || id === 4) {
-      busy = t + 3;
-      bed.gain.cancelScheduledValues(t);
-      bed.gain.setTargetAtTime(0.56, t, 0.038);
-      bed.gain.setTargetAtTime(1, t + 0.52, 0.16);
+      busy = t + 6;
+      bed.gain
+        .cancelScheduledValues(t)
+        .setTargetAtTime(0.56, t, 0.038)
+        .setTargetAtTime(1, t + 0.52, 0.16);
     }
     const data = effect(ctx, id, random);
     source(data, fx, t);

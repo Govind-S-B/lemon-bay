@@ -1,8 +1,9 @@
 import { scoreGain, effectsGain } from '../audio/levels.js';
 import { phrases, entries, exits, returns, ticks } from '../audio/score.js';
 import { routes } from '../audio/music.js';
+import { duration, passages, passageOf, seconds, contour } from './score-map.js';
 import { effect } from '../audio/effects.js?v=30';
-import { scenes, names, round, seeded } from './scenes.js?v=30';
+import { scenes, names, round, seeded, walks } from './scenes.js?v=33';
 import { plot } from './meter.js';
 import { excerpt, references, pairs } from './listening.js';
 
@@ -35,6 +36,20 @@ const seed = () => Math.max(1, Math.min(2147483646, Math.floor(+$('seed').value)
 const live = () => mode === 'live',
   score = () => mode === 'score',
   listening = () => mode === 'listen';
+let walk = 0,
+  detailed = false,
+  mapped,
+  continuousStart = param.get('continuous') === '1';
+const continuous = () => live() && $('continuous').checked;
+const touring = () => score() && flow === 'walk';
+function audition() {
+  if (!score()) return;
+  if (touring()) return walks[walk];
+  if (flow === 'passage') return passageOf[first];
+  if (flow === 'pair') return [...passageOf[first], ...passageOf[dest]];
+  if (flow === 'route') return [first, dest];
+  if (flow === 'single') return [first];
+}
 const clock = () => ctx?.currentTime || 0;
 let mode = 'live',
   flow = 'all',
@@ -87,9 +102,10 @@ function inspect(buffer, name) {
 }
 function route(i) {
   if (!score()) return;
+  const path = audition();
+  if (path) return path[path.indexOf(i) + 1] ?? -3;
   if (flow === 'all') return (i + 1) % 26;
   if (flow === 'repeat') return i;
-  if (flow === 'route') return i === first ? dest : -3;
   return i === 25 ? -3 : i + 1;
 }
 function receive(i, start, end, data) {
@@ -133,7 +149,13 @@ function fresh() {
     createBufferSource: () => ctx.createBufferSource(),
     destination: bus,
   };
-  engine = create(context, seeded(seed()), receive, score() ? route : undefined);
+  engine = create(
+    context,
+    seeded(touring() ? 800 + walk : seed()),
+    receive,
+    score() ? route : undefined,
+    continuous,
+  );
   engine.score.gain.value = volume[0];
   engine.fx.gain.value = volume[1];
 }
@@ -164,6 +186,8 @@ function start(replay = false, offset = 0) {
   if (listening()) {
     playClips(generation);
   } else if (live()) {
+    if (!replay || !recorded.length) continuousStart = continuous();
+    else $('continuous').checked = continuousStart;
     if (trace[0]?.[1] === 10) {
       const [, , origin] = trace.shift();
       engine.play(origin);
@@ -171,7 +195,10 @@ function start(replay = false, offset = 0) {
     pending = [...scenes[scene][3], ...trace].sort((a, b) => a[0] - b[0]);
     if (!replay) recorded = [];
   } else {
-    engine.play(first);
+    // A short isolated cue needs room to reach full volume. A walk uses
+    // the game's normal entrance and release, even across internal turns.
+    const path = audition();
+    engine.play(first, 0, path ? Math.min(3.5, duration(path) / 5) : undefined);
   }
   draw();
 }
@@ -192,7 +219,13 @@ async function playClips(version) {
       source.connect(engine.score);
       source.start(t, seek);
       const end = t + buffer.duration - seek;
-      plans.push({ i: 0, start: t - seek, end, data: buffer, label: blind ? 'Take ' + (ids[i] ? 'B' : 'A') : title });
+      plans.push({
+        i: 0,
+        start: t - seek,
+        end,
+        data: buffer,
+        label: blind ? 'Take ' + (ids[i] ? 'B' : 'A') : title,
+      });
       cutoff = end;
       t = end + 0.45;
     }
@@ -245,6 +278,12 @@ function event(id, won = 0, custom = false) {
     }
   }
   if (id === 10) return;
+  if (id === 11) {
+    $('continuous').checked = !!won;
+    if (continuous() && current?.i === -1) event(9);
+    draw();
+    return;
+  }
   if (id === 9) {
     plans = [];
     current = null;
@@ -270,7 +309,7 @@ function event(id, won = 0, custom = false) {
   } else hit(id, won);
 }
 function rush() {
-  if (soloDash) return go(first);
+  if (soloDash) return start();
   if (rushing) return manual(8);
   if (!playing || listening()) {
     mode = 'live';
@@ -284,7 +323,7 @@ function rush() {
   }
   manual(7);
 }
-function go(i, style = flow) {
+function go(i, style = ['walk', 'passage', 'pair'].includes(flow) ? 'single' : flow) {
   mode = 'score';
   first = (i + 26) % 26;
   flow = style;
@@ -306,6 +345,10 @@ function tick() {
   }
   while (plans.length && plans[0].start <= now) {
     current = plans.shift();
+    if (current.i === -1 && continuous()) {
+      event(9);
+      break;
+    }
     selected = current.i;
     if (!listening()) history.push(selected);
     if (history.length > 3) history.shift();
@@ -328,6 +371,11 @@ function position() {
     value = pos;
     max = total || references[ref][4];
     if (playing && current && clock() > current.end) label = 'Next take…';
+  } else if (audition()) {
+    const path = audition();
+    max = duration(path);
+    value = duration(path.slice(0, path.indexOf(selected))) + pos;
+    label = 'Cue ' + code(selected) + ' · ' + title(selected);
   } else if (score()) {
     value = (times[selected] || 0) + pos;
     max = 180;
@@ -352,6 +400,25 @@ function position() {
     input.value = value;
   }
   $('rail').firstChild.style.width = Math.min(100, (value / max) * 100) + '%';
+  if (!$('phraseMap').hidden) {
+    const offset = times[selected] - times[mapped[0]] + pos;
+    $('contour').style.setProperty('--cursor', Math.min(100, (100 * offset) / duration(mapped)) + '%');
+  }
+}
+function mapPhrase() {
+  const path = passageOf[selected];
+  const shown = path && !listening() && !rushing && (score() || current);
+  show('phraseMap', shown);
+  if (!shown || mapped === path) return;
+  mapped = path;
+  write('phraseName', title(path[0]));
+  write(
+    'phraseLength',
+    (path.length > 1 ? 'Cues ' + code(path[0]) + '–' + code(path.at(-1)) : 'Cue ' + code(path[0])) +
+      ' · ' +
+      seconds(path),
+  );
+  contour($('contour'), path);
 }
 function choices() {
   const gap = current?.i === -1;
@@ -363,11 +430,13 @@ function choices() {
       : gap
         ? 'A written exit. Only game sounds play until the next entry.'
         : !current
-          ? 'A solo flute wanders between passages, with quiet intervals for the village.'
+          ? continuous()
+            ? 'The flute follows the same turns without long breaks.'
+            : 'A solo flute wanders between passages, with quiet intervals for the village.'
           : options.length === 1
             ? 'This phrase carries straight into its written answer.'
             : 'The director favours less recent passages.' +
-              (exits.includes(selected) ? ' It can rest here, too.' : ''),
+              (!continuous() && exits.includes(selected) ? ' It can rest here, too.' : ''),
   );
   $('trail').replaceChildren();
   for (const i of history.length ? history : []) {
@@ -378,7 +447,11 @@ function choices() {
   if (!$('trail').children.length) $('trail').innerHTML = '<span>Opening choices</span>';
   $('options').replaceChildren();
   const optionHeading = $('options').previousElementSibling;
-  optionHeading.textContent = rushing ? 'Return passages' : gap || !current ? 'Entry cues' : 'Possible next passages';
+  optionHeading.textContent = rushing
+    ? 'Return passages'
+    : gap || !current
+      ? 'Entry cues'
+      : 'Possible next passages';
   for (const i of options) {
     const el = document.createElement('span');
     el.textContent = options.length > 5 ? code(i) : title(i);
@@ -388,33 +461,43 @@ function choices() {
 }
 function scorePanel() {
   const i = selected;
-  const opts = routes[i];
+  const path = passageOf[i];
+  const opts = routes[detailed ? i : path.at(-1)];
+  active($('showCues'), detailed);
+  active($('showPassages'), !detailed);
+  show('passages', !detailed);
+  show('cues', detailed);
+  show('flows', detailed);
+  all('#walks button').forEach((b, j) => active(b, touring() && walk === j));
   all('[data-flow]').forEach((b) => active(b, b.dataset.flow === flow));
+  all('#passages button').forEach((b, k) => active(b, passages[k] === path));
   all('#cues button').forEach((b, k) => {
     active(b, i === k);
     b.toggleAttribute('data-link', opts.includes(k));
   });
   write(
     'role',
-    code(i) +
-      ' · ' +
-      title(i) +
-      ' · ' +
-      phrases[i][1] +
-      (entries.includes(i) ? ' · Entry' : '') +
-      (returns.includes(i) ? ' · Return' : '') +
-      (exits.includes(i) ? ' · Exit' : ''),
+    !detailed
+      ? 'Play ' + title(path[0]) + ' into'
+      : code(i) +
+          ' · ' +
+          title(i) +
+          ' · ' +
+          phrases[i][1] +
+          (entries.includes(i) ? ' · Entry' : '') +
+          (returns.includes(i) ? ' · Return' : '') +
+          (exits.includes(i) ? ' · Exit' : ''),
   );
   $('edges').replaceChildren();
   for (const j of opts) {
     const b = button('edges', '→ ' + title(j), () => {
-      first = i;
+      first = detailed ? i : path[0];
       dest = j;
-      flow = 'route';
+      flow = detailed ? 'route' : 'pair';
       start();
     });
-    b.title = 'Play ' + title(i) + ' into ' + title(j);
-    active(b, flow === 'route' && i === first && dest === j);
+    b.title = 'Play ' + title(detailed ? i : path[0]) + ' into ' + title(j);
+    active(b, (detailed ? flow === 'route' && i === first : flow === 'pair' && path[0] === first) && dest === j);
   }
 }
 function draw() {
@@ -430,10 +513,23 @@ function draw() {
   show('refs', !blind);
   show('ab', blind);
   write('blind', blind ? 'References' : 'Blind A/B');
-  write('phase', rushing ? 'Rush Hour' : live() ? name : score() ? 'Score study' : blind ? 'Blind A/B' : 'Reference');
+  write(
+    'phase',
+    rushing ? 'Rush Hour' : live() ? name : score() ? 'Score study' : blind ? 'Blind A/B' : 'Reference',
+  );
   write(
     'badge',
-    rushing ? '24 s loop' : live() ? 'Adaptive' : score() ? 'Solo flute' : blind ? 'Matched RMS' : references[ref][1],
+    rushing
+      ? '24 s loop'
+      : live()
+        ? continuous()
+          ? 'Continuous'
+          : 'Adaptive'
+        : score()
+          ? 'Solo flute'
+          : blind
+            ? 'Matched RMS'
+            : references[ref][1],
   );
   write(
     'title',
@@ -457,7 +553,16 @@ function draw() {
           ? description
           : score()
             ? {
+                walk:
+                  'Walk ' +
+                  (walk + 1) +
+                  ' · ' +
+                  walks[walk].length +
+                  ' connected cues, played once without a long pause.',
                 all: 'All 26 cues, looping in score order.',
+                single: title(first) + ' · Hear this cue on its own.',
+                passage: title(first) + ' · ' + seconds(passageOf[first]) + ' · Play the whole passage once.',
+                pair: title(first) + ' → ' + title(dest) + ' · Two whole passages in one performance.',
                 once: 'Play from this cue to the end of the score.',
                 repeat: 'Repeat this breath with a fresh performance.',
                 route: title(first) + ' → ' + title(dest) + ' · Play both sides of the junction.',
@@ -468,7 +573,9 @@ function draw() {
                 ? 'Original produced recording · Local listening copy.'
                 : ref === 4
                   ? 'Previous soundboard render · Before the solo rewrite.'
-                  : 'Current solo performance · Same flute as the game.',
+                  : ref === 9
+                    ? 'Previous solo flute · Before the new phrasing and transitions.'
+                    : 'Current solo performance · Same flute as the game.',
   );
   $('hero').style.setProperty('--art', art(rushing ? 'coach' : live() ? pic : score() ? 'forest' : 'lane'));
   write('play', playing && !paused ? 'Ⅱ Pause' : paused ? '▶ Resume' : '▶ Play');
@@ -476,11 +583,12 @@ function draw() {
   write('jump', rushing ? '← Flute' : '⚡ Rush now');
   show('jump', !listening());
   show('skip', live() && current?.i === -1);
-  $('progress').disabled = rushing || live() || (listening() && blind);
+  $('progress').disabled = rushing || live() || !!audition() || (listening() && blind);
   show('rail', $('progress').disabled);
   $('progress').title = score() ? 'Choose a breath to play from' : 'Playback position';
   if (live()) choices();
   if (score()) scorePanel();
+  mapPhrase();
   position();
 }
 function shuffle() {
@@ -502,7 +610,19 @@ function setup() {
   $('rail').append(document.createElement('div'));
   $('play').onclick = toggle;
   $('replay').onclick = () => (soloDash ? solo() : start(true));
-  $('dash').onclick = () => (soloDash ? go(first) : solo());
+  $('dash').onclick = () => (soloDash ? start() : solo());
+  $('continuous').checked = continuousStart;
+  $('continuous').onchange = () => {
+    if (playing) {
+      const value = +continuous();
+      recorded.push([+(clock() - base).toFixed(3), 11, value]);
+      event(11, value);
+    } else {
+      continuousStart = continuous();
+      clearHistory();
+      draw();
+    }
+  };
   $('stop').onclick = stop;
   $('jump').onclick = rush;
   $('skip').onclick = () => manual(9);
@@ -528,10 +648,11 @@ function setup() {
   $('copy').onclick = async () => {
     const url = new URL(location.href);
     url.search = new URLSearchParams({
-      mix: 30,
+      mix: 33,
       scene,
       seed: seed(),
       events: JSON.stringify(recorded),
+      continuous: +continuousStart,
       score: volume[0],
       effects: volume[1],
     });
@@ -560,13 +681,32 @@ function setup() {
     b.onclick = () => {
       if (b.dataset.mode !== mode) selectMode(b.dataset.mode);
     };
-  for (const b of all('[data-flow]')) b.onclick = () => go(selected, b.dataset.flow);
+  for (const b of all('[data-flow]'))
+    b.onclick = () => go(b.dataset.flow === 'all' ? 0 : selected, b.dataset.flow);
+  $('showCues').onclick = $('showPassages').onclick = (e) => {
+    detailed = e.currentTarget.id === 'showCues';
+    scorePanel();
+  };
+  const longest = Math.max(...passages.map(duration));
+  for (const path of passages) {
+    const b = button('passages', title(path[0]), () => go(path[0], 'passage'));
+    b.style.setProperty('--length', (duration(path) * 100) / longest + '%');
+    b.title = path.map(title).join(' → ') + ' · ' + seconds(path);
+    b.innerHTML += '<span>' + seconds(path) + '</span>';
+  }
+  walks.forEach((path, i) => {
+    const b = button('walks', 'Walk ' + (i + 1) + ' · ' + stamp(duration(path)), () => {
+      walk = i;
+      go(path[0], 'walk');
+    });
+    b.title = path.map(title).join(' → ');
+  });
   for (const [i, p] of phrases.entries()) {
     const b = button('cues', code(i), () => go(i));
     const stampLabel = stamp(times[i]);
-    b.title = 'Cue ' + code(i) + ' · ' + p[0] + ' · ' + stampLabel;
+    b.title = 'Cue ' + code(i) + ' · ' + p[0] + ' · ' + seconds([i]) + ' at ' + stampLabel;
     b.setAttribute('aria-label', b.title);
-    b.innerHTML += '<span>' + stampLabel + '</span>';
+    b.innerHTML += '<span>' + seconds([i]) + '</span>';
   }
   scenes.forEach(([name, desc, pic], i) => {
     const b = button('scenes', name, () => newScene(i));
@@ -688,25 +828,42 @@ function setup() {
             x[0] >= 0 &&
             Number.isInteger(x[1]) &&
             x[1] >= 0 &&
-            x[1] <= 10 &&
+            x[1] <= 11 &&
             (!x[2] || (Number.isInteger(x[2]) && x[2] >= 0 && x[2] < 26)),
         );
   } catch {}
   if (param.has('cue') && phrases[+param.get('cue') - 1]) {
     mode = 'score';
+    detailed = true;
     first = selected = +param.get('cue') - 1;
     dest = routes[first][0];
-    if (['route', 'once', 'repeat'].includes(param.get('flow'))) flow = param.get('flow');
+    if (['route', 'once', 'repeat', 'single'].includes(param.get('flow'))) flow = param.get('flow');
     const to = +param.get('to') - 1;
     if (routes[first].includes(to)) dest = to;
+  }
+  if (passages[+param.get('passage') - 1]) {
+    mode = 'score';
+    detailed = false;
+    flow = 'passage';
+    first = selected = passages[+param.get('passage') - 1][0];
+    dest = routes[first][0];
+  }
+  if (walks[+param.get('walk') - 1]) {
+    walk = +param.get('walk') - 1;
+    mode = 'score';
+    flow = 'walk';
+    first = selected = walks[walk][0];
+    dest = walks[walk][1];
   }
   draw();
   setInterval(tick, 20);
 }
 try {
-  const response = await fetch('../art/music?v=30');
+  const response = await fetch('../art/music?v=33');
   const bytes = await response.arrayBuffer();
-  const data = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).blob();
+  const data = await new Response(
+    new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')),
+  ).blob();
   const url = URL.createObjectURL(new Blob([data], { type: 'text/javascript' }));
   create = (await import(url)).create;
   URL.revokeObjectURL(url);

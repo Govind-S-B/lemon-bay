@@ -1,5 +1,5 @@
 """Optional local listening copies. Only reads the game's own produced recordings.
-Usage: python3 soundboard/review/clips.py [previous-mix.wav]
+Usage: python3 soundboard/review/clips.py [mix27.wav] [mix31.wav]
 """
 from pathlib import Path
 import sys,subprocess
@@ -16,3 +16,4 @@ clip('morning', root/'Bay Sessions/01 Morning by the Bay.wav',0,18)
 clip('ferry', root/'Bay Sessions/02 The Little Ferry.wav',14,46)
 clip('footpaths', root/'Footpaths/Through the Grass.wav',0,80)
 if len(sys.argv)>1:clip('previous', Path(sys.argv[1]),0,180)
+if len(sys.argv)>2:clip('mix31', Path(sys.argv[2]),0,180)
