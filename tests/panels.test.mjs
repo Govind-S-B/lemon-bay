@@ -29,6 +29,7 @@ test('the HUD opens settings without separate wiki or sound controls', () => {
   match(panel, /data-id="settings" data-do="tab" aria-pressed="true"/);
   match(panel, /Enable music/);
   match(panel, /href="\.\/wiki\/" target="_blank" rel="noopener"/);
+  match(panel, /href="https:\/\/github\.com\/Govind-S-B\/lemon-bay" target="_blank" rel="noopener">.*Open GitHub/);
   doesNotMatch(hud, /data-do="pan"/);
   for (const excluded of [
     /rate-change/,

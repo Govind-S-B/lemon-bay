@@ -263,6 +263,7 @@ function settings() {
   return `<div class="preferences">
     <label>${icon('music')}Enable music</label>
     <a href="./wiki/" target="_blank" rel="noopener">${icon('book')}Open wiki<span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a>
+    <a href="https://github.com/Govind-S-B/lemon-bay" target="_blank" rel="noopener">${icon('code')}Open GitHub<span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a>
   </div>`;
 }
 
