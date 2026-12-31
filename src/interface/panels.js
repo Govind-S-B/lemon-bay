@@ -287,7 +287,7 @@ export function panelMarkup(state, page, back, count = 1, removing = false, rule
     : business ? management(state, page, count) : menus[page](state, rules);
   return `<div class="board ${removing ? 'warning' : business ? 'managing' : 'menu ' + page + '-menu'}">
     <header>
-      ${header}${!site ? balance : ''}
+      ${header}${!business ? balance : ''}
       <button data-do="close" type="button" class="tool exit" aria-label="Close">${icon('x')}</button>
     </header>
     ${business && !removing ? div('tray', siteTools(page) + balance) : ''}

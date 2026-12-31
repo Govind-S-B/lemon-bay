@@ -381,11 +381,9 @@ export function villageUI(company, sheet, actions) {
     oldBalance = coins;
     if (!page || removing) return;
     const { holdings, prices } = fields;
-    if (!holdings) {
-      const budget = field('.money');
-      write(budget, compactCash(coins));
-      label(budget, balance);
-    }
+    const budget = field('.money');
+    write(budget, compactCash(coins));
+    label(budget, balance);
     for (const [el, price] of prices) {
       if (price <= previous && price <= coins) continue;
       const short = price - coins;

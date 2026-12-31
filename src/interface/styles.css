@@ -263,7 +263,7 @@ b,strong{font-weight:800}
     inset 0 0 0 3px #c27f42,inset 0 -8px #9e5727,inset 0 0 0 6px #ffe5b2;
   overflow:hidden;
 }
-.shop-menu{--width:clamp(813px,104dvh,1000px)}
+.menu{--width:clamp(813px,104dvh,1000px);height:min(92dvh,850px)}
 .managing{--width:614px}
 .warning{--width:420px}
 .board.enter{animation:appear .191s cubic-bezier(.21,.71,.21,1.14) both}
@@ -317,6 +317,7 @@ b,strong{font-weight:800}
 }
 /* Keep moving cards and the scrollbar inside the raised wooden rim. */
 .menu .pages{
+  flex:1;min-height:0;scrollbar-gutter:stable;
   margin:0 6px 10px;padding:14px calc(var(--gutter) - 6px) 11px;
   scroll-padding-block:12px;
   mask-image:linear-gradient(transparent,#000 6px,#000 calc(100% - 6px),transparent);
@@ -958,7 +959,6 @@ b,strong{font-weight:800}
   .menu .tabs button{padding-inline:6px;font-size:14px}
 }
 @media(max-width:425px){
-  .settings-menu header>.budget{display:none}
   .menu .tabs{flex:1}
   .menu .tabs button{flex:1;padding-inline:3px}
 }
