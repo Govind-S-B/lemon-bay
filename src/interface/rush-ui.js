@@ -1,7 +1,7 @@
 import { sound } from '../runtime/sound.js';
 import { icon } from './art.js';
 import { tillFull } from '../mechanics/economy.js';
-import { offer, visitAge, PARK, OPEN, LAST_CALL, RUSH_TIME, RUSH_FACTOR } from '../mechanics/rush.js';
+import { offer, visitAge, OPEN, LAST_CALL, RUSH_TIME, RUSH_FACTOR } from '../mechanics/rush.js';
 
 // Reuse the cream collection pointer, but give the clock a red enamel
 // case and a raised alarm mark to distinguish it from a speed combo.
@@ -82,27 +82,25 @@ export function rushPins(hud, panel, state) {
   function sync(project, blocked, following, view, zoom, dirty, coinScale) {
     const { rush, sites } = state;
     const age = visitAge(state);
-    if (lastAge < PARK && age >= PARK && age < PARK + 1200 && !document.hidden) sound(4);
+    if (lastAge < OPEN && age >= OPEN && age < OPEN + 1200 && offer(state) && !document.hidden) sound(4);
     lastAge = age;
     if (!phase && !markers.size && (!rush || (!dirty && age >= LAST_CALL))) return false;
     const live = offer(state), shopId = rush?.shop, shop = sites[shopId];
-    const arriving = age < OPEN;
-    const heading = arriving ? 'Visitors arriving' : live && 'Rush Hour';
+    const heading = live && 'Rush Hour';
     let change = phase !== heading || id !== shopId || name !== shop?.name || lastSites !== sites;
     if (change) {
       phase = heading;
       id = shopId;
       name = shop?.name;
       lastSites = sites;
-      note.textContent = live ? phase + ' at ' + name + '. Tap the clock to play.'
-        : arriving ? phase + '. Follow the coach.' : '';
+      note.textContent = live ? phase + ' at ' + name + '. Tap the clock to play.' : '';
       if (phase) {
         if (!guide.firstChild) guide.innerHTML = `${alarm}<span><b></b><small></small></span>${icon('focus')}`;
         guide.querySelector('b').textContent = phase;
-        guide.querySelector('small').textContent = arriving ? 'Follow the coach' : name;
+        guide.querySelector('small').textContent = name;
         guide.dataset.do = 'rush-locate';
-        guide.dataset.id = arriving ? 'coach' : id;
-        guide.setAttribute('aria-label', arriving ? note.textContent : 'Find ' + name + ' · Rush Hour');
+        guide.dataset.id = id;
+        guide.setAttribute('aria-label', 'Find ' + name + ' · Rush Hour');
         load().catch(() => {});
       }
     }
@@ -187,7 +185,7 @@ export function rushPins(hud, panel, state) {
       show(el, position);
       if (position) pinAt(el, position.x, position.y, size);
     }
-    show(guide, display !== 'hidden' && (arriving || (live && pin.hidden)));
+    show(guide, display !== 'hidden' && live && pin.hidden);
     return change;
   }
   return { sync, load, shift: key => markers.size ? markers.get(key)?.shift ?? 0 : 0 };

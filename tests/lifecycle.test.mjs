@@ -129,7 +129,7 @@ function winRush(state, id, score) {
   ok(act(state, 'rush-win', id, score));
 }
 
-function rushScreen(winDelay) {
+function rushScreen(winDelay, following = false) {
   const { state, id } = stand();
   if (winDelay != null) {
     advance(state, state.rush.first + OPEN + winDelay);
@@ -139,7 +139,7 @@ function rushScreen(winDelay) {
   const [pin, guide, note] = ['#rush-pin', '#rush-guide', '#rush-note'].map(hud.querySelector);
   const notes = watch(note, 'textContent');
   const roof = rushPins(hud, panel, state);
-  const draw = (frame = 0) => roof.sync(() => [400, 350], false, false, frame, 10, true, 0.8);
+  const draw = (frame = 0) => roof.sync(() => [400, 350], false, following, frame, 10, true, 0.8);
   function at(time, frame = time) {
     advance(state, time);
     return draw(frame);
@@ -720,16 +720,21 @@ test('a sleeping dry view resumes quickly on a flick, hidden tab recovery and a 
   fire('blur');
 });
 
-test('the coach guide announces arrivals even during a boost and stays quiet on departure', () => {
-  const { state, id, guide, at } = rushScreen();
+test('only announce playable Rush Hour, including during a previous boost', () => {
+  const { state, id, guide, notes, at } = rushScreen(undefined, true);
   guide.hidden = true;
   for (let i = 0; i < 2; i++) {
     at(state.rush.next);
-    visible(guide);
-    equal(guide.dataset.id, 'coach');
-    textIs(guide.querySelector('b'), 'Visitors arriving');
-    textIs(guide.querySelector('small'), 'Follow the coach');
+    hidden(guide);
+    at(state.rush.at + OPEN - 1);
+    hidden(guide);
+    equal(notes.filter(Boolean).length, i);
     at(state.rush.at + OPEN);
+    visible(guide);
+    equal(guide.dataset.id, id);
+    textIs(guide.querySelector('b'), 'Rush Hour');
+    textIs(guide.querySelector('small'), state.sites[id].name);
+    equal(notes.filter(Boolean).length, i + 1);
     if (!i) winRush(state, id, 3000);
     at(state.rush.at + DEPART);
     hidden(guide);
