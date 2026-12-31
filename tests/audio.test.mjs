@@ -25,6 +25,7 @@ function audioDevice() {
     currentTime: 1,
     voices: [],
     curves: [],
+    targets: [],
     buses: [],
     createBuffer(channels, n, sampleRate) {
       assert.equal(channels, 1);
@@ -55,7 +56,8 @@ function audioDevice() {
           cancelScheduledValues() {
             return this;
           },
-          setTargetAtTime() {
+          setTargetAtTime(...args) {
+            device.targets.push([this, ...args]);
             return this;
           },
         },
@@ -108,7 +110,9 @@ function openVillage(t) {
   }
   const button = {};
   const cue = attach(button);
+  assert.equal(ctx.voices.length, 1);
   listeners.pointerup();
+  assert.equal(ctx.voices.length, 1);
   return { ctx, listeners, button, cue };
 }
 
@@ -119,16 +123,15 @@ test('packed audio is current and below the strict byte cap', () => {
 });
 test('a normal village opening follows Focus in the packed game', (t) => {
   const { ctx, button } = openVillage(t);
-  advance(t, ctx, 25);
-  // Far hedge → Lingering → Once more. The third cue depends on the Focus preference.
-  assert.deepEqual(ctx.voices.map((v) => v.buffer.length), [98400, 87600, 94800]);
-  assert.ok(ctx.voices[0].at >= 9 && ctx.voices[0].at <= 19);
+  advance(t, ctx, 42);
+  assert.deepEqual(ctx.voices.slice(0, 6).map(v => v.buffer.length), ticks.slice(0, 6).map(n => 600*n + 4800));
+  assert.ok(ctx.voices[0].at >= 1 && ctx.voices[0].at < 1.05);
   assert.deepEqual(ctx.buses.map((b) => b.gain.value), [0.05, 0.35]);
   button.checked = false;
   button.onchange();
 });
-test('Focus only favours the eight approved turns, including both returns to Meadow', () => {
-  assert.deepEqual(preferred, { 3: 15, 5: 6, 7: 17, 14: 23, 15: 16, 16: 0, 21: 0, 23: 24 });
+test('Focus only favours the eight written Avalon turns', () => {
+  assert.deepEqual(preferred, { 5: 6, 7: 8, 9: 10, 11: 12, 13: 14, 15: 16, 19: 20, 23: 24 });
   for (const [from, to] of Object.entries(preferred)) assert.ok(routes[from].includes(to));
 });
 test('the packed game reproduces the source audio through a paid Rush Hour round', (t) => {
@@ -137,7 +140,7 @@ test('the packed game reproduces the source audio through a paid Rush Hour round
   let seed = Date.now() | 0;
   const random = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296;
   const engine = create(reference, random);
-  engine.play(-1, 8 + random() * 10);
+  engine.play();
   const actions = [[0], [1], [2], [4], [3], [7], [5], [6], [8, true]];
   for (const args of actions) {
     engine.cue(...args);
@@ -146,7 +149,7 @@ test('the packed game reproduces the source audio through a paid Rush Hour round
   engine.stop();
   button.checked = false;
   button.onchange();
-  assert.equal(ctx.voices.length, actions.length);
+  assert.equal(ctx.voices.length, actions.length + 2);
   assert.deepEqual(ctx.voices.map((v) => pcm(v.buffer)), reference.voices.map((v) => pcm(v.buffer)));
 });
 test('the seven approved effects match their original PCM exactly', () => {
@@ -201,12 +204,31 @@ test('Citrus Dash unchanged, one paid win, no payout for closing or practice', (
       ctx.currentTime += 20;
       m.cue(8, won);
       m.cue(8, true);
-      assert.equal(ctx.voices.length, won ? 2 : 1);
+      assert.equal(ctx.voices.length, won ? 3 : 2);
       if (won) assert.equal(pcm(ctx.voices[1].buffer), original.effects[0]);
-      assert.ok(ctx.voices[0].until <= ctx.currentTime + 0.65);
+      const [, start, fade] = ctx.curves.at(-1);
+      assert.equal(fade, 2.1);
+      assert.equal(start, ctx.voices.at(-1).at);
+      assert.equal(ctx.voices[0].until, ctx.currentTime + 1.8);
+      assert.deepEqual(ctx.targets.at(-1).slice(1), [0, ctx.currentTime, 0.31]);
     } finally {
       m.stop();
     }
+  }
+});
+test('a rapid rematch or mute fades the previous Rush tail too', () => {
+  for (const rematch of [true, false]) {
+    const ctx = audioDevice(), m = create(ctx, seeded(45));
+    m.cue(7);
+    ctx.currentTime += 5;
+    m.cue(8);
+    const tail = ctx.targets.at(-1)[0];
+    ctx.currentTime += 0.1;
+    if (rematch) m.cue(7);
+    else m.stop();
+    assert.ok(ctx.targets.some(([bus, value, time, rate]) =>
+      bus === tail && value === 0 && time === ctx.currentTime && rate === 0.035));
+    m.stop();
   }
 });
 test('a Legendary reveal gets a single sound and suppresses the following burst', () => {
@@ -221,11 +243,11 @@ test('a Legendary reveal gets a single sound and suppresses the following burst'
   m.cue(0);
   assert.equal(ctx.voices.length, 2);
 });
-test('three minutes of flute with written breaths and legato junctions, including the loop', () => {
+test('Avalon Union City with written breaths and legato junctions, including the loop', () => {
   assert.equal(lines.length, 26);
   assert.equal(
     ticks.reduce((a, b) => a + b),
-    3600,
+    3024,
   );
   const ctx = audioDevice();
   for (const [i, line] of lines.entries()) {
@@ -286,11 +308,11 @@ test('a sustained junction carries oscillator and breath state, then changes fin
   }
   assert.ok(slurs >= 10);
 });
-test('13 variable-length passages only branch and end at their written boundaries', () => {
+test('11 variable-length passages only branch and end at their written boundaries', () => {
   const starts = routes.flatMap((_, i) => (!i || routes[i - 1].length > 1 ? [i] : []));
-  assert.equal(starts.length, 13);
-  assert.equal(Math.min(...ticks) / 20, 3.8);
-  assert.equal(Math.max(...ticks) / 20, 10.55);
+  assert.equal(starts.length, 11);
+  assert.equal(Math.min(...ticks) / 20, 4.0);
+  assert.equal(Math.max(...ticks) / 20, 8.0);
   const durations = starts.map((first, n) => {
     const end = starts[n + 1] ?? routes.length;
     for (let i = first; i < end - 1; i++) {
@@ -301,30 +323,23 @@ test('13 variable-length passages only branch and end at their written boundarie
     for (const to of routes[end - 1]) assert.ok(starts.includes(to));
     return ticks.slice(first, end).reduce((a, b) => a + b, 0) / 20;
   });
-  assert.equal(Math.min(...durations), 6.6);
-  assert.equal(Math.max(...durations), 26.8);
+  assert.equal(Math.min(...durations), 10.4);
+  assert.equal(Math.max(...durations), 35.3);
   for (const i of entries) assert.ok(starts.includes(i));
 });
-test('quiet intervals keep effects enabled and restart the flute after 45–125 seconds', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const ctx = audioDevice();
-  const m = create(ctx, seeded(1));
-  m.play();
-  advance(t, ctx, 60);
-  assert.equal(ctx.curves.length, 2);
-  const [, release, duration] = ctx.curves[1];
-  const last = ctx.voices.at(-1);
-  const end = last.at + last.buffer.duration - 0.4;
-  assert.ok(Math.abs(release + duration - end) < 1e-6);
-  m.cue(0);
-  assert.equal(ctx.voices.at(-1).buffer.sampleRate, 24000);
-  const next = ctx.voices.length;
-  advance(t, ctx, 125);
-  assert.ok(ctx.voices[next].at - end >= 45 && ctx.voices[next].at - end <= 125);
-  assert.equal(ctx.voices[next].at, ctx.curves[2][1]);
-  m.stop();
+test('ten minutes of uninterrupted village playback with just one entrance fade', (t) => {
+  const { ctx, button } = openVillage(t);
+  advance(t, ctx, 600);
+  assert.ok(ctx.voices.at(-1).at + ctx.voices.at(-1).buffer.duration >= ctx.currentTime);
+  for (let k = 1; k < ctx.voices.length; k++) {
+    const prev = ctx.voices[k - 1];
+    assert.ok(Math.abs(prev.at + prev.buffer.duration - 0.4 - ctx.voices[k].at) < 1e-6);
+  }
+  assert.equal(ctx.curves.length, 1);
+  button.checked = false;
+  button.onchange();
 });
-test('100 village hours visit the whole graph and rest only at written exits', () => {
+test('100 village hours visit the whole graph and change passages only at written exits', () => {
   const random = seeded(529),
     choose = director(random),
     seen = new Set();
@@ -339,11 +354,10 @@ test('100 village hours visit the whole graph and rest only at written exits', (
     const j = choose(i, random() < 0.1);
     if (j < 0) {
       assert.ok(exits.includes(i));
-      assert.ok(duration >= 20 && duration < 135);
+      assert.ok(duration >= 80 && duration < 180);
       songs++;
       seconds += duration;
       duration = 0;
-      time += 45 + random() * 80;
       i = choose(-1);
       assert.ok(entries.includes(i));
     } else {
@@ -353,8 +367,8 @@ test('100 village hours visit the whole graph and rest only at written exits', (
     }
   }
   assert.equal(seen.size, routes.flat().length);
-  assert.ok(seconds / time > 0.35 && seconds / time < 0.55);
-  assert.ok(seconds / songs > 55 && seconds / songs < 80);
+  assert.ok(Math.abs(seconds + duration - time) < 1e-4);
+  assert.ok(seconds / songs > 110 && seconds / songs < 130);
   for (let n = 0; n < 100; n++) assert.ok(returns.includes(choose(-2)));
 });
 test('busy passages prefer a quieter neighbour but cannot break a locked sequence', () => {
@@ -372,11 +386,9 @@ test('two different approaches to the same junction change the answer even with 
     for (const cue of path) next = choose(cue);
     return next;
   }
-  // The same Shadow → Glimpse is preceded by either repose or a reprise.
-  // Focus favours Meadow after a rest. After a reprise, the quiet
-  // Far hedge gets a slightly stronger bonus than Meadow.
-  assert.equal(after(3, 15, 16), 0);
-  assert.equal(after(14, 15, 16), 22);
+  // After a soft passage, Skipping stones wins over the quieter Last crossing.
+  assert.equal(after(15, 20, 21), 6);
+  assert.equal(after(7, 20, 21), 22);
 });
 test('Rush can interrupt every cue and resume from a soft entry without stale timers', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -390,12 +402,10 @@ test('Rush can interrupt every cue and resume from a soft entry without stale ti
     assert.ok(ctx.voices[1].loop);
     m.cue(8);
     advance(t, ctx, 0.5);
-    assert.equal(ctx.voices.length, 2);
-    advance(t, ctx, 0.5);
     assert.equal(ctx.voices.length, 3);
     const resumed = ctx.voices[2];
     assert.ok(returns.some((id) => resumed.buffer.duration === (ticks[id] + 8) / 20));
-    assert.ok(resumed.at >= 22.2 - 1e-6);
+    assert.ok(resumed.at >= 21 - 1e-6 && resumed.at < 21.1);
     m.stop();
     advance(t, ctx, 20);
     assert.equal(ctx.voices.length, 3);
@@ -405,7 +415,7 @@ test('Rush can interrupt every cue and resume from a soft entry without stale ti
 test('a result received while hidden retires Rush Hour without a delayed payout', (t) => {
   const { ctx, listeners, button, cue } = openVillage(t);
   cue(7);
-  const dash = ctx.voices[0];
+  const dash = ctx.voices[1];
   assert.ok(dash.loop);
   document.hidden = true;
   listeners.visibilitychange();
@@ -413,36 +423,36 @@ test('a result received while hidden retires Rush Hour without a delayed payout'
   cue(4);
   cue(8, true);
   assert.ok(dash.until);
-  assert.equal(ctx.voices.length, 1);
+  assert.equal(ctx.voices.length, 3);
   document.hidden = false;
   listeners.visibilitychange();
   assert.equal(ctx.state, 'running');
   ctx.currentTime += 1;
   t.mock.timers.tick(1000);
-  assert.equal(ctx.voices.length, 2);
-  assert.equal(ctx.voices[1].loop, false);
-  assert.ok(returns.some((i) => (ticks[i] + 8) / 20 === ctx.voices[1].buffer.duration));
+  assert.equal(ctx.voices.length, 3);
+  assert.equal(ctx.voices[2].loop, false);
+  assert.ok(returns.some((i) => (ticks[i] + 8) / 20 === ctx.voices[2].buffer.duration));
   button.checked = false;
   button.onchange();
   assert.equal(ctx.state, 'running');
 });
 
-test('three Focus walks cover every cue with overlapping tails and one fade at each end', (t) => {
+test('three Focus walks cover every cue with overlapping tails and no fade between passages', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   // Natural routes from three fixed seeds. No forced choices in the player.
   const paths = [
-    [221, [4, 5, 6, 7, 8, 9, 10, 11]],
-    [363, [22, 23, 24, 25, 15, 16, 0, 1, 12, 13, 14]],
-    [879, [20, 21, 2, 3, 15, 16, 17, 18, 19]],
+    [72563, [0,1,2,3,4,5,6,7,20,21,22,23,24,25,10,11,18,19,12,13]],
+    [59228, [0,1,2,3,4,5,6,7,20,21,14,15,10,11,12,13,24,25,18,19,22,23,8,9,16,17]],
+    [39872, [0,1,2,3,4,5,6,7,8,9,12,13,14,15,20,21,22,23,24,25]],
   ];
   assert.equal(new Set(paths.flatMap(([, path]) => path)).size, phrases.length);
   for (const [seed, path] of paths) {
     const ctx = audioDevice();
     const m = create(ctx, seeded(seed));
     m.play();
-    advance(t, ctx, 90);
+    advance(t, ctx, Math.ceil(path.reduce((sum, i) => sum + ticks[i], 0) / 20));
     m.stop();
-    assert.deepEqual(ctx.voices.map((v) => v.buffer.length), path.map((i) => 600 * ticks[i] + 4800));
+    assert.deepEqual(ctx.voices.slice(0, path.length).map((v) => v.buffer.length), path.map((i) => 600 * ticks[i] + 4800));
     assert.ok(entries.includes(path[0]) && exits.includes(path.at(-1)));
     for (let k = 1; k < path.length; k++) {
       const prev = ctx.voices[k - 1];
@@ -450,16 +460,14 @@ test('three Focus walks cover every cue with overlapping tails and one fade at e
       assert.ok(Math.abs(prev.at + prev.buffer.duration - ctx.voices[k].at - 0.4) < 1e-6);
       assert.ok(prev.buffer.getChannelData(0).subarray(-4800).some((x) => Math.abs(x) > 0.00001));
     }
-    assert.equal(ctx.curves.length, 2);
-    const [[up, a, attack], [down, b, release]] = ctx.curves;
-    const last = ctx.voices.at(-1);
+    assert.equal(ctx.curves.length, 1);
+    const [[up, a, attack]] = ctx.curves;
     assert.equal(up[0], 0);
     assert.equal(up.at(-1), 1);
-    assert.deepEqual(up, down.reverse());
     assert.equal(a, ctx.voices[0].at);
-    assert.equal(attack, 3.5);
-    assert.equal(release, 3.5);
-    assert.ok(Math.abs(b + release - (last.at + last.buffer.duration - 0.4)) < 1e-6);
+    assert.equal(attack, 2.4);
+    const last = ctx.voices[path.length - 1];
+    assert.ok(Math.abs(last.at + last.buffer.duration - 0.4 - ctx.voices[path.length].at) < 1e-6);
   }
 });
 
@@ -474,7 +482,7 @@ test('music preference silences both scores while keeping gameplay sounds and pa
   cue(6);
   cue(8, true);
   advance(t, ctx, 30);
-  assert.deepEqual(ctx.voices.map(v => v.buffer.length), [4900, 4900, 36000]);
+  assert.deepEqual(ctx.voices.map(v => v.buffer.length), [ticks[0] * 600 + 4800, 4900, 4900, 36000]);
   button.checked = true;
   button.onchange();
   assert.equal(localStorage.bayQuiet, 0);

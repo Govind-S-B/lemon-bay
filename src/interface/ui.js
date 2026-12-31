@@ -31,16 +31,20 @@ function label(el, text, key = 'aria-label') {
   return true;
 }
 
-export function villageUI(company, sheet, actions) {
-  const { state } = company;
-  const select = root => selector => root.querySelector(selector);
-  const [hud, panel, toast] = ['#hud', '#panel', '#notice'].map(select(document));
-  hud.innerHTML = interfaceMarkup();
+export function musicControl() {
   const music = create('input');
   music.type = 'checkbox';
   music.setAttribute('role', 'switch');
   music.disabled = true;
   enableSound(music);
+  return music;
+}
+
+export function villageUI(company, sheet, actions, music = musicControl()) {
+  const { state } = company;
+  const select = root => selector => root.querySelector(selector);
+  const [hud, panel, toast] = ['#hud', '#panel', '#notice'].map(select(document));
+  hud.innerHTML = interfaceMarkup();
   const rush = rushPins(hud, panel, state);
   let round, opening;
   // Dialog focus and Escape restore focus automatically. Only mark Tab navigation.

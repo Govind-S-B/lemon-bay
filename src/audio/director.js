@@ -1,19 +1,19 @@
 import { entries, exits, returns } from './score.js';
 import { routes, quiet, preferred } from './music.js';
 
-// -1 opens a new passage after quiet. -2 is the softer return after Rush Hour.
+// -1 opens a new passage at a written cadence. -2 is the softer return after Rush Hour.
 // Written successors always win. The history only decides between alternatives.
 export function director(random) {
   const recent = [],
     lastTurn = [];
-  let remaining = 7;
+  let remaining = 18;
   return (from, busy) => {
     if (from >= 0) {
       recent.unshift(from);
       recent.length = 32;
       if (--remaining <= 0 && exits.includes(from)) return -1;
-    } else remaining = (6 + 6 * random()) | 0;
-    const options = from === -2 ? returns : from < 0 ? entries : routes[from];
+    } else remaining = (16 + 7 * random()) | 0;
+    const options = from === -2 ? returns : from < 0 ? recent.length ? entries : [0] : routes[from];
     let high = -1,
       best;
     for (const i of options) {

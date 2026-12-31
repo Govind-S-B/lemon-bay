@@ -30,21 +30,27 @@ export default function create(ctx, random, music) {
     clock,
     voice,
     library,
+    tail,
     rush,
     last = -2,
     lock = -2,
     busy = -2;
-  function stop() {
+  function stop(returning = false) {
     clearTimeout(clock);
+    const t = time();
+    // A quick rematch or mute must also retire the outgoing arcade mix.
+    tail?.setTargetAtTime(0, t, 0.035);
+    tail = null;
     if (group) {
-      const t = time();
-      group.gain.cancelScheduledValues(t).setTargetAtTime(0, t, 0.12);
-      voice?.stop(t + 0.65);
+      if (returning) tail = group.gain;
+      group.gain.cancelScheduledValues(t).setTargetAtTime(0, t, returning ? 0.31 : 0.12);
+      voice?.stop(t + (returning ? 1.8 : 0.65));
       group = voice = null;
     }
   }
-  function play(index = -1, delay = 0) {
-    stop();
+  function play(index = -1) {
+    // Let the arcade tail fall under the returning flute without a silent gap.
+    stop(index === -2);
     rush = index === -3;
     if (music && !music.checked) return;
     group = gain(bed, rush ? 0 : 1);
@@ -56,34 +62,28 @@ export default function create(ctx, random, music) {
       voice = source(library, group, t, true);
       return;
     }
-    // A single entrance and release span the whole walk.
-    const fade = [0, 0.02, 0.1, 0.25, 0.5, 0.75, 0.9, 0.98, 1];
-    let player, walk;
+    // Fade once at startup. Subsequent passages share the same bus and clock.
+    const walk = gain(group);
+    let player;
     function schedule(previous, t) {
       const now = time();
-      const ahead = previous >= 0 ? 3.65 : 0.38;
-      if (now + ahead + 0.07 < t) {
-        clock = setTimeout(() => schedule(previous, t), 1000 * (t - now - ahead));
+      if (now + 3.72 < t) {
+        clock = setTimeout(() => schedule(previous, t), 1000 * (t - now - 3.65));
         return;
       }
       let i = previous == null ? index : decide(previous, busy > now);
-      if (i === -1 && previous >= 0) {
-        walk.gain.setValueCurveAtTime(fade.slice().reverse(), t - 3.5, 3.5);
-        schedule(-1, t + 45 + random() * 80);
-        return;
-      }
-      if (i < 0) i = decide(i);
-      if (!(previous >= 0)) {
-        walk = gain(group);
+      if (i < 0) {
         player = [];
-      }
+        i = decide(i, busy > now);
+      } else player ??= [];
       const data = flute(ctx, lines[i], quiet.includes(i) ? 0.78 : 1, random, player);
       const start = Math.max(time() + 0.015, t);
-      if (!(previous >= 0)) walk.gain.setValueCurveAtTime(fade, start, 3.5);
+      if (previous == null)
+        walk.gain.setValueCurveAtTime([0, 0.04, 0.15, 0.34, 0.57, 0.76, 0.9, 0.98, 1], start, index === -2 ? 2.1 : 2.4);
       voice = source(data, walk, start);
       schedule(i, start + data.duration - 0.4);
     }
-    schedule(undefined, time() + delay);
+    schedule(undefined, time());
   }
 
   // 7 = start arcade, 8 = end (positive flag for a real payout).
@@ -92,10 +92,12 @@ export default function create(ctx, random, music) {
     if (id === 7) return play(-3);
     if (id === 8) {
       if (!rush) return;
-      play(-2, 1.2);
-      if (!won) return;
-      id = 0;
-      lock = last = -2;
+      if (won) {
+        lock = -2;
+        last = t;
+        source(effect(ctx, 0, random), fx, t);
+      }
+      return play(-2);
     }
     if (t < lock || (rush && id < 5)) return;
     // One ordinary cascade covers a burst of till taps.

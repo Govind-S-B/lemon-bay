@@ -28,8 +28,8 @@ export function flute(ctx, line, level, random, player = []) {
       target = 0.23038 * 2 ** ((pitch - 9) / 12),
       touch = random(),
       attack = previous ? 260 + touch * 440 : 630 + 1350 * touch,
-      peak = level * (0.04 + 0.0024 * pitch) * (pitch > 11 ? 0.78 : 1) * (next ? 1 : 0.86),
-      lift = previous ? (Math.abs(pitch - previous) > 3 ? 0.15 : 0.5) : 0;
+      peak = level * (0.04 + 0.002 * pitch) * (pitch > 9 ? 1 - 0.045 * (pitch - 9) : 1) * (next ? 1 : 0.86),
+      lift = previous ? (Math.abs(pitch - previous) > 3 ? 0.52 : 0.84) : 0;
     shift = rubato;
     for (let k = 0; k < length + (last ? 120 : 0); k++, position++, time++) {
       // Control curves run at 500 Hz. Smooth pressure and bore speed at audio rate.
@@ -43,13 +43,13 @@ export function flute(ctx, line, level, random, player = []) {
       const power = pitch
         ? peak *
           arch *
-          min(1, k / attack + lift, next ? (length - k) / 360 + 0.4 : (1 - k / length) * 2.2) *
+          min(1, k / attack + lift, next ? (length - k) / 480 + 0.73 : (1 - k / length) * 2.2) *
           (1 - 0.09 * fall + 0.08 * wave)
         : 0;
       pressure += 0.007 * (power - pressure);
       air += 0.42 * (random() - 0.5 - air);
       drift += 0.008 * (air - drift);
-      if (pitch) speed += (target - speed) * (previous ? 0.012 : 0.12);
+      if (pitch) speed += (target - speed) * (previous ? 0.0045 : 0.12);
       phase += speed * (1 + bend + 0.06 * drift) + 0.009 * air;
       // A little turbulence modulates pitch and each partial differently.
       // The upper partials thin as the player moves into the higher register.

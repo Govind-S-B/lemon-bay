@@ -27,7 +27,7 @@ import {
   snap,
   LIMIT,
 } from '../mechanics/economy.js';
-import { villageUI } from '../interface/ui.js';
+import { villageUI, musicControl } from '../interface/ui.js';
 import { COMBO_RANGE } from '../mechanics/combos.js';
 import { placementLayer } from '../interface/placement.js';
 
@@ -35,6 +35,7 @@ const OUTER_SIZE = 160;
 const NEAR_SIZE = 1.28;
 const [root, hud, arrival] = ['#scene-root', '#hud', '#arrival'].map(s => document.querySelector(s));
 
+const music = musicControl();
 const loading = Promise.all([company(), arrivalPaint]);
 const management = () => import('../devtools/management.js');
 function refreshVillage() {
@@ -535,7 +536,7 @@ const ui = villageUI(business, sheet, {
   map: () => visit('map'),
   in: () => changeZoom(1 / 1.21),
   out: () => changeZoom(1.21),
-});
+}, music);
 cursor();
 
 function covers({ plot, kind }, { x, z }) {

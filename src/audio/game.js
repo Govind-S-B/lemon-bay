@@ -21,7 +21,7 @@ export function attach(music) {
       let seed = Date.now() | 0;
       const rand = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296;
       engine = create(ctx, rand, music);
-      engine.play(-1, 8 + rand() * 10);
+      engine.play();
     }
     if (ctx?.state !== 'running') visible();
   }
@@ -36,6 +36,8 @@ export function attach(music) {
   addEventListener('pointerup', unlock, true);
   addEventListener('keydown', unlock);
   addEventListener('visibilitychange', visible);
+  // Start during loading when permitted. A suspended context waits for a gesture.
+  if (!document.hidden && music.checked) unlock();
   return (...args) => {
     // A result can land while the page is suspended. Retire the loop silently.
     if (!document.hidden) engine?.cue(...args);
