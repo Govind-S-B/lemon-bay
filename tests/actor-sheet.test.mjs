@@ -4,7 +4,8 @@ import { actorDetail } from '../src/characters/movement.js';
 import { copyFigure } from '../src/characters/pose.js';
 import { employeeFor } from '../src/interface/art.js';
 import { person, wardrobe } from '../src/characters/person.js';
-import { finishGeometry, packPoints, packRig, workspace } from '../src/rendering/pack.js';
+import { finishGeometry, packPoints, packRig, refine, workspace } from '../src/rendering/pack.js';
+import { shops } from '../src/mechanics/economy.js';
 
 test('aligned uploads preserve signs, byte offsets and all sixteen paint bits', () => {
   for (const Type of [Uint8Array, Int8Array, Int16Array]) {
@@ -143,12 +144,57 @@ test('late actors share exact body triangles, release uploaded arrays and retain
   actorAtWork.retain();
   mesh.onBeforeRender = actorDetail;
   check({ mesh, original }, 30);
-  equal(stream.size, 2);
+  equal(stream.size, 1); // Neither grid is needed on the map.
   check({ mesh, original }, 1.28);
   equal(stream.size, 3);
   for (const top of [9, 1.28, 30]) check({ mesh, original }, top);
   actorAtWork.release();
   equal(stream.size, 0);
+
+  // A hire outside the camera can stay unuploaded for an entire session.
+  // Sealing its costume must preserve all three levels and the shared body.
+  const factory = employeeFor('factory-1');
+  const reference = wardrobe(new T.Scene(), {})('factory', factory).mesh.geometry;
+  paint.compactGrid = true;
+  const distant = wardrobe(scene, paint)('factory', factory);
+  distant.retain();
+  const g = distant.mesh.geometry;
+  const cold = { mesh: distant.mesh, original: reference.index.array };
+  equal(g.index.count, cold.original.length);
+  const full = reference.userData.skyRange.count;
+  ok(full > cold.original.length / 2);
+  equal(g.index.array, undefined);
+  new Uint8Array(workspace(100)).fill(0);
+  deepEqual(g.attributes.normal.array, reference.attributes.normal.array);
+  distant.mesh.onBeforeRender = actorDetail;
+  renderer.seal(distant.mesh);
+  renderer.seal(distant.mesh);
+  equal(stream.size, 0);
+  equal(g.index.array, undefined);
+  ok(g.index.rows.byteLength < cold.original.byteLength / 30);
+  equal(g.attributes.position.itemSize, 4);
+  equal(g.attributes.position.array.byteLength, g.attributes.position.count * 8);
+  check(cold, 30);
+  equal(g.index.rows, null); // Reduced strips are already on the driver.
+  ok(g.index.detail.rows.length);
+  equal(stream.size, 1);
+  for (const top of [9, 1.28, 30]) check(cold, top);
+  equal(g.index.detail.rows, null);
+  distant.release();
+  equal(stream.size, 0);
+});
+
+test('compact uniforms reconstruct the same strips for every job and both reduced views', () => {
+  const full = wardrobe(new T.Scene(), {}), compact = wardrobe(new T.Scene(), { compactGrid: true });
+  for (const [i, job] of shops.entries()) {
+    const profile = employeeFor(job + '-' + (i + 1));
+    const reference = full(job, profile).mesh.geometry, packed = compact(job, profile).mesh.geometry;
+    packRig(reference);
+    packRig(packed);
+    const strips = refine(packed.index);
+    deepEqual(strips, reference.index.array);
+    for (const scale of ['villageRange', 'mapRange']) deepEqual(packed.userData[scale], reference.userData[scale]);
+  }
 });
 
 const town = buildTown({});

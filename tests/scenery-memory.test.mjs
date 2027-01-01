@@ -7,6 +7,27 @@ import { weldPicks } from '../src/rendering/pack.js';
 import { lanes } from '../src/rendering/lanes.js';
 import { roofHeight, roofOpacity } from '../src/rendering/sight.js';
 import { Scatter, instanceSheet, visibleInstances, Shape } from '../src/rendering/meshes.js';
+import { paintGrass, paintAwns, sparse, span } from '../src/scenery/meadow/brushes.js';
+import { ribbonTexture, unfold } from '../src/scenery/meadow/tussocks.js';
+
+test('the grass sheets retain exact RGBA in one bit per texel plus occupied words until first upload', () => {
+  const pixels = new Uint32Array(span * span);
+  for (const i of [0, 30, 31, 32, 63, 65, pixels.length - 1]) pixels[i] = 0x80000001 + i;
+  pixels.fill(0xff123456, 128, 160);
+  const original = new Uint8Array(pixels.buffer);
+  const packed = sparse(original.slice());
+  equal(packed.length, pixels.length / 32 + 39);
+  deepEqual(unfold(packed), original);
+  for (const paint of [paintGrass, paintAwns]) {
+    const data = paint();
+    ok(data.byteLength < .8 * original.length);
+    const { image } = ribbonTexture(data);
+    equal(typeof image.data, 'function');
+    const rgba = image.data();
+    equal(rgba.length, original.length);
+    deepEqual(sparse(rgba), data);
+  }
+});
 
 const scatter = (name, parent = new T.Group()) => new Scatter(parent, shader(), name);
 const low = word => (word << 16) >> 16;

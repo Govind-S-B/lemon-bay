@@ -43,16 +43,30 @@ export function finishGeometry(g, pos, norm, colors, fiber, indices) {
   g.setAttribute('fiber', fiber === pos ? g.attributes.position : new BufferAttribute(fiber, skin ? 2 : 3));
 }
 
-// Each skin is made of quad grids. Strip every row in place, preserving
-// diagonals, triangle order and winding. Repeat the first corner when
-// reversing a row and restart after the seam.
+// A full grid needs four bytes, independent of its vertex count. One
+// restart per row, a repeated corner for winding and word-aligned draws.
+function stripLength({ rows }) {
+  let n = 0;
+  for (let i = 0; i < rows.length; i += 4)
+    n += (2 * rows[i] + 4 - rows[i + 3]) * rows[i + 1];
+  return n + (n & 1);
+}
+
 function packRows({ index, userData: { skyRange, villageRange, mapRange } }) {
   const { array: a, header, detail } = index;
+  if (header) header.length ??= stripLength(header);
+  if (detail) {
+    skyRange.first = 0;
+    skyRange.length = detail.length = stripLength(detail);
+  }
+  if (index.rows) return;
   let n = 0;
   for (const range of [skyRange, villageRange, mapRange]) {
+    if (range === skyRange && detail) continue;
     const end = range.start + range.count;
     range.first = n;
-    for (let i = range.start; i < end;) {
+    const begin = range === skyRange && header ? header.count : range.start;
+    for (let i = begin; i < end;) {
       const flip = a[i + 1] !== a[i + 3];
       if (!flip) a[n++] = a[i];
       a[n++] = a[i];
@@ -63,38 +77,44 @@ function packRows({ index, userData: { skyRange, villageRange, mapRange } }) {
         i += 6;
       } while (i < end && a[i] === a[n - 2]);
       a[n++] = -1; // WebGL 2 restarts at the largest unsigned index.
-      const shared = header?.count === i;
-      if ((shared || i === end) && (n & 1)) a[n++] = -1; // Word-aligned draws.
-      if (shared) header.span = n;
     }
+    if (n & 1) a[n++] = -1; // Word-aligned draws.
     range.length = n - range.first;
   }
   index.array = a.subarray(0, n);
-  if (detail) {
-    detail.first = a[header.span];
-    detail.length = skyRange.length - header.span;
-  }
 }
 
-// A uniform's finest accessories need only their grid sizes until the
-// first close-up. Their strip order is identical to packRows above.
-export function refine({ rows, first, length }) {
-  const a = new Uint16Array(length);
-  let n = 0, p = first;
-  for (let k = 0; k < rows.length; k += 4) {
-    const nu = rows[k], nv = rows[k + 1], stride = rows[k + 2];
-    for (let v = 0; v < nv; v++, p += stride) {
-      if (!rows[k + 3]) a[n++] = p;
-      for (let u = 0; u <= nu; u++) {
-        const here = p + (u === stride ? 0 : u);
-        a[n++] = here;
-        a[n++] = here + stride;
+// Both scales of a reduced mesh borrow the same dimensions as its
+// close-up. Expand straight to strips, once per index buffer.
+export function refine(grid) {
+  const a = new Uint16Array(grid.length);
+  let n = 0, at = 0;
+  const reduced = grid.header && grid.rows;
+  function strips({ rows, first }) {
+    let p = first;
+    for (let k = 0; k < rows.length; k += 4) {
+      const nu = rows[k], nv = rows[k + 1], stride = rows[k + 2];
+      const w = reduced ? reduced[at++] : nu;
+      for (let v = 0; v < nv;) {
+        const next = reduced ? reduced[at++] : v + 1;
+        const x = p + v * stride, y = p + next * stride;
+        if (!rows[k + 3]) a[n++] = x;
+        for (let i = 0; i <= w; i++) {
+          const u = i === w && stride === nu ? 0 : Math.round(i * nu / w);
+          a[n++] = x + u;
+          a[n++] = y + u;
+        }
+        a[n++] = -1;
+        v = next;
       }
-      a[n++] = -1;
+      p += (nv + 1) * stride;
     }
-    p += stride;
   }
-  if (n & 1) a[n] = -1;
+  for (let i = 0; i < (reduced ? 2 : 1); i++) {
+    strips(grid.header || grid);
+    if (reduced) strips(grid.detail);
+    if (n & 1) a[n++] = -1;
+  }
   return a;
 }
 
@@ -122,7 +142,7 @@ export function packRig(g) {
 // Reuse exact paint and bone recipes within each immutable mesh. Each
 // colour occupies one RGBA8 texel. Skin recipes are independent of dye.
 export function swatches(attributes) {
-  const { pigment, rig } = attributes;
+  const { pigment, rig, fiber, position, normal } = attributes;
   const n = pigment.count,
     colors = new Uint32Array(pigment.array.buffer, pigment.array.byteOffset, n);
   const words = (rig ? 3 * n + 32 : n) + 63;
@@ -147,21 +167,38 @@ export function swatches(attributes) {
   }
   table.set(colors.subarray(0, used));
   pigment.itemSize = 1;
-  if (!rig) {
+  if (!rig && used <= 254 && fiber !== position && fiber?.array instanceof Int16Array) {
+    // Two aligned triples already have two spare channels. Store the last
+    // grain coordinate in position.w and the dye in normal.w. Zero still
+    // means ordinary paint for grass, wide paths and larger palettes.
+    const tint = normal.ink = new normal.array.constructor(colors.buffer, colors.byteOffset, n);
+    const code = pigment.array = new Uint16Array(colors.buffer, colors.byteOffset + 2 * n, n);
+    const unit = tint.BYTES_PER_ELEMENT === 1 ? 1 : 32767 / 127;
+    const f = fiber.array;
+    for (let i = 0; i < n; i++) {
+      const k = refs[i];
+      tint[i] = Math.round((k < 127 ? k - 127 : k - 126) * unit);
+      f[2 * i] = f[3 * i];
+      f[2 * i + 1] = f[3 * i + 1];
+      code[i] = f[3 * i + 2] + 32768;
+    }
+    fiber.array = f.subarray(0, 2 * n);
+    fiber.itemSize = 2;
+  } else if (!rig) {
     const Type = used <= 256 ? Uint8Array : Uint16Array;
     pigment.array = new Type(colors.buffer, colors.byteOffset, n);
     pigment.array.set(refs);
   } else {
     // The fourth normal byte holds 255 exact shades per bank. The
     // position word selects the bank and a joint, eye or blend recipe.
-    const a = rig.array, normal = attributes.normal.array;
+    const a = rig.array, normals = normal.array;
     if (used > 8 * 255) throw Error('Actor palette overflow');
     used = Math.max(used, 32);
     const slots = new Uint16Array(colors.buffer, colors.byteOffset, mask + 1).fill(0);
     for (let i = 0; i < n; i++) {
       const x = a[3 * i], y = a[3 * i + 1], z = a[3 * i + 2];
       const dye = refs[i], bank = (dye / 255) | 0;
-      normal[4 * i + 3] = dye - bank * 255 - 127;
+      normals[4 * i + 3] = dye - bank * 255 - 127;
       if (x >= 32768 && y === 32768 && z === 32768) {
         a[i] = (bank << 13) | (x & 31);
         continue;
@@ -201,7 +238,8 @@ export function packPoints(position) {
       const src = new DataView(a.buffer, a.byteOffset);
       const dst = new Uint32Array(workspace(n * width), 0, n * width);
       if (width === 1) {
-        for (let i = 0, j = 0; j < n; i += 3, j++) dst[j] = src.getUint16(i, true) | (src.getUint8(i + 2) << 16);
+        for (let i = 0, j = 0; j < n; i += 3, j++)
+          dst[j] = src.getUint16(i, true) | (src.getUint8(i + 2) << 16) | (ink ? ink[j] << 24 : 0);
       } else {
         for (let i = 0, j = 0; j < n; i += 6, j++) {
           dst[2 * j] = src.getUint32(i, true);
@@ -235,8 +273,8 @@ export function packPoints(position) {
 // The lookup is local and collision checked. Compare Float32 bit patterns too.
 export function weldCorners(g) {
   const { position, normal, pigment, fiber } = g.attributes;
-  const p = new Uint32Array(position.array.buffer),
-    c = new Uint32Array(pigment.array.buffer);
+  const p = new Uint32Array(position.array.buffer, position.array.byteOffset, position.count * 3),
+    c = new Uint32Array(pigment.array.buffer, pigment.array.byteOffset, pigment.count);
   const n = normal.array,
     f = fiber.array;
   const buffer = workspace(16384 + position.count);

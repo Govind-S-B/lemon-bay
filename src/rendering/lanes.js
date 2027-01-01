@@ -143,7 +143,7 @@ export function lanes(scene, light) {
       stones.removeFromParent();
     }
     stones = group(scene);
-    // The trail is one rigid batch. Reuse the placement transform and
+    // Reuse the placement transform for this rigid trail and
     // keep one ordered span per stone for band culling.
     const frame = new T.Object3D(),
       ball = new T.Sphere();
@@ -198,10 +198,7 @@ export function lanes(scene, light) {
         laid.push([u, v]);
       }
     }
-    if (size) {
-      bake(stones, light.material, parts, count, size, size, true);
-      stones.children[0].geometry.userData.pieces = new Float32Array(blocks);
-    }
+    if (size) bake(stones, light.material, parts, count, size, size, new Float32Array(blocks));
     return stones;
   }
   return draw;

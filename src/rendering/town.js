@@ -217,6 +217,7 @@ function instantiate(template, scene) {
 export function buildTown(palette, renderer, road) {
   const scene = new T.Scene();
   const light = workshopLight(palette, renderer);
+  if (renderer?.seal) light.material.compactGrid = true;
   // Keep an invalid preview visually distinct even when its roof passes
   // through another building. Only its camera depth changes, never its plot.
   const invalid = new T.ShaderMaterial({
@@ -400,13 +401,13 @@ export function buildTown(palette, renderer, road) {
     }
     return false;
   }
-  const { drawFollowing: follow, clearFades } = villageView(scene, models, lot, light);
+  const { drawFollowing: follow, clearFades, fadeRoofs } = villageView(scene, models, lot, light);
   // A faded roof switches from the posed list to the scene tree. Keep
   // remote, unposed roots out of that pass too, then restore picking.
-  function drawFollowing(renderer, camera, focus) {
+  function drawFollowing(renderer, camera, focus, roofs = fadeRoofs(camera, focus)) {
     for (const root of omitted) root.visible = false;
     try {
-      follow(renderer, camera, focus);
+      follow(renderer, camera, roofs);
     } finally {
       for (const root of omitted) root.visible = true;
     }
@@ -581,6 +582,11 @@ export function buildTown(palette, renderer, road) {
       if (elapsed < 0.47) scene.userData.moving = true;
       root.position.set(x, moving ? PREVIEW_LIFT : 0.18 * bounce, z);
     }
+    // Panel recipes still refer to earlier hires until the entire batch is cut.
+    if (uniforms && renderer?.seal) for (const id of buildings) {
+      const mesh = models[id].employee?.mesh;
+      if (mesh?.geometry.attributes.skinIndex) renderer.seal(mesh);
+    }
     while (bursts > used) dust[--bursts].removeFromParent();
     bursts = used;
     // Pedestrians yield to the employees' positions in this frame.
@@ -690,6 +696,7 @@ export function buildTown(palette, renderer, road) {
     prepare,
     villageBounds,
     drawFollowing,
+    fadeRoofs,
     update,
     hit,
     personAt,

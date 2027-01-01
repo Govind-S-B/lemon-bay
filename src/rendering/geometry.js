@@ -426,14 +426,17 @@ export function batch(root, material) {
 
 // Paving is already in world space. Only this batch may need grain
 // coordinates wider than eight tiles in either direction.
-export function bake(root, material, parts, count, size, fixed, paving = false) {
+export function bake(root, material, parts, count, size, fixed, paving) {
   let fiber = paving ? new Float32Array(count * 3) : new Int16Array(count * 3);
   const pos = new Float32Array(count * 3),
     // Props can contract nearly flat. Use the extra precision when
     // inverse scale would magnify small errors in a moving normal.
     norm = root.userData.joint && !root.userData.decor ? new Int16Array(count * 3) : new Int8Array(count * 3),
     colors = new Uint8Array(count * 4),
-    indices = count > 65535 ? new Uint32Array(size) : new Uint16Array(size);
+    indices = count > 65535 && !paving ? new Uint32Array(size) : new Uint16Array(size);
+  // Keep each stone whole. Only the element offsets restart, so all spans
+  // use the same world coordinates and the same grain precision.
+  let startVertex = 0, boundaries;
   let base = 0,
     cursor = 0;
   for (const {
@@ -442,11 +445,16 @@ export function bake(root, material, parts, count, size, fixed, paving = false) 
   } of parts) {
     writePart(shape, color, axis, finish, transform, pos, norm, colors, fiber, base);
     const start = cursor, vertices = shape.attributes.position.count;
+    if (paving && base + vertices - startVertex > 65535) {
+      (boundaries ??= []).push([base, cursor]);
+      startVertex = base;
+    }
+    const local = base - startVertex;
     const index = shape.index?.array;
     if (index) {
-      for (let i = 0; i < index.length; i++) indices[cursor++] = base + index[i];
+      for (let i = 0; i < index.length; i++) indices[cursor++] = local + index[i];
     } else {
-      for (let i = 0; i < vertices; i++) indices[cursor++] = base + i;
+      for (let i = 0; i < vertices; i++) indices[cursor++] = local + i;
     }
     base += vertices;
     // Preserve the winding when a mirrored part loses its negative scale.
@@ -458,15 +466,37 @@ export function bake(root, material, parts, count, size, fixed, paving = false) 
       }
     }
   }
-  const g = new T.BufferGeometry();
   if (paving && !fiber.some((v) => v < -32768.5 || v >= 32767.5)) {
     const raw = fiber;
     fiber = new Int16Array(raw.length);
     for (let i = 0; i < raw.length; i++) fiber[i] = Math.floor(raw[i] + 0.5);
   }
-  finishGeometry(g, pos, norm, colors, fiber, indices);
-  if (fiber instanceof Int16Array) weldCorners(g);
-  attach(root, material, g, fixed);
+  if (!boundaries) {
+    const g = new T.BufferGeometry();
+    finishGeometry(g, pos, norm, colors, fiber, indices);
+    if (paving) g.userData.pieces = paving;
+    if (fiber instanceof Int16Array) weldCorners(g);
+    attach(root, material, g, fixed);
+    return;
+  }
+  let first = 0, element = 0, next = 0;
+  boundaries.push([count, size]);
+  for (const [end, stop] of boundaries) {
+    const g = new T.BufferGeometry();
+    finishGeometry(g, pos.subarray(first * 3, end * 3), norm.subarray(first * 3, end * 3),
+      colors.subarray(first * 4, end * 4), fiber.subarray(first * 3, end * 3), indices.subarray(element, stop));
+    // A short final span still belongs to a village-wide path. Never
+    // recenter its positions as if it were an isolated small prop.
+    g.userData.wide = true;
+    const at = next;
+    do next += 5; while (paving[next - 1] < stop);
+    g.userData.pieces = paving.subarray(at, next);
+    for (let i = at + 4; i < next; i += 5) paving[i] -= element;
+    if (fiber instanceof Int16Array) weldCorners(g);
+    attach(root, material, g);
+    first = end;
+    element = stop;
+  }
 }
 
 export function attach(root, material, g, fixed = g.index.count) {

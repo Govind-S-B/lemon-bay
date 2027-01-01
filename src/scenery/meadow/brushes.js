@@ -6,7 +6,24 @@ function ribbons(seed, draw) {
   const r = random(seed);
   const pixels = new Uint8Array(4 * span * span);
   for (let i = 0; i < 16; i++) draw(pixels, size * ((i % 4) + (i >> 2) * span), r);
-  return pixels;
+  return sparse(pixels);
+}
+
+// Keep one bit per texel plus the nonempty RGBA words. A camera can
+// spend a whole session in town without needing either brush sheet.
+export function sparse(pixels) {
+  const words = new Uint32Array(pixels.buffer);
+  const mask = new Uint32Array(words.length / 32);
+  let n = 0;
+  for (let i = 0; i < words.length; i++) {
+    if (!words[i]) continue;
+    mask[i >>> 5] |= 1 << (i & 31);
+    words[n++] = words[i];
+  }
+  const packed = new Uint32Array(mask.length + n);
+  packed.set(mask);
+  packed.set(words.subarray(0, n), mask.length);
+  return packed;
 }
 
 // Each ribbon carries an independent brushful of grasses. Draw the curled

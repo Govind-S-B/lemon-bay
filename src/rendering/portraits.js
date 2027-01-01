@@ -137,27 +137,31 @@ export function crewCards(renderer, light, models) {
     const size = Math.min(152, source.width, source.height);
     const poses = new Map();
     let tile;
-    // Crew scrolls horizontally. Buffer a viewport on either side,
-    // locating both edges before moving any of the shared canvases.
-    const span = targets.length > 12 && (roster ? innerWidth : innerHeight);
+    // Buffer one rail width to either side of Crew. Read both edges
+    // before moving any canvases, even on a wide desktop.
+    const many = targets.length > 12;
+    const rail = many && roster && targets[0].closest('.rail')?.getBoundingClientRect();
     function edge(first) {
       let a = 0, b = targets.length;
+      const limit = first ? rail.left - rail.width : rail.right + rail.width;
       while (a < b) {
         const i = (a + b) >> 1, x = targets[i].getBoundingClientRect().left;
-        if (first ? x < -span : x <= 2 * span) a = i + 1;
+        if (first ? x < limit : x <= limit) a = i + 1;
         else b = i;
       }
       return a;
     }
-    const ordered = span && roster;
-    const start = ordered ? edge(true) : 0, end = ordered ? edge(false) : targets.length;
-    const top = span && !roster && Array.from(targets, row => row.getBoundingClientRect().top);
+    const start = rail ? edge(true) : 0, end = rail ? edge(false) : targets.length;
+    const span = many && !roster && innerHeight;
+    const top = span && Array.from(targets, row => row.getBoundingClientRect().top);
     const near = i => top ? top[i] >= -span && top[i] <= 2 * span : i >= start && i < end;
-    if (span) targets.forEach((row, i) => {
+    if (many) targets.forEach((row, i) => {
       if (!near(i)) row.firstChild?.remove();
     });
     function portrait(row, i) {
-      if (row.firstChild) return;
+      // The scroll and resize handlers request a fresh window. Wait until
+      // a card approaches it before building a pose or resolving its image.
+      if (row.firstChild || !near(i)) return;
       const worker = models[row.dataset.employee]?.employee;
       if (!worker) return;
       // A portrait has the same lifetime as its shared costume.
@@ -190,7 +194,6 @@ export function crewCards(renderer, light, models) {
       }
       // A profile can recur on very large rosters. Copy only when
       // two visible employees actually need the same canvas.
-      if (!near(i)) return;
       const face = cards.get(key);
       if (face.parentNode) {
         const copy = face.cloneNode();

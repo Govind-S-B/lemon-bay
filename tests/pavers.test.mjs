@@ -1,4 +1,4 @@
-import { villageWith, newCompany, ids } from './villages.mjs';
+import { villageWith, newCompany, ids, shops, funded, build } from './villages.mjs';
 import {
   test, equal, deepEqual, ok, fail, T, shader, mockGL, rendererFor, ortho, aimCamera, cameraAt, resizeView,
   viewProjection, depthTarget, msaa,
@@ -19,6 +19,31 @@ function checkPoints(bounds, index, read, failure) {
   }
   return index;
 }
+
+test('a large village restarts 16-bit indices only between whole paving stones', () => {
+  const state = funded({ coins: 10n ** 12n });
+  state.sites.vault.plot = [0, 0];
+  for (let i = 0; i < 56; i++) build(state, shops[i % shops.length]);
+  const draw = lanes(new T.Group(), { material: shader({ grain: null }) });
+  const { children } = draw(streets(state));
+  ok(children.length > 1);
+  let vertices = 0;
+  for (const { geometry: g } of children) {
+    const { position, fiber } = g.attributes, { pieces } = g.userData;
+    ok(position.count <= 65535);
+    ok(g.index.array instanceof Uint16Array);
+    equal(pieces.at(-1), g.index.count);
+    equal(fiber.array.constructor, children[0].geometry.attributes.fiber.array.constructor);
+    vertices += position.count;
+    const n = checkPoints(pieces, 0, (point, i) => {
+      const index = g.index.array[i];
+      ok(index < position.count);
+      point.fromArray(position.array, 3 * index);
+    }, 'a stone crossed a batch boundary or referred to an earlier vertex');
+    equal(n, g.index.count);
+  }
+  ok(vertices > 65535);
+});
 
 function fixture(stats) {
   const draws = [];

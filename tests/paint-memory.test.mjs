@@ -1,5 +1,5 @@
 import { test, equal, deepEqual, ok, T, ids, newCompany, buildTown } from './town.mjs';
-import { packRig, swatches, weldCorners } from '../src/rendering/pack.js';
+import { packPoints, packRig, swatches, weldCorners } from '../src/rendering/pack.js';
 
 const town = buildTown({});
 const state = newCompany(0);
@@ -96,7 +96,7 @@ test('paint slots wrap on collisions and keep the first colour at zero', () => {
   deepEqual([...pigment.array], [0, 1, 2, 3, 1, 0, 0, 2, 3, 1]);
 });
 
-test('RGBA8 tables recover every paint, skin weight, joint and face coordinate exactly', () => {
+test('RGBA8 tables recover every paint, grain coordinate, skin weight, joint and face coordinate exactly', () => {
   let actors = 0,
     saved = 0;
   town.scene.traverse((o) => {
@@ -106,7 +106,8 @@ test('RGBA8 tables recover every paint, skin weight, joint and face coordinate e
       actors++;
       packRig(g);
     }
-    const { pigment, rig } = g.attributes;
+    const { pigment, rig, fiber, normal } = g.attributes;
+    const grain = fiber?.array.slice();
     const colors = pigment.array.slice(),
       bones = rig?.array.slice();
     const { data, width, height } = swatches(g.attributes).image;
@@ -118,12 +119,23 @@ test('RGBA8 tables recover every paint, skin weight, joint and face coordinate e
     }
     saved += colors.byteLength - pigment.array.byteLength - data.byteLength;
     if (rig) saved += bones.byteLength;
+    const labels = normal.ink && packPoints(normal);
+    if (labels) saved += grain.byteLength - fiber.array.byteLength;
     for (let i = 0; i < pigment.count; i++) {
       const index = pigment.getX(i);
       const address = index & 8191, at = address & 4095;
       const word = k => channel(at, 2 * k) + 256 * channel(at, 2 * k + 1);
       const low = rig && Math.round(Math.fround(Math.fround(g.attributes.normal.getW(i)) * 127)) + 127;
-      const dye = rig ? (index >> 13) * 255 + low : index;
+      let dye = rig ? (index >> 13) * 255 + low : index;
+      if (labels) {
+        const unit = labels.BYTES_PER_ELEMENT === 1 ? 127 : 32767;
+        const label = Math.round(Math.fround(labels[4 * i + 3] / unit) * 127);
+        ok(label !== 0);
+        dye = label + (label < 0 ? 127 : 126);
+        equal(fiber.array[2 * i], grain[3 * i]);
+        equal(fiber.array[2 * i + 1], grain[3 * i + 1]);
+        equal(index - 32768, grain[3 * i + 2]);
+      }
       for (let k = 0; k < 4; k++) equal(channel(dye, k), colors[4 * i + k]);
       if (rig) {
         const direct = address < 32, eye = address >= 4096;

@@ -6,7 +6,8 @@ import {
   populate, upgradeQuote, checkDiscount,
 } from './villages.mjs';
 import { reader, put, putBig, putText } from '../src/storage/bytes.js';
-import { decisions, decode, newJournal, record, timeline } from '../src/storage/journal.js';
+import { decisions, timeline } from '../src/storage/replay.js';
+import { decode, newJournal, record } from '../src/storage/journal.js';
 import {
   VAULT_BUCKET, allVaults, appendRecord, readVault, afterAction, createRun, lifetimeCounters, packCounters,
   packRow, summary, unpackCounters, unpackRow, vaultShops,

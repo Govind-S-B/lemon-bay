@@ -571,7 +571,9 @@ function pinchData() {
   };
 }
 // A tap handled on pointerup must not click a newly opened panel button.
-onCanvas('touchend', (event) => event.preventDefault(), { passive: false });
+onCanvas('touchend', (event) => {
+  if (event.cancelable) event.preventDefault();
+}, { passive: false });
 onCanvas('pointerdown', (event) => {
   if (event.button !== 0 || ui.busy() || library?.open) return;
   const { pointerId, clientX: x, clientY: y } = event;

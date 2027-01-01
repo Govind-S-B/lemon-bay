@@ -8,6 +8,9 @@ import { swatches, packRig, refine, packPoints, weldPicks } from './pack.js';
 // Fixed matrix slots keep decals and surface normals on the same
 // path as a single draw. Expand only while compiling each shader.
 const decal = 'gl_Position=projectionMatrix*models[@]*vec4(position,1.);';
+// Painted rows expand one normal transform per slot. Keep that shader
+// short. Shadow passes index the array directly and can take longer rows.
+const paintBatch = 8, shadowBatch = 32;
 function slots(count, code) {
   return Array.from({ length: count }, (_, i) =>
     (i + 1 === count ? '' : 'if(gl_InstanceID==' + i + ')') + '{' + code.replace('@', i) + '}',
@@ -53,7 +56,7 @@ uniform vec3 cameraPosition;
 `;
 const vertex = `uniform mat4 projectionMatrix,modelMatrix,modelViewMatrix;
 uniform mat3 normalMatrix;
-#ifdef USE_SKINNING
+#if defined(USE_SKINNING) || defined(PAINT)
 in vec4 normal;
 #else
 in vec3 normal;
@@ -96,7 +99,8 @@ vec3 unpackPoint(){return position.xyz;}
   const color = mat.fragmentShader;
   const flags = defines.replace(/#define (\w+).*\n/g, (line, name) => color.includes(name) ? line : '');
   const instanced = rows || shadow
-    ? 'uniform mat4 models[32];\n' + (rows ? '#define PAINTED_ROWS\n' : '#define modelMatrix models[gl_InstanceID]\n')
+    ? 'uniform mat4 models[' + (rows ? paintBatch : shadowBatch) + '];\n' +
+      (rows ? '#define PAINTED_ROWS\n' : '#define modelMatrix models[gl_InstanceID]\n')
     : '';
   return [
     prefix + defines +
@@ -105,7 +109,7 @@ vec3 unpackPoint(){return position.xyz;}
       instanced +
       mat.vertexShader.replace(/#include <(\w+)>/g, (_, s) => {
         if (s === 'decal_vertex') return slots(8, decal);
-        if (s === 'row_vertex' && rows) return slots(32, 'N=normalAt(mat3(models[@]),objectNormal);');
+        if (s === 'row_vertex' && rows) return slots(paintBatch, 'N=normalAt(mat3(models[@]),objectNormal);');
         return mode === 1 ? chunks[s] || '' : '';
       }),
     prefix + flags + fragment + color,
@@ -289,7 +293,8 @@ export class WebGLRenderer {
       if (!w) {
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-        gl.texSubImage2D(tex, 0, 0, 0, image.width, image.height, layout, type, image.data);
+        const data = typeof image.data === 'function' ? image.data() : image.data;
+        gl.texSubImage2D(tex, 0, 0, 0, image.width, image.height, layout, type, data);
         if (t.generateMipmaps) gl.generateMipmap(tex);
         // Road edits regenerate the entire mask. No source pixels
         // are needed again after their upload.
@@ -512,12 +517,36 @@ export class WebGLRenderer {
       if (g.index) visit(g.index);
       for (const name in instances) visit(instances[name]);
     }
+    function preparePaint(g) {
+      const { position, pigment, fiber } = g.attributes;
+      if (pigment && position !== fiber && !g.userData.wide) {
+        const { center: c, radius: r } = localSphere(g);
+        if (r > 0 && r < 4) position.pointFrame = [c.x, c.y, c.z, r / 32767];
+      }
+    }
+    function palette(g) {
+      const { position, pigment } = g.attributes;
+      g.paletteMap = swatches(g.attributes);
+      position.ink = pigment.array;
+      pigment.array = null;
+    }
     this.seal = (...scenes) => {
       for (const scene of scenes)
         scene.traverse((o) => {
           const g = o.geometry;
           if (!g) return;
           localSphere(g);
+          // A hire outside the camera may wait indefinitely for a first
+          // draw. Keep just the final GPU payload, without uploading it.
+          if (g.index?.detail && g.attributes.skinIndex) {
+            packRig(g);
+            preparePaint(g);
+            palette(g);
+            const a = g.attributes.position;
+            a.array = packPoints(a).slice();
+            a.ink = null;
+            a.itemSize = 4;
+          }
           if (o.userData.site && g.index && g.pendingPick === undefined) {
             g.pendingPick = true;
             finishPicks(g);
@@ -550,30 +579,20 @@ export class WebGLRenderer {
     function upload(a, kind, count) {
       let entry = buffers.get(a);
       if (!entry) {
-        let data = a.array, size = a.itemSize;
+        // Build a grid once, the first time a view asks for its detail level.
+        let data = a.array ?? refine(a), size = a.itemSize;
         if (a.ink || (size === 3 && data.BYTES_PER_ELEMENT < 4 && a.usage !== T.DynamicDrawUsage)) {
           data = packPoints(a);
           size = 4;
           a.ink = null;
         }
-        // Identical full-detail body triangles have their own shared
-        // buffer. Each haircut and the shorter distance ranges stay local.
-        const header = a.header;
-        if (header) {
-          if (!header.users) {
-            header.array = data.subarray(0, header.span);
-            upload(header, kind);
-            header.array = null;
-            header.users = 0;
-          }
-          header.users++;
-          data = data.subarray(header.span + (a.detail?.length || 0));
-        }
+        if (a.header) a.header.users = (a.header.users || 0) + 1;
         entry = { id: gl.createBuffer(), version: a.version, size, type: scalar.get(data.constructor) };
         buffers.set(a, entry);
         gl.bindBuffer(kind, entry.id);
         if (a.stream && count) grow(entry, a, count);
         else gl.bufferData(kind, data, a.usage);
+        if (a.header) a.rows = null;
       } else {
         gl.bindBuffer(kind, entry.id);
         if (entry.version !== a.version) {
@@ -598,11 +617,8 @@ export class WebGLRenderer {
       let layoutsForMesh = layouts.get(owner);
       if (!layoutsForMesh) {
         if (g.attributes.skinIndex) packRig(g);
-        const { position, pigment, fiber, color } = g.attributes;
-        if (pigment && position !== fiber) {
-          const { center: c, radius: r } = localSphere(g);
-          if (r > 0 && r < 4) position.pointFrame = [c.x, c.y, c.z, r / 32767];
-        }
+        const { position, color } = g.attributes;
+        if (!g.paletteMap) preparePaint(g);
         // Tint for stone, crowns and foliage fits beside the coordinates.
         if (instances && color?.itemSize === 1) {
           position.ink = color.array;
@@ -645,11 +661,7 @@ export class WebGLRenderer {
             continue;
           }
           // Pack before the first upload of either position or normal.
-          if ((a === position || attrs.rig) && pigment && !g.paletteMap) {
-            g.paletteMap = swatches(attrs);
-            position.ink = pigment.array;
-            pigment.array = null;
-          }
+          if (pigment && !g.paletteMap) palette(g);
           const b = upload(a, gl.ARRAY_BUFFER);
           // New hires arrive after seal(). Their poses change only in the
           // bone uniforms, so drop each static array after its first upload.
@@ -957,21 +969,17 @@ export class WebGLRenderer {
           mode = gl.TRIANGLE_STRIP;
           size = range.length;
           start = range.first;
-          if (header) {
-            if (!start) {
-              gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.get(header).id);
-              gl.drawElementsInstanced(mode, header.span, index.type, 0, copies);
-              size -= header.span;
-              if (size) render.calls++;
-              if (detail) {
-                if (detail.rows) detail.array = refine(detail);
-                upload(detail, gl.ELEMENT_ARRAY_BUFFER);
-                detail.rows = detail.array = null;
-                gl.drawElementsInstanced(mode, size, index.type, 0, copies);
-                size = 0;
-              }
-              gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index.id);
-            } else start -= header.span + (detail?.length || 0);
+          if (header && range === skyRange) {
+            upload(header, gl.ELEMENT_ARRAY_BUFFER);
+            gl.drawElementsInstanced(mode, header.length, index.type, 0, copies);
+            if (size) render.calls++;
+            if (detail) {
+              upload(detail, gl.ELEMENT_ARRAY_BUFFER);
+              detail.rows = null;
+              gl.drawElementsInstanced(mode, size, index.type, 0, copies);
+              size = 0;
+            }
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index.id);
           }
         }
         if (size) gl.drawElementsInstanced(mode, size, index.type, start * stride, copies);
@@ -979,7 +987,7 @@ export class WebGLRenderer {
       render.calls++;
       if (!m.points) render.triangles += (n * copies) / 3;
     }
-    const models = new Float32Array(32 * 16),
+    const models = new Float32Array(shadowBatch * 16),
       soles = new Float32Array(8 * 8),
       grouped = new WeakMap(),
       batches = [];
@@ -992,9 +1000,10 @@ export class WebGLRenderer {
     }
     function renderGroups(scene, camera, baseOnly) {
       const held = scene.overrideMaterial?.deferred;
+      const limit = scene.overrideMaterial ? shadowBatch : paintBatch;
       for (const group of batches) {
-        for (let i = 0; i < group.length; i += 32) {
-          const n = Math.min(32, group.length - i);
+        for (let i = 0; i < group.length; i += limit) {
+          const n = Math.min(limit, group.length - i);
           if (n === 1) draw(group[i], scene, camera, baseOnly);
           else {
             for (let j = 0; j < n; j++) {
@@ -1020,7 +1029,9 @@ export class WebGLRenderer {
       for (let i = 0; i <= opaque.length; i++) {
         const o = opaque[i];
         const plan = o?.lot && o.geometry.design;
-        const next = plan && inside(o, live ? 1.98 : plan.inside) && (live || plan);
+        // Four model units span a lot. The live pass has no verges.
+        // Leave .005 units at each edge for packed positions and rasterization.
+        const next = plan && inside(o, live ? 1.995 : plan.inside) && (live || plan);
         if (design !== next) {
           if (design) {
             if (opaque[start].lot === opaque[i - 1].lot) {
@@ -1137,7 +1148,7 @@ export class WebGLRenderer {
         // Release the light pass before the next scene is assembled.
         opaque.length = 0;
         lastMaterial = null;
-      } else if (list && scene.drawn.length > 1024 && solid > 90 &&
+      } else if (list && scene.drawn.length > 320 && solid > 90 &&
           !scene.overrideMaterial && !scene.userData.moving && camera.top >= 9)
         rows(scene, camera, baseOnly);
       else for (let i = 0; i < solid; i++) draw(opaque[i], scene, camera, baseOnly);

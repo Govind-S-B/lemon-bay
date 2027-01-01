@@ -113,7 +113,7 @@ export function villageView(scene, models, lot, light) {
     for (const { root } of faded) root.userData.seeThrough = false;
     faded.length = 0;
   }
-  function drawFollowing(renderer, camera, focus) {
+  function fadeRoofs(camera, focus) {
     clearFades();
     if (focus?.visible && camera.top < 4.7) {
       const close = smooth(4.7, 2.3, camera.top);
@@ -123,7 +123,6 @@ export function villageView(scene, models, lot, light) {
         if (opacity >= 0.999) return;
         root.userData.seeThrough = opacity < 0.48;
         faded.push({ root, opacity });
-        root.visible = false;
       }
       for (const id in models) {
         const root = models[id].root;
@@ -131,14 +130,20 @@ export function villageView(scene, models, lot, light) {
       }
       fade(lot, 0.836);
     }
+    return faded;
+  }
+  function drawFollowing(renderer, camera, roofs) {
     try {
       // Following a walker can temporarily hide the whole workshop.
-      if (faded.length) scene.drawn = null;
+      if (roofs.length) {
+        scene.drawn = null;
+        for (const { root } of roofs) root.visible = false;
+      }
       renderer.render(scene, camera);
-      for (const plot of faded) paintRoof(renderer, camera, plot);
+      for (const plot of roofs) paintRoof(renderer, camera, plot);
     } finally {
-      for (const plot of faded) plot.root.visible = true;
+      for (const plot of roofs) plot.root.visible = true;
     }
   }
-  return { drawFollowing, clearFades };
+  return { drawFollowing, clearFades, fadeRoofs };
 }

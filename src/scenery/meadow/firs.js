@@ -242,16 +242,17 @@ export function firs(model, pal, land, positions, { forms, bark }) {
   tintCanopy(crowns, true);
   for (const crown of crowns) crownSpan(crown);
   const cull = visibleInstances([...wood.build(), ...crowns]);
-  return {
-    cull,
-    update(zoom) {
-      detail.value = smooth(13.25, 6.25, zoom);
-      for (const g of forms) {
-        const [full, far] = g.userData.limbs;
-        if (zoom <= 9.75) g.setDrawRange(0, full);
-        else g.setDrawRange(full, zoom >= 11.65 ? far : g.index.count - full);
-      }
-      drawDetail(bark, zoom);
-    },
-  };
+  // Bind only the finished meshes. A closure inlined into groves()
+  // also retained the tree placement grid for the life of the game.
+  return { cull, update: drawFirs.bind(null, detail, forms, bark) };
+}
+
+function drawFirs(detail, forms, bark, zoom) {
+  detail.value = smooth(13.25, 6.25, zoom);
+  for (const g of forms) {
+    const [full, far] = g.userData.limbs;
+    if (zoom <= 9.75) g.setDrawRange(0, full);
+    else g.setDrawRange(full, zoom >= 11.65 ? far : g.index.count - full);
+  }
+  drawDetail(bark, zoom);
 }

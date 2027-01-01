@@ -185,28 +185,28 @@ export function forest(group, pal, land, deciduous, bushes, stone, grass, render
     top.add(mesh);
     leaves.push(mesh);
   }
-  return forestView([...wood.build(), ...shoots.build(), ...tops, ...herbs], leaves, relief);
+  // Keep the terrain and nursery out of both callbacks even when
+  // the release minifier inlines this construction pass.
+  const layered = [...wood.build(), ...shoots.build(), ...tops, ...herbs];
+  return {
+    update: drawTrees.bind(null, layered, leaves, relief),
+    cull: cullTrees.bind(null, visibleInstances(layered), leaves),
+  };
 }
 
-// Keep only the finished meshes in the view callbacks.
-function forestView(layered, leaves, relief) {
-  const treesInView = visibleInstances(layered);
-  function update(zoom) {
-    relief.value = smooth(13.25, 6.25, zoom);
-    // The painted marks take over as the folded leaves sink into the shell.
-    const flat = zoom > 9.75;
-    for (const tip of leaves) {
-      tip.visible = zoom < 11.65;
-      const g = tip.geometry;
-      g.setDrawRange(flat ? g.userData.flat : 0, (g.attributes.position.count / 25) * (flat ? 30 : 96));
-    }
-    drawPlants(layered, zoom);
+function cullTrees(treesInView, leaves, frustum) {
+  treesInView(frustum);
+  for (const tip of leaves) tip.count = tip.parent.count;
+}
+
+function drawTrees(layered, leaves, relief, zoom) {
+  relief.value = smooth(13.25, 6.25, zoom);
+  // The painted marks take over as the folded leaves sink into the shell.
+  const flat = zoom > 9.75;
+  for (const tip of leaves) {
+    tip.visible = zoom < 11.65;
+    const g = tip.geometry;
+    g.setDrawRange(flat ? g.userData.flat : 0, (g.attributes.position.count / 25) * (flat ? 30 : 96));
   }
-  return {
-    update,
-    cull(frustum) {
-      treesInView(frustum);
-      for (const tip of leaves) tip.count = tip.parent.count;
-    },
-  };
+  drawPlants(layered, zoom);
 }

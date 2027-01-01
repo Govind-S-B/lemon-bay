@@ -1,6 +1,6 @@
 import * as T from '../../vendor/three.module.js';
 import { FACE } from '../rendering/geometry.js';
-import { finishGeometry, pigment } from '../rendering/pack.js';
+import { finishGeometry, pigment, workspace } from '../rendering/pack.js';
 import { TAU, clamp, mix, rgb, ringProfile, smooth, vec } from '../rendering/meshes.js';
 
 // All controls are in thousandths of one tile, face forward along +Z and
@@ -317,9 +317,9 @@ export function rig(root, material, panels) {
     const data = [pos, rgb, links];
 
     // All levels share vertices and preserve closed seams and end sections.
-    let off = 0, full = 0, medium = 0, coarse = 0;
+    let off = 0, full = 0, medium = 0, coarse = 0, bytes = 0;
     const rows = [];
-    let prefix = head != null && material, key = '', count = 0;
+    let prefix = head != null && material, key = '', count = 0, first = 0;
     for (const p of patches) {
       const { nu, nv, stride, flip, panel } = p;
       p.off = off;
@@ -343,32 +343,66 @@ export function rig(root, material, panels) {
       if (prefix) {
         key += String.fromCharCode(nu, nv, stride, flip);
         count = full;
+        first = off;
         prefix = p.b !== head;
       } else if (uniform) rows.push(nu, nv, stride, flip);
+      bytes += lod.village.length + lod.map.length;
       medium += lod.village[0] * (lod.village.length - 1) * 6;
       coarse += lod.map[0] * (lod.map.length - 1) * 6;
     }
     const near = { start: 0, count: full },
       village = { start: full, count: medium },
       map = { start: full + medium, count: coarse };
-    const index = new (vertices > 65535 ? Uint32Array : Uint16Array)(full + medium + coarse);
+    // Use the original triangle order for normal sums, even on a distant
+    // hire. Borrow the space after the sums for this one construction pass.
+    const compact = key && rows.length && material.compactGrid && vertices <= 65535;
+    const Index = vertices > 65535 ? Uint32Array : Uint16Array;
+    const grid = compact ? new Uint16Array(workspace(pos.length + full / 2), pos.byteLength, full)
+      : new Index(full + medium + coarse);
     let write = 0;
-    for (const p of patches) write = writeGrid(index, write, p);
-    for (const p of patches) write = writeGrid(index, write, p, p.lod.village);
-    for (const p of patches) write = writeGrid(index, write, p, p.lod.map);
+    for (const p of patches) write = writeGrid(grid, write, p);
     // Compute smooth normals from the original triangles alone.
-    finishGeometry(geo, pos, null, rgb, fibers, index.subarray(0, near.count));
+    finishGeometry(geo, pos, null, rgb, fibers, grid.subarray(0, near.count));
     const uv = geo.attributes.fiber;
     uv.first = face?.off ?? 0;
     uv.count = vertices;
     uv.getComponent = eyeCoordinate;
-    geo.setIndex(new T.BufferAttribute(index, 1));
+    if (compact) {
+      // Reuse the full grid dimensions. Each reduced patch stores only
+      // its width and the selected rows, ending at its last full row.
+      const recipe = new Uint8Array(bytes);
+      let at = 0, length = 0;
+      function scale(range, level) {
+        range.first = length;
+        for (const { flip, lod } of patches) {
+          const lines = lod[level];
+          recipe.set(lines, at);
+          at += lines.length;
+          length += (2 * lines[0] + 4 - flip) * (lines.length - 1);
+        }
+        length += length & 1;
+        range.length = length - range.first;
+      }
+      scale(village, 'village');
+      scale(map, 'map');
+      geo.setIndex(new T.BufferAttribute(undefined, 1));
+      geo.index.rows = recipe;
+      geo.index.length = length;
+    } else {
+      for (const p of patches) write = writeGrid(grid, write, p, p.lod.village);
+      for (const p of patches) write = writeGrid(grid, write, p, p.lod.map);
+      geo.setIndex(new T.BufferAttribute(grid, 1));
+    }
+    // Draw ranges count indices in the logical, full-resolution stream.
+    geo.index.count = full + medium + coarse;
     if (key) {
       const headers = (material.rigHeaders ??= new Map());
-      if (!headers.has(key)) headers.set(key, { count, usage: geo.index.usage });
+      if (!headers.has(key)) headers.set(key, {
+        count, rows: Uint8Array.from(key, c => c.charCodeAt(0)), first: 0, usage: geo.index.usage,
+      });
       geo.index.header = headers.get(key);
       // Only close views need the full-resolution accessory strips.
-      if (rows.length) geo.index.detail = { rows: new Uint8Array(rows), usage: geo.index.usage };
+      if (rows.length) geo.index.detail = { rows: new Uint8Array(rows), first, usage: geo.index.usage };
     }
     geo.setAttribute('skinIndex', new Joints(links, 3));
     geo.setAttribute('skinWeight', new Weights(links, 3, true));

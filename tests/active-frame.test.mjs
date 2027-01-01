@@ -383,19 +383,37 @@ test('stationary shadows, live movement, plot edits, zoom, following, markers an
   checkRefresh();
 });
 
-test('moving hinges and new views keep the same band lists as direct sphere tests', () => {
+test('moving hinges match sphere tests and skipped windows lie entirely outside the band', () => {
   const palette = villageLight(), town = buildTown(palette), state = villageWith();
   const renderer = rendererFor(mockGL(msaa, () => ({})));
   renderer.setSize(1439, 903);
   renderer.sceneBands = 7;
   const camera = cameraAt(-17.5, -11.5, 2), draw = mapView(renderer, camera, { town });
   const render = renderer.render;
-  let live = 0;
+  let live = 0, skipped = 0;
+  // Compare the split assembly against every live vertex, independently
+  // of the cached rectangle used to select the lamps, windows and water.
+  function outside({ geometry: g, userData, matrixWorld }, planes) {
+    const point = new T.Vector3(), positions = g.attributes.position.array;
+    return planes.some(plane => {
+      for (let j = userData.liveStart; j < g.index.count; j++) {
+        const i = g.index.array[j] * 3;
+        point.set(positions[i], positions[i + 1], positions[i + 2]).applyMatrix4(matrixWorld);
+        if (plane.distanceToPoint(point) >= 0) return false;
+      }
+      return true;
+    });
+  }
   renderer.render = (scene, c, casters, clip, base, list) => {
     if (list && base === false) {
       const expected = [];
       scene.drawn.forEach((o, k) => {
         if (o.userData.fixed && !o.userData.liveStart) return;
+        if (o.userData.liveStart && o.geometry.liveBounds && !list.includes(k) && clip.intersectsObject(o)) {
+          ok(outside(o, clip.planes));
+          skipped++;
+          return;
+        }
         if (!o.frustumCulled || clip.intersectsObject(o)) expected.push(k);
       });
       deepEqual(list, expected);
@@ -416,6 +434,7 @@ test('moving hinges and new views keep the same band lists as direct sphere test
     draw();
   }
   ok(live > 48);
+  ok(skipped > 0);
 });
 
 test('overlapping bands retain their own depth layer through bake, replay and MSAA changes', () => {

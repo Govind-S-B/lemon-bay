@@ -3,8 +3,21 @@ import { windField } from './wind.js';
 import { paintAwns, size, span } from './brushes.js';
 import { Shape, Scatter, smooth } from '../../rendering/meshes.js';
 
+// Expand once at first upload, visiting only set bits. The texture
+// releases this closure and its packed pixels as soon as they land.
+export function unfold(pixels) {
+  const words = new Uint32Array(span * span);
+  const groups = words.length / 32;
+  let p = groups;
+  for (let i = 0; i < groups; i++) {
+    for (let bits = pixels[i]; bits; bits &= bits - 1)
+      words[32 * i + 31 - Math.clz32(bits & -bits)] = pixels[p++];
+  }
+  return new Uint8Array(words.buffer);
+}
+
 export function ribbonTexture(pixels) {
-  const texture = new T.DataTexture(pixels, span, span);
+  const texture = new T.DataTexture(() => unfold(pixels), span, span);
   texture.generateMipmaps = texture.needsUpdate = true;
   texture.linear = true;
   return texture;

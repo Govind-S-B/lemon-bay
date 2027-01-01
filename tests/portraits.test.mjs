@@ -173,9 +173,11 @@ function roster(t, count, position) {
   }
   install(t, { innerWidth: 800, innerHeight: 800, document: { createElement: canvas } });
   let scroll = 0, reads = 0;
+  const rail = { getBoundingClientRect: () => ({ left: 0, right: innerWidth, width: innerWidth }) };
   const rows = Array.from({ length: count }, (_, i) => ({
     dataset: { employee: 'press-1' },
     y: position(i),
+    closest: selector => selector === '.rail' && rail,
     getBoundingClientRect() {
       reads++;
       return { top: this.y - scroll, left: this.y - scroll };
@@ -197,6 +199,25 @@ function roster(t, count, position) {
     work: () => [draws, copies],
   };
 }
+
+test('Crew waits for a distinct face to approach the rail before rendering it', t => {
+  const { rows, fill, work } = roster(t, 80, i => i * 100 + 310);
+  innerWidth = 1440;
+  rows[0].closest = () => ({ getBoundingClientRect: () => ({ left: 300, right: 700, width: 400 }) });
+  rows[9].dataset.employee = 'news-2';
+  rows[79].dataset.employee = 'pizza-3';
+  fill(0, true);
+  equal(work()[0], 1);
+  equal(rows.filter(row => row.firstChild).length, 8);
+  fill(800, true);
+  equal(work()[0], 2);
+  ok(rows[9].firstChild);
+  fill(7600, true);
+  equal(work()[0], 3);
+  ok(rows[79].firstChild);
+  fill(0, true);
+  equal(work()[0], 3);
+});
 
 test('Crew reuses a portrait after a jump and copies it only for simultaneous wearers', (t) => {
   const { rows, fill, work } = roster(t, 16, i => i * 4000);

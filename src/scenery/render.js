@@ -286,11 +286,14 @@ export function sceneRenderer(renderer, scene, camera, { air, motion, cull }, fe
     box[3] = Math.max(box[3], top);
   }
   // Divide a projected rectangle across the actual overlapping tile boundaries.
-  function include(boxes, l, t, right, top) {
+  function include(boxes, l, t, right, top, index) {
     if (t >= h || top <= 0) return;
     for (let i = 0; i < sheets; i++) {
       const x = i * stride;
-      if (l < x + stride + 2 && right > x) expand(boxes[i], l - x, t, right - x, top);
+      if (l < x + stride + 2 && right > x) {
+        expand(boxes[i], l - x, t, right - x, top);
+        if (index !== undefined && i < bandCount) lists[i].push(index);
+      }
     }
   }
   const nonempty = box => box[2] > box[0];
@@ -350,13 +353,27 @@ export function sceneRenderer(renderer, scene, camera, { air, motion, cull }, fe
       const f = (cuts[i] ??= new T.Frustum());
       renderer.clipBand(f.setFromProjectionMatrix(vp), i * stride, cache);
     }
-    for (let k = 0; k < drawn.length; k++) {
+    // Only the two horizontal plane offsets change between bands.
+    // Project the centre once, including spheres straddling a seam.
+    const planes = cuts[0].planes;
+    objects: for (let k = 0; k < drawn.length; k++) {
       const o = drawn[k];
       if (paintedLight && o.userData.fixed && !o.userData.liveStart) continue;
       const bound = o.frustumCulled && worldSphere(o, footprint);
-      if (visit) visit(o, bound);
-      for (let i = 0; i < bandCount; i++)
-        if (!bound || cuts[i].intersectsSphere(bound)) lists[i].push(k);
+      if (visit && visit(o, bound, k)) continue;
+      if (!bound) {
+        for (let i = 0; i < bandCount; i++) lists[i].push(k);
+        continue;
+      }
+      const { center, radius } = bound;
+      for (let j = 2; j < 6; j++)
+        if (planes[j].distanceToPoint(center) < -radius) continue objects;
+      const x = planes[1].normal.dot(center);
+      for (let i = 0; i < bandCount; i++) {
+        const [right, left] = cuts[i].planes;
+        if (x + left.constant < -radius) break;
+        if (right.constant - x >= -radius) lists[i].push(k);
+      }
     }
     return lists;
   }
@@ -376,7 +393,7 @@ export function sceneRenderer(renderer, scene, camera, { air, motion, cull }, fe
       resetBoxes(lit);
     }
     resetBoxes(live);
-    function visit(o, bound) {
+    function visit(o, bound, k) {
       if (!o.isMesh || (paintedLight && o.userData.fixed) || o.material.uniforms?.groundField) return;
       const { center: { x, y, z }, radius: r } = bound || worldSphere(o, footprint);
       const box = paintedLight && o.geometry.liveBounds;
@@ -388,8 +405,11 @@ export function sceneRenderer(renderer, scene, camera, { air, motion, cull }, fe
           if (sun) cover(lit, x, y, z, r);
           const u = (1 + m[12]) * w / 2, v = (1 + m[13]) * h / 2;
           const dx = m[0] * w / 2, dy = -m[1] * h / 2;
-          return include(live, Math.floor(u + dx * box[0]) - 2, Math.floor(v + dy * box[1]) - 2,
-            Math.ceil(u + dx * box[2]) + 2, Math.ceil(v + dy * box[3]) + 2);
+          // These windows, lamps and water already have an exact screen
+          // rectangle. Do not send the whole roof sphere to every band.
+          include(live, Math.floor(u + dx * box[0]) - 2, Math.floor(v + dy * box[1]) - 2,
+            Math.ceil(u + dx * box[2]) + 2, Math.ceil(v + dy * box[3]) + 2, k);
+          return true;
         }
       }
       cover(live, x, y, z, r);
@@ -785,7 +805,10 @@ export function sceneRenderer(renderer, scene, camera, { air, motion, cull }, fe
     cache.display = !quiet && cache.band && uniforms.span.value >= 51 && !!renderer.displayBands;
     finishFrom(quiet);
     if (!quiet) {
-      if (showTown && !focus && !views) views = partition();
+      // All strips share the same eye. Only leave the partitioned draw
+      // list when a roof actually obscures the person we are following.
+      const roofs = showTown && focus && town.fadeRoofs(camera, focus);
+      if (showTown && !roofs?.length && !views) views = partition();
       cache.resolveDepthBuffer = false;
       bands(index => {
         if (gl) {
@@ -803,7 +826,7 @@ export function sceneRenderer(renderer, scene, camera, { air, motion, cull }, fe
         backdrop(paintedLight ? index : -1);
         layer.value = -1;
         if (breeze) renderer.render(overlay, camera, null, frustum);
-        if (showTown && focus) town.drawFollowing(renderer, camera, focus);
+        if (roofs?.length) town.drawFollowing(renderer, camera, focus, roofs);
         else if (showTown) {
           renderer.render(town.scene, camera, null, views && cuts[index], paintedLight ? false : undefined, views?.[index]);
         }

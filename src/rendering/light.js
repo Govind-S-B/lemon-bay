@@ -107,8 +107,10 @@ const modelVertex =
       F=vec3(ink,actorAmbient());
       C=swatch(dye);
     #else
-      F=fiber/4096.;
-      C=swatch(paintAtPoint());
+      int label=int(round(normal.w*127.));
+      int code=paintAtPoint();
+      F=vec3(fiber.xy,label==0?fiber.z:float(code-32768))/4096.;
+      C=swatch(label==0?code:label+(label<0?127:126));
     #endif
     C.rgb/=200.;
     P=p.xyz;
@@ -353,7 +355,7 @@ export function workshopLight(palette, renderer) {
     skyMap: { value: sky.texture },
     shadeMap: { value: shade.texture },
   };
-  const model = { vertexShader: modelVertex, fragmentShader: enamel, uniforms, side: T.DoubleSide };
+  const model = { defines: { PAINT: 1 }, vertexShader: modelVertex, fragmentShader: enamel, uniforms, side: T.DoubleSide };
   const material = new T.ShaderMaterial(model);
   // When following a character, fade only the nearest roof surface.
   // A depth prepass prevents interior beams from showing through.
