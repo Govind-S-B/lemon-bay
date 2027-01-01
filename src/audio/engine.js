@@ -5,7 +5,7 @@ import { dash } from './dash.js';
 import { effect } from './effects.js';
 
 // A single mono phrase is rendered ahead of use. Web Audio owns the clock.
-export default function create(ctx, random, music, stage = () => [0, 0, 0, 0, 0, 6, 0]) {
+export function controls(ctx, random, music, stage, hash) {
   const time = () => ctx.currentTime;
   function gain(parent, level) {
     const g = ctx.createGain();
@@ -23,7 +23,7 @@ export default function create(ctx, random, music, stage = () => [0, 0, 0, 0, 0,
     s.start(start);
     return s;
   }
-  const next = director();
+  const next = director(hash);
   let group,
     voice,
     clock,
@@ -52,7 +52,7 @@ export default function create(ctx, random, music, stage = () => [0, 0, 0, 0, 0,
     // Let the arcade tail fall under the returning flute without a silent gap.
     stop(index == 8);
     rush = index == 7;
-    if (music && !music.checked) return;
+    if (!music.checked) return;
     group = gain(bed, 0);
     if (rush) {
       lock = 0;
@@ -67,10 +67,10 @@ export default function create(ctx, random, music, stage = () => [0, 0, 0, 0, 0,
     function schedule(t, first) {
       const now = time();
       if (t - now > 1) {
-        clock = setTimeout(() => schedule(t, first), 1000 * (t - now - 0.75));
+        clock = setTimeout(schedule, 1000 * (t - now - 0.75), t, first);
         return;
       }
-      const data = flute(ctx, random, ...next(stage(), live > now, first, fast > now));
+      const data = flute(ctx, random, ...next(stage, live > now, first, fast > now));
       const start = Math.max(time() + 0.015, t);
       if (first) group.gain.setTargetAtTime(1, start, index == 8 ? 0.68 : 0.35);
       voice = source(data, group, start);
@@ -103,8 +103,8 @@ export default function create(ctx, random, music, stage = () => [0, 0, 0, 0, 0,
     const gap = t - last[id];
     if (id < 3 && gap < 0.8) return;
     last[id] = t;
-    if (id == 3) lock = t + 0.8;
     if (id == 3 || id == 4) {
+      if (id == 3) lock = t + 0.8;
       bed.gain
         .cancelScheduledValues(t)
         .setTargetAtTime(0.08, t, 0.04)
@@ -113,5 +113,11 @@ export default function create(ctx, random, music, stage = () => [0, 0, 0, 0, 0,
     // Keep every successful tap, but tuck a fast run under the whistle.
     source(effect(ctx, id, random), id == 5 && gap < 0.4 ? gain(fx, 0.16) : fx, t);
   }
+  return [play, cue, stop];
+}
+
+// Preserve named operations for the offline tools.
+export default function create(...args) {
+  const [play, cue, stop] = controls(...args);
   return { play, cue, stop };
 }

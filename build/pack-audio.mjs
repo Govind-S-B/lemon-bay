@@ -10,11 +10,13 @@ import { zlibAsync } from '@gfx/zopfli';
 import { fileURLToPath } from 'node:url';
 import { strict as assert } from 'node:assert';
 import {
+  answers,
   lines,
   voices,
   hands,
   sets,
-  opening,
+  slots,
+  entries,
   quote,
   chords,
   idleAnswer,
@@ -29,15 +31,35 @@ assert.ok(
   process.argv.slice(2).every((arg) => arg === '--check'),
   'Usage: node build/pack-audio.mjs [--check]',
 );
-// All score rows share a printable ASCII decoder. Reserve "t" as the separator.
-function table(rows) {
-  const data = rows.map((row) => {
-    assert.ok(row.every((n) => Number.isInteger(n) && n >= 0 && n + 40 < 't'.charCodeAt(0)));
-    return String.fromCharCode(...row.map((n) => n + 40));
-  });
-  return JSON.stringify(data.join('t')) + '.split("t").map(s=>[...s].map(c=>c.charCodeAt()-40))';
+// Encode the numeric tables together. Each group is a set of rows.
+function table(groups) {
+  const chars = groups
+    .map((rows) =>
+      rows
+        .map((row) => {
+          assert.ok(row.every((n) => Number.isInteger(n) && n >= 0 && n + 40 < 116));
+          return String.fromCharCode(...row.map((n) => n + 40));
+        })
+        .join('t'),
+    )
+    .join('u');
+  return (
+    JSON.stringify(chars) +
+    '.split("u").map(group=>group.split("t").map(s=>[...s].map(c=>c.charCodeAt()-40)))'
+  );
 }
-const rows = table([opening, whistle, quote, ...sets, ...hands, ...lines, ...voices, ...chords]);
+// Drop every quoted duplicate while preserving the identity of its
+// slot and every reference to it, including alternate replies.
+const used = [...new Set(slots)];
+const index = (n) => used.indexOf(slots[n]);
+const rows = table([
+  [whistle, slots.map(index), answers.map(index), entries],
+  hands,
+  used.map((i) => lines[i]),
+  sets,
+  voices,
+  chords,
+]);
 const bundle = await build({
   entryPoints: [root + 'src/audio/game.js'],
   format: 'esm',
@@ -54,10 +76,7 @@ const bundle = await build({
           resolveDir: root + 'src/audio',
         }));
         ctx.onLoad({ filter: /\/music\.js$/ }, () => ({
-          contents: `export const [opening,whistle,quote,...chords]=${rows},
-            sets=chords.splice(0,${sets.length}),
-            hands=chords.splice(0,${hands.length}),
-            lines=chords.splice(0,${lines.length}),voices=chords.splice(0,${voices.length}),
+          contents: `export const [[whistle,slots,answers,entries],hands,lines,sets,voices,chords]=${rows},quoteFrom=${quote[0]},quoteTo=${index(quote[1])},
             idleAnswer=${idleAnswer},busyBridge=${busyBridge}`,
         }));
       },
@@ -77,7 +96,7 @@ for (const token of tokenizer(source, syntax)) {
 }
 const minified = await minify(normalized + source.slice(start), {
   ...settings,
-  compress: { passes: 3, reduce_funcs: false },
+  compress: { passes: 3, reduce_funcs: false, keep_fargs: false },
 });
 const ordered = arrange(await align(minified.code));
 // The native deflater can rank synonyms differently across platforms.
@@ -88,15 +107,16 @@ const code = await align(ordered, fitAudio, existing && inflateSync(existing).to
 const loader = await minify(readFileSync(root + 'src/runtime/sound.js', 'utf8'), { module: true });
 const bank = existing ?? (await zlibAsync(Buffer.from(code), { numiterations: 70 }));
 assert.equal(inflateSync(bank).toString(), code, 'Run node build/pack-audio.mjs to regenerate art/music');
+// Count the bank and the whole standalone loader. Keep another 64 bytes
+// in reserve for passing the town reading and save identifier from the UI.
 const cost = bank.length + Buffer.byteLength(loader.code);
 console.log(
   'Packed synthesis, scores, director and game adapter',
   bank.length,
   'bytes. With standalone loader',
   cost,
+  'bytes. With 64-byte integration reserve',
+  cost + 64,
 );
-assert.ok(
-  bank.length + Math.max(660, Buffer.byteLength(loader.code)) < 5000,
-  'Audio must remain below 5,000 bytes',
-);
+assert.ok(cost + 64 < 5000, 'Audio must remain below 5,000 bytes');
 if (!check) writeFileSync(dest, bank);

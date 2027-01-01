@@ -63,6 +63,13 @@ const sections = [
     'Stall.3',
     ['D6/A D6/9 A9sus Dmaj7', 'F#12 ~A8 E4 D12 -4 C#8 | D24 -24']],
 
+  // Reassemble older memories and save a very long low landing for the end.
+  ['Dusk',
+    ['D6/9 Bm9 D/F# Bm/A', '-8 D4 F#12 -8 D4 F#8 A4 | F#12 E8 D4 E12 -12'],
+    ['Em7 A9 Em7/G A9sus', '-36 B,8 D4 | E24 G8 F#4 E8 -4'],
+    'Stall.3',
+    ['D/F# D6/9 D6/A Dmaj7', 'F#8 E4 D32 -4 | -8 ~E4 D24 -12']],
+
   // The first long visit. Stretch the call, then give it a downward answer.
   ['Lanterns',
     ['D6/9 Bm9 D/F# Bm/A', '-8 F#8 A24 -8 | -8 F#8 A16 B8 -8'],
@@ -70,26 +77,19 @@ const sections = [
     'Ferry.3',
     'Shutters.4'],
 
-  // A lower call, a held answer and a turn back to the minor.
-  ['Canal',
-    ['D6/9 Bm9 D/F# Bm/A', '-8 D4 F#12 -8 D4 F#8 A4 | B24 A8 F#4 -12'],
-    'Shutters.2',
-    'Shutters.3',
-    'Ferry.4'],
-
   // A day off. The flutist waits three beats before coming in.
   ['Sail',
     'Shutters.1',
-    ['Em7 A9 Em7/G A9sus', '-36 B,8 D4 | E24 G8 F#4 E8 -4'],
-    'Lanterns.1',
+    'Dusk.2',
+    ['D6/9 Bm9 D/F# Bm/A', '-8 D8 F#24 -8 | -8 D8 F#16 A8 -8'],
     'Quay.4'],
 
-  // Reassemble older memories and save a very long low landing for the end.
-  ['Dusk',
-    'Canal.1',
-    'Sail.2',
-    'Stall.3',
-    ['D/F# D6/9 D6/A Dmaj7', 'F#8 E4 D32 -4 | -8 ~E4 D24 -12']]
+  // A lower call, a held answer and a turn back to the minor.
+  ['Canal',
+    ['D6/9 Bm9 D/F# Bm/A', '-8 D4 F#12 -8 D4 F#8 A4 | B24 A8 F#4 -12'],
+    'Dusk.2',
+    'Shutters.3',
+    'Ferry.4'],
 ];
 
 // A chord shape has five strings. A gesture lists the tick and the
@@ -135,13 +135,33 @@ export const score = {
       'Shutters Porch Quay Ferry Home',
       'Quay Shutters Stall',
       'Ferry Porch Home',
-      'Lanterns Ferry Stall',
+      'Lanterns Quay Stall',
       'Canal Porch Shutters Ferry Home',
       'Sail Quay Stall',
-      'Lanterns Stall Porch Dusk',
+      'Lanterns Stall Shutters Dusk',
     ],
     departures: ['Ferry', 'Shutters', 'Quay', 'Lanterns', 'Canal', 'Sail'],
     cadences: ['Stall', 'Porch', 'Home', 'Dusk'],
+    // These are entrance forms, in addition to the ten interior forms.
+    // Adjacent entries have different calls AND disjoint replies. Only
+    // Stall and Ferry can take a shortcut. At least three visits separate calls.
+    returning: 'Porch Shutters Ferry Home',
+    entries: ['Stall', 'Shutters', 'Quay', 'Porch', 'Ferry', 'Lanterns', 'Canal'],
+    // The first two bars identify a section. Each following
+    // two-bar thought has one other written route, with its own harmony.
+    // A closing D may only borrow another tonic landing.
+    replies: {
+      Stall: 'Home.2 Quay.3 Home.4',
+      Porch: 'Shutters.2 Ferry.3 Home.4',
+      Ferry: 'Quay.2 Shutters.3 Quay.4',
+      Shutters: 'Porch.2 Porch.3 Ferry.4',
+      Quay: 'Ferry.2 Stall.3 Shutters.4',
+      Home: 'Stall.2 Quay.3 Stall.4',
+      Lanterns: 'Home.2 Shutters.3 Quay.4',
+      Canal: 'Porch.2 Ferry.3 Shutters.4',
+      Sail: 'Shutters.2 Porch.3 Ferry.4',
+      Dusk: 'Stall.2 Quay.3 Porch.4',
+    },
     // In an extended solo, quote the call in place of the falling answer.
     quote: ['Porch.3', 'Stall.1'],
   },

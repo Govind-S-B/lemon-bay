@@ -1,4 +1,4 @@
-// Usage: node composition/audit.mjs [new-results-folder]
+// Usage: node composition/audit.mjs [new-results-folder] [100|1000]
 // No sound, saved town or browser storage is opened. The HTML is self-contained.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -11,7 +11,9 @@ import { renderTrack } from './render.js';
 
 const folder = fileURLToPath(new URL('./lab/', import.meta.url));
 const round = (x) => +x.toFixed(3);
-const report = { batch: batch(), long: longevity(), comparison: [] };
+const hours = Number(process.argv[3] ?? 100);
+if (![100, 1000].includes(hours)) throw Error('Choose 100 or 1000 hours');
+const report = { batch: batch(), long: longevity(7, hours), comparison: [] };
 let baseline;
 for (const scenario of [...Object.keys(stages), 'watching', 'expanding']) {
   const action = scenario === 'watching' ? 'watch' : scenario === 'expanding' ? 'burst' : 'quiet';
@@ -42,6 +44,8 @@ console.table(
       town,
       hours: x.length / 3600,
       arrangements: x.arrangements,
+      recentPartsPercent: round((100 * x.partsReturns.recent) / x.partsReturns.count),
+      recentTunePercent: round((100 * x.tuneReturns.recent) / x.tuneReturns.count),
       samePartsSeconds: x.longestRepeat.seconds,
       sameTuneSeconds: x.longestMelody.seconds,
       sameFormSeconds: x.longestSectionRun.seconds,
@@ -72,7 +76,9 @@ if (process.argv[2]) {
   const template = readFileSync(join(folder, 'index.html'), 'utf8');
   writeFileSync(
     join(dir, 'index.html'),
-    template.replace('/* BUNDLE */', () => result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')),
+    template
+      .replace('3 × 100 hours', '3 × ' + hours.toLocaleString('en-US') + ' hours')
+      .replace('/* BUNDLE */', () => result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')),
   );
   console.log(dir);
 }

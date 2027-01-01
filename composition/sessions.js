@@ -10,8 +10,8 @@ import {
   tillFull,
   vaultInfo,
 } from '../src/mechanics/economy.js';
-import { reading } from '../src/runtime/sound.js';
-import { hash, random } from '../src/scenery/noise.js';
+
+import { random } from '../src/scenery/noise.js';
 import { scanTills } from '../src/interface/tills.js';
 
 export { random };
@@ -74,7 +74,7 @@ export function simulate(seconds, seed = 1) {
     return true;
   };
   // No money is injected. Collect full tills, hire, expand and buy upgrades.
-  for (let ms = 1500 + Math.floor(4000 * r()); ms < seconds * 1000;) {
+  for (let ms = 1500 + Math.floor(4000 * r()); ms < seconds * 1000; ) {
     advance(state, ms);
     let acted = false;
     if (ms >= quiet) {
@@ -104,12 +104,12 @@ export function simulate(seconds, seed = 1) {
   return events;
 }
 
-export function reader(events, age = 0) {
+export function reader(events, village = '00000000') {
   let cursor = 0,
     live = -1,
     build = -Infinity,
     momentum = -1;
-  return (time, i) => {
+  return (time) => {
     // The production scheduler reads the town 750 ms before the next attack.
     const at = Math.max(0, time + 0.27 - 0.75),
       since = cursor;
@@ -123,7 +123,7 @@ export function reader(events, age = 0) {
     }
     const town = events[cursor - 1];
     return {
-      state: reading(town.reading, age + i, hash),
+      state: [town.reading, village],
       live: live > at,
       fast: momentum > at,
       town,

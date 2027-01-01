@@ -1,7 +1,18 @@
 import { compile } from '../../composition/compile.js';
 import { score } from './score.js';
 
-export const { voices, hands, lines, sets, opening, quote, idleAnswer, busyBridge } = compile(score);
+export const {
+  voices: grips,
+  hands,
+  lines,
+  forms: sets,
+  slots,
+  answers,
+  entries,
+  quote,
+  idleAnswer,
+  busyBridge,
+} = compile(score);
 
 // Citrus Dash. Bake alternating strokes and the two thinner turnaround
 // chords into the same table as the village score.
@@ -14,5 +25,10 @@ export const chords = Array.from({ length: 48 }, (_, beat) => {
   ][beat >> 2];
   if (beat === 31) chord.shift();
   if (beat === 47) chord.splice(1, 1);
-  return beat % 2 ? chord.reverse() : chord;
+  return (beat % 2 ? chord.reverse() : chord).map((n) => n - 33);
 });
+
+// The two string parts share the same low A as zero in the packed table.
+export const voices = grips.map((row) => row.map((p) => p - 33));
+export const quoteFrom = quote[0],
+  quoteTo = quote[1];

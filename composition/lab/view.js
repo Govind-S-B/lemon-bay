@@ -210,21 +210,23 @@ function trace() {
     if (i > 0) paint(plotLeft, y + 18, w - plotLeft, 1, 'hair');
   }
   const { lead, curves, notes, mix } = cache;
+  const thumb = rows[first].selection.rest;
+  const signal = thumb ? mix : lead;
   const signals = Math.ceil(w - plotLeft);
   for (let i = 0; i < signals; i++) {
     const at = Math.floor((i / dx) * rate);
     let peak = 0;
-    for (let j = at; j < ((i + 1) / dx) * rate; j++) peak = Math.max(peak, Math.abs(lead[j]));
+    for (let j = at; j < ((i + 1) / dx) * rate; j++) peak = Math.max(peak, Math.abs(signal[j]));
     const len = clamp(peak * 305, 17);
     paint(plotLeft + i, 19 - len, 1, 2 * len, guitar ? 'guitar' : 'flute', 0.4);
   }
   if (guitar) {
     for (const n of notes)
-      if (n.player === 'guitar') {
+      if (thumb || n.player === 'guitar') {
         const points = [];
         // The exposed string rings for 3,600 extra samples. Reflect the
         // renderer's exponential loss and the pick and damper envelopes.
-        const end = n.length + 0.3;
+        const end = n.length + (thumb ? 0 : 0.3);
         for (let i = 0; i < end; i += 0.005)
           points.push([
             x(n.at + i),
@@ -247,7 +249,7 @@ function trace() {
     );
   }
   for (const a of notes) {
-    const me = a.player !== 'backing';
+    const me = a.player === 'flute';
     const v = clamp(a.offset / 4 + 16, 32) - 16;
     paint(x(a.at), 133 - Math.max(0, v), 2, Math.abs(v) + 1, me ? 'flute' : 'guitar');
   }
@@ -267,13 +269,15 @@ function trace() {
   s.text(0, 11, '0 dB');
   s.text(0, s.h - 20, '−95');
   const tone = notes
-    .filter((n) => n.player !== 'backing' && n.at <= currentTime() && n.at + n.length >= currentTime())
+    .filter(
+      (n) => (thumb || n.player !== 'backing') && n.at <= currentTime() && n.at + n.length >= currentTime(),
+    )
     .at(-1);
   put(
     'detail',
     currentTime().toFixed(2) +
       ' s · ' +
-      (tone ? noteName(tone.midi) + ' · ' + tone.offset.toFixed(1) + ' ms' : 'breath'),
+      (tone ? noteName(tone.midi) + ' · ' + tone.offset.toFixed(1) + ' ms' : guitar ? 'damped' : 'breath'),
   );
   put(
     'measure',
@@ -294,13 +298,16 @@ function detail() {
   put('line', 'A · ' + row.phrase + ' · ' + row.harmony.join(' → '));
   put(
     'story',
-    row.reason.replaceAll('_', ' ') +
+    row.selection.key +
+      ' · ' +
+      (row.selection.exchange ? row.selection.exchange + ' → ' + row.section + ' · ' : '') +
+      row.reason.replaceAll('_', ' ') +
       ' · ' +
       row.transformation.join(' / ').replaceAll('_', ' ') +
       '. Picking · ' +
       row.pattern.join(' → ') +
       '. Last call · ' +
-      (row.lastThemeAppearance === null ? 'opening' : timer(row.lastThemeAppearance)) +
+      (row.lastThemeAppearance === null ? 'outside window' : timer(row.lastThemeAppearance)) +
       '.',
   );
   const rub = row.melody.flatMap((n) =>
@@ -366,7 +373,7 @@ function reset() {
   stop();
   const scene = value('scene'),
     length = +value('length'),
-    time = length * seconds;
+    time = (length + 750 * value('age')) * seconds;
   const action = scene === 'watching' ? 'watch' : scene === 'expanding' ? 'burst' : 'quiet';
   seed = clamp(Math.trunc(+value('seed')), 999999) || 1;
   byId('seed').value = seed;
@@ -380,8 +387,7 @@ function reset() {
   byId('seek').max = byId('pairSeek').max = rows.length - 1;
   put(
     'marks',
-    events.length -
-      1 +
+    rows.reduce((a, r) => a + r.events.filter((e) => e.action !== 'initial').length, 0) +
       ' events · ' +
       rows.filter((n) => n.theme === 'stall_call').length +
       ' calls · ' +
@@ -509,7 +515,7 @@ table(
 );
 table(
   [
-    '100 h',
+    (report.long.developing.length / 3600).toLocaleString('en-US') + ' h',
     'Arrangements',
     'Same parts',
     'Same tune',
@@ -531,6 +537,19 @@ table(
       r.unvisited.join(', ') || '—',
       r.unexploredForms.join(', ') || '—',
       r.invalid,
+    ]),
+);
+const percent = (r) => ((100 * r.recent) / r.count).toFixed(2) + '%';
+table(
+  ['Eight bars', 'Heard', 'Distinct arrangements', 'Same parts in 10 min', 'Same tune in 10 min'],
+  Object.entries(report.long)
+    .filter(([k]) => k !== 'end')
+    .map(([key, r]) => [
+      key,
+      r.partsReturns.count,
+      r.partsReturns.unique,
+      percent(r.partsReturns),
+      percent(r.tuneReturns),
     ]),
 );
 window.onresize = repaint;

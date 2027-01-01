@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { compile, parseLine, pair, fill } from '../composition/compile.js';
 import { score } from '../src/audio/score.js';
 import { director } from '../src/audio/director.js';
+import { hash } from '../src/scenery/noise.js';
 import { scanTills } from '../src/interface/tills.js';
 import { catalog } from '../src/mechanics/economy.js';
 import { nextMilestone } from '../src/mechanics/progression.js';
-import { attacks, decisions, recurrence, seconds } from '../composition/inspect.js';
+import { attacks, decisions, recurrence, seconds, walk, work, written } from '../composition/inspect.js';
 import { renderPhrase, spectrum } from '../composition/render.js';
 import { fixed, reader, simulate } from '../composition/sessions.js';
-import { audit, longevity, repeated } from '../composition/checks.js';
+import { audit, longevity, repeated, returns } from '../composition/checks.js';
 import { align } from '../build/compress.mjs';
 
 test('the first gesture returns verbatim before the last answer changes', () => {
@@ -21,10 +22,10 @@ test('the first gesture returns verbatim before the last answer changes', () => 
     'Shutters',
     'Quay',
     'Home',
-    'Lanterns',
-    'Canal',
-    'Sail',
     'Dusk',
+    'Lanterns',
+    'Sail',
+    'Canal',
   ]);
   assert.deepEqual(work.opening, [0, 1, 2, 5]);
   assert.deepEqual(work.quote, [6, 0]);
@@ -88,6 +89,24 @@ test('the compiler catches a lost call, weak landing and bad musical joins befor
   invalid((s) => {
     s.identity.attacks[2]++;
   }, /signature/);
+  invalid((s) => {
+    s.grammar.replies.Porch = 'Shutters.2 Ferry.3 Quay.4';
+  }, /destination/);
+  invalid((s) => {
+    s.sections[9][2] = 'Shutters.2';
+  }, /entrance reply/);
+  invalid((s) => {
+    s.grammar.entries[1] = 'Porch';
+  }, /entrance/);
+  invalid((s) => {
+    s.grammar.episodes[6] = 'Lanterns Ferry Stall';
+  }, /exchange partners/);
+  invalid((s) => {
+    s.grammar.replies.Home = 'Dusk.2 Stall.3 Stall.4';
+  }, /premature/);
+  invalid((s) => {
+    s.grammar.cadences.push('Quay');
+  }, /tonic|exchange/);
   assert.throws(() => parseLine('-32 D8 | D24 -24'), /bar 1/);
   assert.throws(() => parseLine('F#24 -24 | -24 F#24'), /breath/);
   assert.throws(() => parseLine('-24 -24 | =8 G16 -24'), /tie/);
@@ -142,7 +161,8 @@ test('a real new town earns a backing part first, then hands the answer to the g
 });
 
 test('a change in town life can change a decision without moving the pulse', () => {
-  const next = (town, live = false, fast = false) => director()([...town, 6, 0], live, true, fast);
+  const next = (town, live = false, fast = false) =>
+    director(hash, { storage: {} })([town, '00000000'], live, true, fast);
   const manual = [1, 0, 0, 0, false];
   const auto = [1, 4, 0, 0, false];
   assert.deepEqual(next([0, 0, 0, 0, false])[2], [-1, -1]);
@@ -203,11 +223,19 @@ test('the town reading tracks real production milestones and ignores inactive co
 test('history releases one additional form every two hours and live input expires', () => {
   const town = fixed('stand', 10, 'burst');
   for (const count of [0, 1499, 1500, 2999, 3000, 4500, 6000, 75000]) {
-    const at = reader(town, count);
-    assert.equal(at(0, 0).state[5], Math.min(10, 6 + Math.floor(count / 1500)));
-    assert.equal(at(4.8, 1).live, true);
-    assert.equal(at(24, 5).live, false);
-    assert.equal(at(28.8, 6).fast, false);
+    const at = reader(town);
+    let depth;
+    const next = director(hash, {
+      storage: { 'bay.00000000': count + ',0,0' },
+      decision(plan) {
+        depth = plan.depth;
+      },
+    });
+    next(at(0).state, false, true, false);
+    assert.equal(depth, Math.min(10, 6 + Math.floor(count / 1500)));
+    assert.equal(at(4.8).live, true);
+    assert.equal(at(24).live, false);
+    assert.equal(at(28.8).fast, false);
   }
 });
 
@@ -279,14 +307,25 @@ test('three 100-hour decision paths can reach the whole score with bounded retur
     assert.equal(path.invalid, 0);
     assert.equal(path.range.highest, 76);
     assert.equal(path.range.up, 7);
-    assert.equal(path.range.down, 9);
+    assert.equal(path.range.down, 7);
     assert.deepEqual(path.unvisited, []);
     assert.deepEqual(path.unexploredForms, []);
     assert.equal(path.consecutive, 0);
     assert.ok(path.lastNewArrangement >= 8 * 3600);
     assert.ok(path.maxGap <= 192);
     assert.equal(path.longestRepeat.atLeast, false);
-    assert.ok(path.longestRepeat.seconds <= 96);
+    assert.ok(path.longestRepeat.seconds <= 60);
+    assert.ok(path.longestMelody.seconds <= 110.4);
+    assert.equal(path.recentTripleWithoutCall, 0);
+    assert.ok(path.guitarsAlone > 0);
+    assert.ok(path.distinctSections >= 100);
+    assert.equal(path.partsReturns.count, 18750);
+    assert.ok(path.partsReturns.recent / path.partsReturns.count < 0.06);
+    assert.ok(path.tuneReturns.recent / path.tuneReturns.count < 0.3);
+    assert.deepEqual(
+      [...path.keys].sort((a, b) => a - b),
+      [-2, -1, 0],
+    );
   }
   assert.equal(stand.guitar, 0);
   assert.equal(stand.range.transfer, 0);
@@ -299,5 +338,158 @@ test('packed verification allows local renames but detects changed notes and cap
   assert.equal(await align(source, undefined, renamed), renamed);
   for (const code of ['function p(x,y){return x*y+64}', 'function p(x,y){return x*x+62}']) {
     await assert.rejects(align(source, undefined, code), /Changed bindings/);
+  }
+});
+
+test('each written reply fits either path through the section, with a breath and a singable join', () => {
+  for (let id = 0; id < work.slots.length; id++) {
+    const choices = (n) => [work.slots[n], work.answers[n]];
+    assert.ok(choices(id).every((k) => work.slots[k] === k));
+    if (id % 4 === 3) continue;
+    for (const from of choices(id))
+      for (const to of choices(id + 1)) {
+        for (const plain of [0, 1]) {
+          const ends = (idx) =>
+            work.phrases
+              .get([...work.phrases.keys()][idx])
+              .events.filter((e) => e.midi && !(plain && e.optional));
+          const step = ends(to)[0].midi - ends(from).at(-1).midi;
+          assert.ok(Math.abs(step) <= 7, 'join ' + from + ' to ' + to + ' moves ' + step);
+        }
+      }
+  }
+});
+
+test('an eight-bar exchange keeps the harmonic destination and never puts two versions side by side', () => {
+  const ending = (n) => score.grammar.cadences.includes(work.labels[n]);
+  for (let k = 0; k < 5; k++) assert.equal(ending(k), ending(k + 5));
+  for (const form of [...work.sets, work.opening, work.forms.at(-1)])
+    assert.ok(
+      form.every((n, i) => !i || n % 5 !== form[i - 1] % 5),
+      form.join(' '),
+    );
+  for (const role of [0, 1, 2, 3, 4]) {
+    const age = 6000 * 4 ** role;
+    const route = (heard) => {
+      const log = [];
+      const next = director(hash, {
+        storage: { 'bay.00000000': [heard, 0, 1 << role].join() },
+        decision(row) {
+          if (!row.p) log.push(row);
+        },
+      });
+      for (let i = 0; i < 400; i++) next([stagesForTest, '00000000'], false, !i, false);
+      return log;
+    };
+    const stagesForTest = [7, 4, 2, 64, true];
+    const active = route(age),
+      younger = route(age - 500);
+    assert.ok(
+      active.some((r) => r.section % 5 === role && r.section !== r.original),
+      'unreached exchange ' + role,
+    );
+    assert.ok(
+      younger.every((r) => r.section % 5 !== role || r.section === r.original),
+      'premature exchange ' + role,
+    );
+  }
+});
+
+test('every path through the entrance order gives the opening a different two-bar answer', () => {
+  const answers = (door) => {
+    const id = 4 * work.forms[work.entries[door]][0] + 1;
+    return [written[work.slots[id]], written[work.answers[id]]];
+  };
+  for (const depth of [5, 7]) {
+    for (let door = 0; door < depth; door++) {
+      const next = [(door + 1) % depth];
+      if (door % 4 === 0) next.push((door + 2) % depth);
+      for (const n of next) {
+        assert.ok(!answers(door).some((a) => answers(n).includes(a)));
+      }
+    }
+  }
+});
+
+test('a recent return matches all four two-bar phrases and respects the ten-minute horizon', () => {
+  const rows = Array.from({ length: 32 * 4 }, (_, n) => n);
+  assert.deepEqual(returns([...rows, ...rows.slice(0, 4), ...rows.slice(0, 4)]), {
+    count: 34,
+    ever: 2,
+    recent: 1,
+    unique: 32,
+  });
+});
+
+test('the previous three actual entrance melodies stay out on short visits and after long absences', () => {
+  for (const age of [0, 750, 7500, 37500, 75000, 750000, 2000000]) {
+    const id = '00000000',
+      book = 'bay.' + id,
+      storage = { [book]: [age, 0, 12345678].join() };
+    const played = [];
+    for (let it = 0; it < 100; it++) {
+      walk(
+        fixed('mature', 150),
+        1 + (it % 22),
+        ({ time, index, plan }) => {
+          if (time) return;
+          assert.ok(!played.slice(-3).includes(written[index]), 'repeat at visit ' + it);
+          played.push(written[index]);
+          assert.equal(plan.p, 0);
+        },
+        0,
+        { storage, village: id },
+      );
+    }
+    assert.equal(new Set(played).size, age < 3000 ? 5 : 7);
+    assert.ok(storage[book].length < 32);
+  }
+});
+
+test('a long-lived town changes one choice per cadence and retains it across reloads', () => {
+  const id = '0ad58c3e',
+    storage = {},
+    opts = { storage, village: id },
+    chart = [];
+  walk(fixed('stand', 3600), 750, ({ plan }) => chart.push(plan), 0, opts);
+  const last = chart.at(-1);
+  assert.ok(new Set(chart.map((n) => n.stamp)).size > 30);
+  assert.ok(last.stamp !== chart[0].stamp);
+  const snapshot = storage['bay.' + id];
+  const other = decisions(fixed('stand', 1), 1, 0, { storage, village: 'ab27600a' })[0];
+  assert.equal(other.selection.heard, 0);
+  assert.equal(storage['bay.' + id], snapshot);
+  const resumed = decisions(fixed('stand', 1), 1, 0, opts)[0];
+  assert.equal(resumed.selection.stamp, last.stamp);
+  assert.equal(resumed.selection.heard, 749);
+  assert.notEqual(resumed.index, chart[0].index);
+});
+
+test('a late inspection resumes the same continuous performance, including transposition and rests', () => {
+  const events = simulate(37500 * 4.8 + 600, 7);
+  const observed = [];
+  walk(events, 37525, ({ plan, args }) => {
+    if (plan.i >= 37500) observed.push(args);
+  });
+  const late = decisions(events, 25, 37500);
+  assert.deepEqual(
+    late.map((r) => r.args),
+    observed,
+  );
+  assert.equal(late[0].absolute, 180000);
+  assert.equal(late[0].time, 0);
+  assert.ok(late.some((r) => r.args[6]));
+  for (const row of late) {
+    const pcm = renderPhrase(row.args, 46, true);
+    const picked = pcm.notes.filter((m) => m.player === 'backing');
+    assert.deepEqual(
+      picked.map((m) => m.midi),
+      row.accompaniment.map((m) => m.midi),
+    );
+    assert.deepEqual(
+      pcm.notes.filter((m) => m.player !== 'backing').map((m) => m.midi),
+      row.melody.map((m) => m.midi),
+    );
+    if (row.selection.rest) assert.ok(!row.melody.length && picked.length);
   }
 });

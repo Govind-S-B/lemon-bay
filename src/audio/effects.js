@@ -71,7 +71,7 @@ export function effect(ctx, id, random) {
       for (let f of [393, 785, 792, 939, 1178, 1570, 2128, 3251, 4708])
         tone(at, f, at ? 16 : 21, 2940 / f ** 0.4, 0.023);
   }
-  // Match and Miss use 12 kHz across all minigames.
+  // Match and Miss use 12 kHz across all minigames. Offsets are in samples.
   if (id >= 5) {
     function hit(at, f, v, d, bend, noise = 0, rise = 0.0005) {
       let phase = 6 * h(),
@@ -81,16 +81,16 @@ export function effect(ctx, id, random) {
           q = z / d;
         w += 0.62 * (h() - w);
         phase += 0.0005236 * (f + bend * q) * (1 + w * (0.017 + 0.14 * noise));
-        x[Math.round(at * m) + j] += v * T(z / rise, 1) * (1 - q) ** 3 * (g(phase) + noise * w * M(-94 * z));
+        x[at + j] += v * T(z / rise, 1) * (1 - q) ** 3 * (g(phase) + noise * w * M(-94 * z));
       }
     }
     if (id == 5) {
       const f = 340 + 21 * h();
       hit(0, f, 0.083, 0.106, 995, 0.09, 0.035);
-      hit(0.151, 3.55 * f, 0.006, 0.058, 617, 0.19, 0.015);
+      hit(1812, 3.55 * f, 0.006, 0.058, 617, 0.19, 0.015);
     } else {
       hit(0, 257, 0.043, 0.176, -186, 4, 0.018);
-      hit(0.043, 518, 0.031, 0.156, -270, 2, 0.011);
+      hit(516, 518, 0.031, 0.156, -270, 2, 0.011);
       room(x, 0.15, 0.12, 0.14, 193, 327, 586);
     }
   } else room(x, 0.25, 0.18, 0.14, 457, 859, 1553);

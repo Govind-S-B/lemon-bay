@@ -138,7 +138,7 @@ export function compile({ sections, identity, grammar, grips, patterns }) {
     insist(
       first
         ? names[0] + '.1' === identity.hook && identity.returns.includes(names.at(-1) + '.1')
-        : grammar.departures.includes(names[0]),
+        : text === grammar.returning || grammar.departures.includes(names[0]),
       'invalid opening or return in ' + text,
     );
     insist(
@@ -158,6 +158,21 @@ export function compile({ sections, identity, grammar, grips, patterns }) {
     busyBridge = labels.indexOf(grammar.busyBridge);
   for (const a of [answer, grammar.idleAnswer])
     for (const b of [bridge, grammar.busyBridge]) form([head, a, b, reprise].join(' '), true);
+  // After the opening, five pairs of eight-bar sections can trade places.
+  // The director uses the positions to avoid carrying names in the bank.
+  insist(
+    labels.length === 10 && grammar.episodes.length === 10 && opening[1] === 1 && opening[2] === 2,
+    'ten sections, ten episodes and two opening response slots required',
+  );
+  for (const [i, name] of labels.entries()) {
+    const partner = labels[(i + 5) % 10];
+    const belongs = (list) => list.includes(name);
+    insist(
+      belongs(grammar.departures) !== belongs(grammar.cadences) &&
+        belongs(grammar.cadences) === grammar.cadences.includes(partner),
+      'incompatible exchange between ' + name + ' and ' + partner,
+    );
+  }
   const sets = grammar.episodes.map((text) => form(text, false));
   const quote = grammar.quote.map((name) => {
     insist(phrases.has(name), 'unknown quotation ' + name);
@@ -172,7 +187,56 @@ export function compile({ sections, identity, grammar, grips, patterns }) {
     sets.every((a) => sets.every((b) => a.at(-1) !== b[0])),
     'two forms can repeat a section at the join',
   );
+  // Shared quotations point to a single canonical line. This makes the
+  // recent-phrase check operate on the notes, including borrowed replies.
+  const slots = lines.map((row) => lines.findIndex((s) => String(s) === String(row)));
+  const answers = [];
+  for (const [i, name] of labels.entries()) {
+    const replies = grammar.replies[name]?.split(' ');
+    insist(replies?.length === 3, name + ' needs three replies');
+    answers.push(slots[i * 4]);
+    for (const [k, id] of replies.entries()) {
+      const phrase = phrases.get(id);
+      insist(phrase && phrase.index % 4 === k + 1, 'wrong reply position for ' + name);
+      const target = slots[phrase.index];
+      insist(target < 4 * Math.max(6, i + 1), 'premature quotation in ' + name);
+      if (k === 2)
+        insist(
+          grammar.cadences.includes(name) === grammar.cadences.includes(id.split('.')[0]),
+          'reply changes destination in ' + name,
+        );
+      answers.push(target);
+    }
+  }
+  const returning = form(grammar.returning, false);
+  for (const route of [...sets, returning]) {
+    insist(
+      route.every((n, k) => !k || n % 5 !== route[k - 1] % 5),
+      'adjacent exchange partners',
+    );
+  }
+  // Two reserved slots let the first answer and bridge follow the town
+  // as it grows. They are resolved before any subsequent exchange.
+  const forms = [...sets, [opening[0], 10, 11, opening[3]], returning];
+  const entries = grammar.entries.map((name) => forms.findIndex((s) => s[0] === labels.indexOf(name)));
+  const signatures = entries.map((i) => (i < 0 ? null : lines[4 * forms[i][0]].slice(4).join()));
+  insist(
+    entries.length === 7 &&
+      entries.every((i) => i >= 0) &&
+      new Set(signatures).size === 7 &&
+      entries[0] === sets.length &&
+      entries.every((n, i) => n >= sets.length || n < (i < 5 ? 6 : 8)),
+    'invalid or repeated entrance',
+  );
+  // Keep the first reply different as well as the pickup. The first
+  // response is played as written when the director enters a village.
+  const responses = entries.map((i) => lines[4 * forms[i][0] + 1].slice(4).join());
+  insist(new Set(responses).size === entries.length, 'repeated entrance reply');
   return {
+    forms,
+    entries,
+    slots,
+    answers,
     labels,
     phrases,
     lines,

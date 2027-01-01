@@ -6,12 +6,12 @@ import { deflateSync } from 'node:zlib';
 export function fitAudio({ chars, letters, rows, assign }) {
   const candidates = [...new Set([...letters, ...Buffer.from('aeiomsntgfrdlpucv')])];
   const size = () => deflateSync(chars, { level: 9 }).length;
-  let seed = 223;
+  let seed = 8265;
   const pick = (n) => (seed = (seed * 16807) % 2147483647) % n;
   let cost = size(),
     best = cost,
     winning = rows.map((row) => row.c);
-  const trials = 119000;
+  const trials = 108000;
   for (let turn = 0; turn < trials; turn++) {
     const row = rows[pick(rows.length)],
       name = candidates[pick(candidates.length)],
@@ -22,7 +22,7 @@ export function fitAudio({ chars, letters, rows, assign }) {
     if (swap) assign(swap, old);
     assign(row, name);
     const next = size(),
-      heat = 0.4 * (1 - turn / trials);
+      heat = 0.38 * (1 - turn / trials);
     if (next <= cost || pick(1e5) < 1e5 * Math.exp((cost - next) / heat)) {
       cost = next;
       if (cost < best) {

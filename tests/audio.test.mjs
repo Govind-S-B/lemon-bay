@@ -7,12 +7,30 @@ import { execFileSync } from 'node:child_process';
 import { lines } from '../src/audio/music.js';
 import { hash as color, random } from '../src/scenery/noise.js';
 import { stages } from '../composition/sessions.js';
-import { reading as read, scoreVillage, enableSound, sound } from '../src/runtime/sound.js';
+import { score, enableSound, sound } from '../src/runtime/sound.js';
 import { scoreGain, effectsGain } from '../src/audio/levels.js';
 import { renderPhrase } from '../composition/render.js';
-import create from '../src/audio/engine.js';
+import createEngine from '../src/audio/engine.js';
 
-const reading = (town, count) => read(town, count, color);
+// Isolate the players from Node's optional file-backed storage, including
+// tests that start the source engine without a mock browser clock.
+const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+test.beforeEach(() => Object.defineProperty(globalThis, 'localStorage', { value: {}, configurable: true }));
+test.after(() => {
+  if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+  else delete globalThis.localStorage;
+});
+
+// Identical UUID prefixes give source and bank a matched initial arrangement,
+// while separate keys keep writing one memory from restarting the other.
+const town = (reading = stages.empty, key = 'source') => [reading, '00000000-' + key];
+const scoreVillage = (reading, key = 'game') => {
+  [score[0], score[1]] = town(reading, key);
+};
+const create = (ctx, rng, music = { checked: true }, state = town()) =>
+  createEngine(ctx, rng, music, state, color);
+const history = (key = 'game') => localStorage['bay.00000000-' + key]?.split(',').map(Number);
+
 const bank = readFileSync(new URL('../art/music', import.meta.url));
 const { attach } = await import('data:text/javascript;base64,' + inflateSync(bank).toString('base64'));
 const names = ['Collect', 'Build', 'Upgrade', 'Legendary', 'Coach', 'Match', 'Miss'];
@@ -115,22 +133,28 @@ function clock(t) {
   return { ctx, listeners };
 }
 
-function openVillage(t, stage) {
+function openVillage(t, stage = town(stages.empty, 'packed'), resume) {
   const { ctx, listeners } = clock(t);
   const button = {};
-  const cue = attach(button, stage, random(Date.now()));
+  if (resume) localStorage['bay.' + stage[1]] = resume;
+  const cue = attach(button, stage, random(Date.now()), color);
   assert.equal(ctx.voices.length, 1);
   listeners.pointerup();
   assert.equal(ctx.voices.length, 1);
   return { ctx, listeners, button, cue };
 }
 
-test('packed audio is current and below the strict byte cap', () => {
+test('packed audio is current and below the strict byte cap', async () => {
   execFileSync(process.execPath, ['build/pack-audio.mjs', '--check'], {
     cwd: new URL('../', import.meta.url),
   });
-  // Includes headroom for the loader and game call sites. Also compare release sizes after changing hooks.
-  assert.ok(bank.length + 660 < 5000);
+  // Recheck the combined cap independently. The history and the director
+  // now both ship in the bank. Include the complete standalone loader.
+  const { minify } = await import('terser');
+  const loader = await minify(readFileSync(new URL('../src/runtime/sound.js', import.meta.url), 'utf8'), {
+    module: true,
+  });
+  assert.ok(bank.length + Buffer.byteLength(loader.code) + 64 < 5000);
 });
 test('packed entrance and a single shared clock for both players', (t) => {
   const { ctx, button } = openVillage(t);
@@ -148,14 +172,14 @@ test('packed entrance and a single shared clock for both players', (t) => {
 });
 
 test('building or removing a stand changes the next part without interrupting the flute', (t) => {
-  let town = stages.empty;
-  const { ctx, button } = openVillage(t, () => reading(town, 0));
+  const state = town(stages.empty, 'packed');
+  const { ctx, button } = openVillage(t, state);
   const bare = audioDevice();
   const engine = create(bare, random(Date.now()));
   engine.play();
   for (let i = 0; i < 130; i++) {
-    if (i === 32) town = stages.stand;
-    if (i === 65) town = stages.empty;
+    if (i === 32) state[0] = stages.stand;
+    if (i === 65) state[0] = stages.empty;
     ctx.currentTime += 0.1;
     bare.currentTime += 0.1;
     t.mock.timers.tick(100);
@@ -173,14 +197,13 @@ test('building or removing a stand changes the next part without interrupting th
 });
 
 test('source and packed score produce the same samples, clocks and fades during growth, attention and Rush', (t) => {
-  let town = stages.empty;
-  const counter = () => {
-    let n = 6001;
-    return () => reading(town, n++);
-  };
-  const { ctx, cue, button, listeners } = openVillage(t, counter());
+  const state = town(stages.empty, 'packed'),
+    refState = town();
+  const resume = '6001,1,145760317';
+  const { ctx, cue, button, listeners } = openVillage(t, state, resume);
   const ref = audioDevice();
-  const engine = create(ref, random(Date.now()), undefined, counter());
+  localStorage['bay.' + refState[1]] = resume;
+  const engine = create(ref, random(Date.now()), undefined, refState);
   engine.play();
   for (const [key, ...events] of [
     ['stand', 1],
@@ -195,7 +218,7 @@ test('source and packed score produce the same samples, clocks and fades during 
     ['stand'],
     ['empty'],
   ]) {
-    town = stages[key];
+    state[0] = refState[0] = stages[key];
     if (events.length) {
       listeners.pointerup({});
       engine.cue(-1);
@@ -215,6 +238,7 @@ test('source and packed score produce the same samples, clocks and fades during 
   button.onchange();
   const trace = (device) => device.voices.map((v) => [v.at, v.until, v.loop, pcm(v.buffer)]);
   assert.deepEqual(trace(ctx), trace(ref));
+  assert.deepEqual(history('source'), history('packed'));
   assert.deepEqual(
     ctx.targets.map((x) => x.slice(1)),
     ref.targets.map((x) => x.slice(1)),
@@ -224,7 +248,7 @@ test('source and packed score produce the same samples, clocks and fades during 
 
 test('the strings and the flute share one buffer and independent noise', () => {
   for (const [i, line] of lines.entries()) {
-    const take = (pattern) => renderPhrase([line, 1, pattern, 2, false, false], i + 13, true);
+    const take = (pattern) => renderPhrase([line, 1, pattern, 2, false, false, 0], i + 13, true);
     const solo = take([-1, -1]),
       full = take([1, 4]);
     assert.deepEqual(solo.lead, full.lead);
@@ -413,10 +437,14 @@ test('Rush can interrupt any phrase position and resume at a section boundary wi
   for (let i = 0; i < 4; i++) {
     const ctx = audioDevice(),
       signals = [];
-    const engine = create(ctx, seeded(5000 + i), undefined, () => {
-      signals.push(ctx.currentTime);
-      return reading(stages.row, signals.length - 1);
+    const stage = town(stages.row);
+    Object.defineProperty(stage, 0, {
+      get() {
+        signals.push(ctx.currentTime);
+        return stages.row;
+      },
     });
+    const engine = create(ctx, seeded(5000 + i), undefined, stage);
     engine.play();
     advance(t, ctx, i * 4.8 + 1);
     const start = ctx.currentTime;
@@ -439,7 +467,49 @@ test('Rush can interrupt any phrase position and resume at a section boundary wi
   }
 });
 
-test('real loader stores one listening counter outside saves and never advances it in Rush or on mute', async (t) => {
+test('successive visits to an old save use different recorded attacks with the same noise seed', (t) => {
+  const { ctx } = clock(t);
+  const stage = town(stages.mature, 'old'),
+    recent = [];
+  localStorage['bay.' + stage[1]] = '750001,0,843914546';
+  for (let i = 0; i < 18; i++) {
+    const button = {};
+    localStorage.bayQuiet = 0;
+    const start = ctx.voices.length;
+    attach(button, stage, random(92361), color);
+    advance(t, ctx, 6);
+    assert.equal(ctx.voices.length, start + 2);
+    const played = ctx.voices.slice(start).map((v) => pcm(v.buffer));
+    assert.ok(!recent.slice(-3).some((row) => row[0] === played[0]));
+    assert.notEqual(played[1], recent.at(-1)?.[1]);
+    assert.equal(history('old')[0], 750002 + i);
+    recent.push(played);
+    button.checked = false;
+    button.onchange();
+  }
+});
+
+test('changing towns in a running game keeps each listening history separate', (t) => {
+  const stage = town(stages.mature, 'old');
+  const { ctx, button } = openVillage(t, stage, '750001,0,843914546');
+  const prior = history('old');
+  assert.equal(prior[0], 750002);
+  localStorage.bayPairs = '700';
+  stage.splice(0, 2, ...town(stages.empty, 'new'));
+  advance(t, ctx, 6);
+  assert.deepEqual(history('old'), prior);
+  assert.deepEqual(history('new'), [1, 0, 0]);
+  stage.splice(0, 2, ...town(stages.mature, 'old'));
+  advance(t, ctx, 5);
+  assert.deepEqual(history('new'), [1, 0, 0]);
+  assert.equal(history('old')[0], 750003);
+  assert.notEqual(history('old')[1], prior[1]);
+  assert.equal(history('old')[2], prior[2]);
+  button.checked = false;
+  button.onchange();
+});
+
+test('the loader adopts legacy listening time and only books scheduled village sections', async (t) => {
   const { ctx } = clock(t);
   const music = { disabled: true };
   t.mock.method(globalThis, 'fetch', async () => new Response(bank));
@@ -448,22 +518,28 @@ test('real loader stores one listening counter outside saves and never advances 
   await enableSound(music, random, color);
   assert.equal(music.disabled, false);
   const ref = audioDevice();
-  let n = 1500;
-  const m = create(ref, random(Date.now()), undefined, () => reading(stages.mature, n++));
+  assert.equal(history()[0], 1501);
+  const m = create(ref, random(Date.now()), undefined, town(stages.mature));
   m.play();
   assert.equal(pcm(ctx.voices[0].buffer), pcm(ref.voices[0].buffer));
   m.stop();
   advance(t, ctx, 22);
-  assert.equal(+localStorage.bayPairs, 1504);
+  assert.equal(history()[0], 1505);
   sound(7);
   advance(t, ctx, 40);
-  assert.equal(+localStorage.bayPairs, 1504);
+  assert.equal(history()[0], 1505);
   sound(8);
   music.checked = false;
   music.onchange();
   advance(t, ctx, 60);
-  assert.equal(+localStorage.bayPairs, 1504);
-  assert.deepEqual(Object.keys(localStorage).sort(), ['bayPairs', 'bayQuiet']);
+  assert.equal(history()[0], 1506);
+  assert.equal(localStorage.bayPairs, '1500');
+  assert.deepEqual(Object.keys(localStorage).sort(), [
+    'bay.00000000-game',
+    'bay.00000000-source',
+    'bayPairs',
+    'bayQuiet',
+  ]);
 });
 test('the loader can fetch early and waits for the saved town before it scores the first note', async (t) => {
   const { ctx } = clock(t);
@@ -484,7 +560,7 @@ test('the loader can fetch early and waits for the saved town before it scores t
   ready.resolve(music);
   await loading;
   const ref = audioDevice();
-  const player = create(ref, random(Date.now()), undefined, () => reading(stages.crew, 0));
+  const player = create(ref, random(Date.now()), undefined, town(stages.crew));
   player.play();
   player.stop();
   assert.equal(ctx.voices.length, 1);
@@ -506,6 +582,7 @@ test('a returning muted player can use the effects before switching the score on
   sound(0);
   advance(t, ctx, 24);
   assert.equal(localStorage.bayPairs, '6000');
+  assert.equal(history(), undefined);
   assert.deepEqual(
     ctx.voices.map((v) => v.buffer.length),
     [36000],

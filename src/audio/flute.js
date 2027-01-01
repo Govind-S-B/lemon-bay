@@ -2,16 +2,16 @@ import { room } from './room.js';
 import { strings } from './dash.js';
 
 import { voices, hands } from './music.js';
-export function flute(ctx, random, line, level, patterns, alt, play, plain) {
+export function flute(ctx, random, line, level, patterns, alt, play, plain, shiftKey) {
   line = line.map((n) => (n > 47 ? (plain ? 0 : n - 48) : n));
   const sin = Math.sin,
     min = Math.min;
   const samples = 62400;
   const buffer = ctx.createBuffer(1, samples, 12000),
     out = buffer.getChannelData(0);
-  const note = strings(out);
+  const note = strings(out, true);
   let position = 0,
-    shift = 0,
+    end = 0,
     wave,
     arch,
     fall,
@@ -28,19 +28,29 @@ export function flute(ctx, random, line, level, patterns, alt, play, plain) {
       next = line[j + 2],
       // Delay lead downbeats by 20 ms, keep the swung offbeats near the
       // shared grid, and take back any timing drift on the following note.
-      rubato = ((position - shift + line[j + 1] * 600) % 7200 ? 0 : 240) + ((90 * sin(time * 0.0002)) | 0),
-      length = line[j + 1] * 600 + rubato - shift,
-      target = 0.23038 * 2 ** ((pitch - 21) / 12),
+      rubato = ((end += line[j + 1] * 600) % 7200 ? 0 : 240) + ((90 * sin(time * 0.0002)) | 0),
+      length = end + rubato - position,
+      target = 0.23038 * 2 ** ((pitch + shiftKey - 21) / 12),
       touch = random(),
       attack = (1 + touch) * (previous ? 240 : 600),
       peak = level * (0.052 - 0.0022 * Math.abs(pitch - 18)),
       lift = previous ? 0.68 : 0;
     audit: if (pitch)
-      ctx.tone?.(position, pitch + (play ? 36 : 48), length, play ? 'guitar' : 'flute', position - shift);
-    shift = rubato;
+      ctx.tone?.(
+        position,
+        pitch + shiftKey + (play ? 36 : 48),
+        length,
+        play ? 'guitar' : 'flute',
+        end - line[j + 1] * 600,
+      );
     if (play) {
       if (pitch)
-        note(position, 36 + pitch, length + 3600, (length < 3600 ? 0.018 : 0.028) + 0.004 * touch, 3);
+        note(
+          position,
+          36 + pitch + shiftKey,
+          length + 3600,
+          (length < 3600 ? 0.018 : 0.028) * level + 0.004 * touch,
+        );
       position += length;
       continue;
     }
@@ -76,6 +86,8 @@ export function flute(ctx, random, line, level, patterns, alt, play, plain) {
       phase += speed * (1 + bend + 0.06 * drift) + 0.01 * air;
       // A little turbulence modulates pitch and each partial differently.
       // The upper partials thin as the player moves into the higher register.
+      // Breath noise follows the envelope too. Starting a fresh noise
+      // impulse at a silent bar line produces a small click during solos.
       const brightness = pressure * 10 + drift * 5 + 0.16 * wave;
       out[position] =
         pressure *
@@ -84,8 +96,6 @@ export function flute(ctx, random, line, level, patterns, alt, play, plain) {
             ((1 - 2.4 * speed) * sin(2 * phase + 44 * speed - 5) +
               0.3 * brightness * sin(3 * phase + 56 * speed)) +
           (0.24 + fall) * air);
-      // A trace of intake on a written breath, never between slurred notes.
-      if (!pitch) out[position] += 0.002 * touch * air * fall;
     }
   }
 
@@ -100,12 +110,12 @@ export function flute(ctx, random, line, level, patterns, alt, play, plain) {
         start = (48 * bar + tick) * 600 + p * 140 + ((120 * sin(time + j + bar)) | 0) + 120;
       audit: ctx.tone?.(
         start,
-        grip[p],
+        grip[p] + 33 + shiftKey,
         min(p % 4 ? 9600 : 14400, samples - start),
         'backing',
         (bar * 48 + tick) * 600,
       );
-      note(start, grip[p], min(p % 4 ? 9600 : 14400, samples - start), p % 4 ? 0.014 : p ? 0.018 : 0.024, 3);
+      note(start, grip[p] + 33 + shiftKey, min(p % 4 ? 9600 : 14400, samples - start), p % 4 ? 0.014 : 0.02);
     }
   }
   // The delayed room response spills into the next cue on the same bus.

@@ -21,7 +21,7 @@ export function dash(ctx) {
     // Shorten the offbeat strum, letting the middle section ring longer.
     const chord = chords[beat];
     for (let k = 0; k < chord.length; k++) {
-      const p = chord[k],
+      const p = chord[k] + 33,
         start = t + 3465 + 180 * k;
       const length = (up ? 2200 : k ? 4000 : 5600) + (bar == 5 || bar == 6 ? 960 : 0);
       for (const j of [-1, 1])
@@ -51,10 +51,9 @@ export function dash(ctx) {
   return rushBuffer;
 }
 
-export function strings(y) {
+export function strings(y, solo) {
   const S = Math.sin,
-    E = Math.exp,
-    N = y.length;
+    E = Math.exp;
   // Pairs of strings and the drum share a damped fundamental and two
   // faster-decaying modes. The drum head has non-harmonic resonances.
   const memo = {};
@@ -63,8 +62,7 @@ export function strings(y) {
     const speed = 0.23038 * 2 ** ((p - 69) / 12);
     // Cache repeated arcade articulations. The village player reuses one
     // workspace across pitches and gives every stroke a new finger transient.
-    const solo = loss == 3,
-      samples = (memo[solo ? 0 : p + loss * 100] ||= []);
+    const samples = (memo[solo ? 0 : p + loss * 100] ||= []);
     const period = 6.2832 / speed,
       n = period | 0,
       r = period - n;
@@ -72,7 +70,7 @@ export function strings(y) {
     for (let i = solo ? 0 : samples.length; i < (loss == 5 ? 6560 : length); i++) {
       const x = i * speed;
       if (!solo || i < n) noise += 0.24 * ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5 - noise);
-      // On the village strings (loss 3), let the fingertip and
+      // On the village strings, let the fingertip and
       // high-frequency components die away before the body of the note.
       // Linear interpolation retains the fractional part of a period.
       if (solo) {
@@ -93,6 +91,7 @@ export function strings(y) {
       }
     }
     if (!solo)
-      for (let i = 0; i < length; i++) y[(t + i) % N] += gain * samples[i] * Math.min(1, (length - i) / 420);
+      for (let i = 0; i < length; i++)
+        y[(t + i) % y.length] += gain * samples[i] * Math.min(1, (length - i) / 420);
   };
 }

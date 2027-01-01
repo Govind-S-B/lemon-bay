@@ -2,7 +2,7 @@
 // import the sound dispatcher and must not pull in the terrain worker.
 import { hash, random } from '../scenery/noise.js';
 import { scanTills } from './tills.js';
-import { enableSound, scoreVillage, sound } from '../runtime/sound.js';
+import { enableSound, score, sound } from '../runtime/sound.js';
 import { moneyParts, fullCash, cash, rateText, signedRate, compactCash, escape, htmlList, write } from './format.js';
 import { catalog, combos, revision, cyclePeriod, saleStats, timeToSale, tillFull, totals, villageRate, projectedIncome, placementQuote, vaultInfo } from '../mechanics/economy.js';
 import { impactFacts, placementLabels, rowHint, comboPins, inspectionMarkup, priceChange, perkNames } from './combo-ui.js';
@@ -751,7 +751,8 @@ export function villageUI(company, sheet, actions, { music, start: startMusic } 
       b.el?.remove();
       bubbles.delete(id);
     }
-    scoreVillage(scanTills(shops, sites, bubbles));
+    score[0] = scanTills(shops, sites, bubbles);
+    score[1] = company.rollSeed;
     if (startMusic) {
       startMusic(music);
       startMusic = null;

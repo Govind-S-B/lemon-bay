@@ -35,7 +35,7 @@ export function renderPhrase(args, seed, measure = false) {
   return { mix, notes, curves, lead };
 }
 
-export function renderTrack(passages, seed = 32805) {
+export function renderTrack(passages, seed = 32805, { entrance = true } = {}) {
   const out = new Float32Array(passages.length * stride + 4800);
   let busiest = 0;
   for (const [i, { args }] of passages.entries()) {
@@ -47,7 +47,7 @@ export function renderTrack(passages, seed = 32805) {
   // The new-game entry curve is the only fade in uninterrupted playback.
   // Measure from the scheduled entrance. The .27 s before that is reserved
   // for the first interaction and does not belong to the notated duration.
-  for (let i = 0; i < out.length; i++) out[i] *= 1 - Math.exp(-i / (0.35 * rate));
+  if (entrance) for (let i = 0; i < out.length; i++) out[i] *= 1 - Math.exp(-i / (0.35 * rate));
   return { out, busiest, level: db(rms(out.subarray(0, -4800))) };
 }
 
